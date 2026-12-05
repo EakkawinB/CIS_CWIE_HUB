@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -11,11 +12,14 @@ from app.models.position import Position
 from app.models.staff import Staff
 from app.models.student import Student
 from app.core.identity import (
+    get_advisor_for_user as resolve_advisor_for_user,
     get_staff_for_user as resolve_staff_for_user,
     get_student_for_user as resolve_student_for_user,
 )
+from app.core.rbac import ROLE_ADVISOR, normalize_role
 from app.schemas.application import (
     ApplicationCreate,
+    ApplicationResponse,
     InterviewAttendanceRequest,
     InterviewScheduleRequest,
     MatchingResponse,
@@ -31,6 +35,20 @@ def _get_student_for_user(db: Session, current_user: dict) -> Student:
 
 def _get_staff_for_user(db: Session, current_user: dict) -> Staff:
     return resolve_staff_for_user(db, current_user)
+
+
+def _get_outcome_recorder_id(db: Session, current_user: dict) -> UUID | None:
+    """Return the profile id to store in ``outcome_recorded_by``.
+
+    Staff ids fit the column (FK -> ``staffs.staff_id``). An adviser's profile
+    id does not, and changing the FK needs a migration, so an adviser is only
+    verified here and ``outcome_recorded_at`` is still written. Storing an
+    adviser id anyway would break the FK on PostgreSQL.
+    """
+    if normalize_role(current_user.get("role")) == ROLE_ADVISOR:
+        resolve_advisor_for_user(db, current_user)
+        return None
+    return _get_staff_for_user(db, current_user).staff_id
 
 
 def _get_locked_application(db: Session, application_id: UUID) -> StudentApplication:
@@ -50,6 +68,37 @@ def _get_locked_application(db: Session, application_id: UUID) -> StudentApplica
     return db.query(StudentApplication).filter(
         StudentApplication.application_id == application_id
     ).with_for_update().one()
+
+
+def _ensure_position_capacity(db: Session, application: StudentApplication) -> None:
+    """Reject the acceptance when the position has no free capacity left.
+
+    The position row is locked first so two accepts for the same position are
+    serialized on PostgreSQL; the count then sees every committed placement.
+    ``positions.capacity`` NULL means unlimited.
+    """
+    position = db.query(Position).filter(
+        Position.position_id == application.position_id
+    ).with_for_update().first()
+    if position is None:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Position not found for this application",
+        )
+    if position.capacity is None:
+        return
+
+    active_internships = db.query(func.count(Internship.internship_id)).filter(
+        Internship.position_id == position.position_id,
+        or_(Internship.status.is_(None), Internship.status != "closed"),
+    ).scalar()
+    if (active_internships or 0) >= position.capacity:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Position capacity is full",
+        )
 
 
 def _ensure_active(application: StudentApplication) -> None:
@@ -73,7 +122,7 @@ def create_application(
     db: Session,
     current_user: dict,
     data: ApplicationCreate,
-) -> StudentApplication:
+) -> ApplicationResponse:
     student = _get_student_for_user(db, current_user)
     db.query(Student).filter(Student.id == student.id).with_for_update().one()
 
@@ -119,12 +168,14 @@ def create_application(
         db.rollback()
         raise HTTPException(status_code=500, detail="Unable to create application")
     db.refresh(application)
-    return application
+    return _to_application_response(application)
 
 
 def get_my_matching(db: Session, current_user: dict) -> MatchingResponse:
     student = _get_student_for_user(db, current_user)
-    history = db.query(StudentApplication).filter(
+    history = db.query(StudentApplication).options(
+        joinedload(StudentApplication.position).joinedload(Position.company),
+    ).filter(
         StudentApplication.student_id == student.id
     ).order_by(StudentApplication.applied_at.desc()).all()
     active = next(
@@ -135,9 +186,13 @@ def get_my_matching(db: Session, current_user: dict) -> MatchingResponse:
         Internship.student_id == student.id
     ).first()
     return MatchingResponse(
-        active_application=active,
+        active_application=(
+            _to_application_response(active) if active is not None else None
+        ),
         internship=internship,
-        application_history=history,
+        application_history=[
+            _to_application_response(item) for item in history
+        ],
     )
 
 
@@ -176,25 +231,32 @@ def list_applications(
     )
 
 
+def _to_application_response(
+    application: StudentApplication,
+) -> ApplicationResponse:
+    position = getattr(application, "position", None)
+    company = getattr(position, "company", None) if position is not None else None
+
+    application_data = ApplicationResponse.model_validate(application).model_dump()
+    application_data.update(
+        company_name=getattr(company, "company_name", None),
+        position_name=getattr(position, "position_name", None),
+    )
+    return ApplicationResponse(**application_data)
+
+
 def _to_staff_application_response(
     application: StudentApplication,
 ) -> StaffApplicationResponse:
     student = application.student
-    position = application.position
-    company = position.company if position is not None else None
-
     student_name = None
     if student is not None:
         student_name = f"{student.first_name} {student.last_name}".strip() or None
 
-    application_data = StaffApplicationResponse.model_validate(
-        application
-    ).model_dump()
+    application_data = _to_application_response(application).model_dump()
     application_data.update(
         student_name=student_name,
         student_code=student.student_id if student is not None else None,
-        company_name=company.company_name if company is not None else None,
-        position_name=position.position_name if position is not None else None,
     )
     return StaffApplicationResponse(**application_data)
 
@@ -204,7 +266,7 @@ def schedule_interview(
     current_user: dict,
     application_id: UUID,
     data: InterviewScheduleRequest,
-) -> StudentApplication:
+) -> ApplicationResponse:
     _get_staff_for_user(db, current_user)
     application = _get_locked_application(db, application_id)
     if application.status != "applied":
@@ -219,7 +281,7 @@ def schedule_interview(
     application.interview_completed_at = None
     application.status = "interview_scheduled"
     _commit_application(db, application)
-    return application
+    return _to_application_response(application)
 
 
 def record_attendance(
@@ -227,7 +289,7 @@ def record_attendance(
     current_user: dict,
     application_id: UUID,
     data: InterviewAttendanceRequest,
-) -> StudentApplication:
+) -> ApplicationResponse:
     _get_staff_for_user(db, current_user)
     application = _get_locked_application(db, application_id)
     if application.status != "interview_scheduled":
@@ -240,14 +302,14 @@ def record_attendance(
     application.interview_attended = data.attended
     application.interview_completed_at = datetime.now(timezone.utc)
     _commit_application(db, application)
-    return application
+    return _to_application_response(application)
 
 
 def mark_waiting_result(
     db: Session,
     current_user: dict,
     application_id: UUID,
-) -> StudentApplication:
+) -> ApplicationResponse:
     _get_staff_for_user(db, current_user)
     application = _get_locked_application(db, application_id)
     if application.status not in {"applied", "interview_scheduled"}:
@@ -256,7 +318,7 @@ def mark_waiting_result(
 
     application.status = "waiting_result"
     _commit_application(db, application)
-    return application
+    return _to_application_response(application)
 
 
 def reject_application(
@@ -264,17 +326,18 @@ def reject_application(
     current_user: dict,
     application_id: UUID,
     data: RejectionRequest,
-) -> StudentApplication:
-    staff = _get_staff_for_user(db, current_user)
+) -> ApplicationResponse:
+    outcome_recorded_by = _get_outcome_recorder_id(db, current_user)
     application = _get_locked_application(db, application_id)
     _ensure_active(application)
 
     application.status = "rejected"
     application.rejection_reason = data.rejection_reason
-    application.outcome_recorded_by = staff.staff_id
+    if outcome_recorded_by is not None:
+        application.outcome_recorded_by = outcome_recorded_by
     application.outcome_recorded_at = datetime.now(timezone.utc)
     _commit_application(db, application)
-    return application
+    return _to_application_response(application)
 
 
 def accept_application(
@@ -282,7 +345,7 @@ def accept_application(
     current_user: dict,
     application_id: UUID,
 ) -> Internship:
-    staff = _get_staff_for_user(db, current_user)
+    outcome_recorded_by = _get_outcome_recorder_id(db, current_user)
     application = _get_locked_application(db, application_id)
     _ensure_active(application)
 
@@ -292,8 +355,11 @@ def accept_application(
         db.rollback()
         raise HTTPException(status_code=409, detail="Student already has an internship")
 
+    _ensure_position_capacity(db, application)
+
     application.status = "accepted"
-    application.outcome_recorded_by = staff.staff_id
+    if outcome_recorded_by is not None:
+        application.outcome_recorded_by = outcome_recorded_by
     application.outcome_recorded_at = datetime.now(timezone.utc)
     internship = Internship(
         application_id=application.application_id,

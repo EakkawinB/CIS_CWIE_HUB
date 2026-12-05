@@ -2,7 +2,7 @@ from fastapi import Depends, HTTPException, status, Security
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials, HTTPBasic, HTTPBasicCredentials
 from typing import Dict, Any, Optional, Callable
 
-from app.core.rbac import normalize_role
+from app.core.rbac import normalize_role, role_has_permission
 from app.core.security import verify_token
 
 # Make security optional - don't require auth header
@@ -89,3 +89,28 @@ def require_role(*required_roles: str) -> Callable[[Dict[str, Any]], Dict[str, A
         )
 
     return check_role
+
+
+def require_permission(permission: str) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
+    """Dependency factory that checks a permission from the signed JWT role.
+
+    Use this instead of ``require_role`` when more than one role may perform
+    the action. The role is still read from the token and normalized; the
+    permission catalogue in ``app.core.rbac`` is the only source of truth.
+    """
+
+    async def check_permission(
+        current_user: Dict[str, Any] = Depends(get_current_user)
+    ) -> Dict[str, Any]:
+        user_role = current_user.get("role")
+        if role_has_permission(user_role, permission):
+            return current_user
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=(
+                f"This endpoint requires the '{permission}' permission. "
+                f"You have '{user_role}' role."
+            ),
+        )
+
+    return check_permission

@@ -1,6 +1,7 @@
 import sys
 import types
 import unittest
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 from uuid import uuid4
@@ -26,14 +27,24 @@ class AttendanceTransitionTests(unittest.TestCase):
         self.staff = SimpleNamespace(staff_id=uuid4())
 
     def _application(self, status, attendance=None):
+        now = datetime.now(timezone.utc)
         return SimpleNamespace(
             application_id=self.application_id,
             student_id=self.student_id,
             position_id=self.position_id,
             status=status,
+            interview_at=None,
+            interview_channel=None,
+            interview_location=None,
+            interview_details=None,
             interview_attended=attendance,
+            interview_completed_at=None,
+            rejection_reason=None,
             outcome_recorded_by=None,
             outcome_recorded_at=None,
+            applied_at=now,
+            created_at=now,
+            updated_at=now,
         )
 
     def _database_without_internship(self):
@@ -67,7 +78,8 @@ class AttendanceTransitionTests(unittest.TestCase):
                         self.application_id,
                     )
 
-                self.assertIs(result, application)
+                self.assertEqual(result.application_id, self.application_id)
+                self.assertEqual(result.status, "waiting_result")
                 self.assertEqual(application.status, "waiting_result")
                 db.commit.assert_called_once_with()
                 db.refresh.assert_called_once_with(application)
@@ -90,6 +102,11 @@ class AttendanceTransitionTests(unittest.TestCase):
                         application_service,
                         "_get_locked_application",
                         return_value=application,
+                    ),
+                    patch.object(
+                        application_service,
+                        "_ensure_position_capacity",
+                        return_value=None,
                     ),
                 ):
                     internship = application_service.accept_application(
@@ -117,6 +134,11 @@ class AttendanceTransitionTests(unittest.TestCase):
                 application_service,
                 "_get_locked_application",
                 return_value=application,
+            ),
+            patch.object(
+                application_service,
+                "_ensure_position_capacity",
+                return_value=None,
             ),
         ):
             application_service.accept_application(

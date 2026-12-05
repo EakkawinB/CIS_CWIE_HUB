@@ -4,7 +4,8 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import require_role
+from app.core.dependencies import require_permission, require_role
+from app.core.rbac import PERM_APPLICATION_DECIDE
 from app.database import get_db
 from app.schemas.application import (
     ApplicationResponse,
@@ -99,7 +100,7 @@ def set_rejected(
     application_id: UUID,
     data: RejectionRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_role("staff")),
+    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
 ):
     return reject_application(db, current_user, application_id, data)
 
@@ -111,6 +112,6 @@ def set_rejected(
 def set_accepted(
     application_id: UUID,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_role("staff")),
+    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
 ):
     return accept_application(db, current_user, application_id)

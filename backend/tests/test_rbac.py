@@ -31,9 +31,14 @@ fake_config.settings = SimpleNamespace(
 sys.modules.setdefault("app.config", fake_config)
 
 from app.core import rbac
-from app.core.dependencies import get_current_user, require_role
+from app.core.dependencies import (
+    get_current_user,
+    require_permission,
+    require_role,
+)
 from app.core.rbac import (
     ALL_ROLES,
+    PERM_APPLICATION_DECIDE,
     ROLE_ADMIN,
     ROLE_ADVISOR,
     ROLE_MENTOR,
@@ -127,6 +132,16 @@ class PermissionCatalogueTests(unittest.TestCase):
         self.assertFalse(advisor & mentor)
         self.assertFalse(mentor & staff)
 
+    def test_application_decision_is_shared_by_advisor_and_staff_only(self):
+        for role in (ROLE_ADVISOR, "teacher", "adviser", ROLE_STAFF):
+            self.assertTrue(
+                role_has_permission(role, PERM_APPLICATION_DECIDE), role
+            )
+        for role in (ROLE_STUDENT, ROLE_MENTOR, ROLE_ADMIN, "ghost"):
+            self.assertFalse(
+                role_has_permission(role, PERM_APPLICATION_DECIDE), role
+            )
+
     def test_legacy_alias_keeps_advisor_permissions(self):
         self.assertTrue(role_has_permission("teacher", "advisor.students.read"))
         self.assertEqual(
@@ -140,6 +155,23 @@ class PermissionCatalogueTests(unittest.TestCase):
 def call_guard(guard, payload):
     """Run an async role dependency with a fixed token payload."""
     return asyncio.run(guard(payload))
+
+
+class RequirePermissionDependencyTests(unittest.TestCase):
+    def test_permission_guard_allows_granted_roles(self):
+        guard = require_permission(PERM_APPLICATION_DECIDE)
+        for role in (ROLE_ADVISOR, "teacher", ROLE_STAFF):
+            payload = {"sub": "x", "role": role}
+            self.assertEqual(call_guard(guard, payload), payload)
+
+    def test_permission_guard_forbids_other_roles(self):
+        guard = require_permission(PERM_APPLICATION_DECIDE)
+        for role in (ROLE_STUDENT, ROLE_MENTOR, ROLE_ADMIN, "root", None):
+            payload = {"sub": "x", "role": role}
+            with self.subTest(role=role):
+                with self.assertRaises(HTTPException) as ctx:
+                    call_guard(guard, payload)
+                self.assertEqual(ctx.exception.status_code, 403)
 
 
 class RequireRoleDependencyTests(unittest.TestCase):
@@ -254,7 +286,9 @@ class AuthorizationSourceContractTests(unittest.TestCase):
             if path.name in exempt:
                 continue
             endpoints = source.count("@router.")
-            guards = source.count("require_role(")
+            guards = source.count("require_role(") + source.count(
+                "require_permission("
+            )
             self.assertGreater(
                 endpoints, 0, f"{path.name} has no endpoints"
             )

@@ -80,6 +80,10 @@ PERM_STAFF_DOCUMENTS_READ = "staff.documents.read"
 PERM_STAFF_ANNOUNCEMENTS_MANAGE = "staff.announcements.manage"
 PERM_STAFF_FEEDBACK_MANAGE = "staff.feedback.manage"
 
+# Shared by staff and advisers: decide (accept/reject) an application.
+# Advisers take part in the approval step; staff administer the whole process.
+PERM_APPLICATION_DECIDE = "application.decide"
+
 PERM_ADMIN_DASHBOARD_ACCESS = "admin.dashboard.access"
 PERM_ADMIN_USERS_MANAGE = "admin.users.manage"
 PERM_ADMIN_ROLES_MANAGE = "admin.roles.manage"
@@ -112,6 +116,7 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_ADVISOR_PROGRESS_READ,
             PERM_ADVISOR_EVALUATION_REVIEW,
             PERM_ADVISOR_FEEDBACK_SUBMIT,
+            PERM_APPLICATION_DECIDE,
         }
     ),
     ROLE_MENTOR: frozenset(
@@ -135,6 +140,7 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_STAFF_DOCUMENTS_READ,
             PERM_STAFF_ANNOUNCEMENTS_MANAGE,
             PERM_STAFF_FEEDBACK_MANAGE,
+            PERM_APPLICATION_DECIDE,
         }
     ),
     ROLE_ADMIN: frozenset(

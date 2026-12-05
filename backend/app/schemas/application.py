@@ -81,6 +81,8 @@ class ApplicationResponse(BaseModel):
     application_id: UUID
     student_id: int
     position_id: UUID
+    company_name: str | None = None
+    position_name: str | None = None
     status: ApplicationStatus
     interview_at: datetime | None = None
     interview_channel: InterviewChannel | None = None
@@ -99,8 +101,6 @@ class ApplicationResponse(BaseModel):
 class StaffApplicationResponse(ApplicationResponse):
     student_name: str | None = None
     student_code: str | None = None
-    company_name: str | None = None
-    position_name: str | None = None
 
 
 class InternshipResponse(BaseModel):
