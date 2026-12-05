@@ -12,9 +12,23 @@ const api = axios.create({
   },
 });
 
+// The routed login (app/login -> src/components/login-card.tsx) and lib/auth-context.tsx
+// store the JWT under 'cis_cwie_token'. 'access_token' is only written by the legacy
+// src/components/LoginPage.tsx, which no route uses, so it is read as a fallback only.
+export const TOKEN_STORAGE_KEY = 'cis_cwie_token';
+export const LEGACY_TOKEN_STORAGE_KEY = 'access_token';
+
+export function getStoredToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  return (
+    localStorage.getItem(TOKEN_STORAGE_KEY) ??
+    localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY)
+  );
+}
+
 api.interceptors.request.use((config) => {
-    const token = localStorage.getItem('access_token');
-  
+    const token = getStoredToken();
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -160,6 +174,10 @@ export interface ApplicationResponseDto {
   application_id: string;
   student_id: number;
   position_id: string;
+  // Optional: added by the backend so the UI can show names instead of raw UUIDs.
+  // Absent on older responses, so every reader must tolerate undefined.
+  company_name?: string | null;
+  position_name?: string | null;
   status: ApplicationStatus;
   interview_at: string | null;
   interview_channel: InterviewChannel | null;

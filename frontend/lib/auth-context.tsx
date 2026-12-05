@@ -24,6 +24,8 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
 const STORAGE_KEY = 'cis_cwie_auth'
 const TOKEN_KEY = 'cis_cwie_token'
+// Written only by the unrouted legacy login page; cleared on logout so no stale token stays.
+const LEGACY_TOKEN_KEY = 'access_token'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
@@ -83,6 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     localStorage.removeItem(STORAGE_KEY)
     localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(LEGACY_TOKEN_KEY)
     setUser(null)
     setIsAuthenticated(false)
   }, [])

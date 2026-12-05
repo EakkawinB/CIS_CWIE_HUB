@@ -62,6 +62,7 @@ function AppContent() {
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('cis_cwie_token');
     localStorage.removeItem('access_token');
     setRole('guest');
     addToast(t('logged_out'), 'info');

@@ -22,6 +22,8 @@ export default function StudentPage() {
   }
 
   const handleLogout = () => {
+    localStorage.removeItem('cis_cwie_auth')
+    localStorage.removeItem('cis_cwie_token')
     localStorage.removeItem('access_token')
     window.location.href = '/login'
   }

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Search, MapPin, X, Building2, SlidersHorizontal } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { CompanyBrowse, PositionBrowse } from '../../types/company';
@@ -85,7 +85,7 @@ export default function StudentCompanies({ onNotify }: StudentCompaniesProps) {
   const [hasInternship, setHasInternship] = useState(false);
   const [applicationSubmittingId, setApplicationSubmittingId] = useState<string | null>(null);
 
-  const fetchMatching = async () => {
+  const fetchMatching = useCallback(async () => {
     try {
       const matching = await getMyMatching();
       setAppliedPositionId(matching.active_application?.position_id ?? '');
@@ -96,10 +96,11 @@ export default function StudentCompanies({ onNotify }: StudentCompaniesProps) {
         'error'
       );
     }
-  };
+  }, [isThai, onNotify]);
 
-  const fetchCompanies = async () => {
-    setLoading(true);
+  // silent = background refresh: keep the list already on screen and skip the loading text
+  const fetchCompanies = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const data = await browseCompanies({
         search: searchQuery || undefined,
@@ -112,15 +113,38 @@ export default function StudentCompanies({ onNotify }: StudentCompaniesProps) {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchCompanies();
   }, [searchQuery, provinceFilter, statusFilter]);
 
   useEffect(() => {
+    fetchCompanies();
+  }, [fetchCompanies]);
+
+  useEffect(() => {
     fetchMatching();
-  }, []);
+  }, [fetchMatching]);
+
+  // Position status and the student's own application state can change on the backend
+  // while this tab stays open, so refetch when the window regains focus.
+  useEffect(() => {
+    const refreshIfVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      fetchMatching();
+      fetchCompanies(true);
+    };
+    window.addEventListener('focus', refreshIfVisible);
+    document.addEventListener('visibilitychange', refreshIfVisible);
+    return () => {
+      window.removeEventListener('focus', refreshIfVisible);
+      document.removeEventListener('visibilitychange', refreshIfVisible);
+    };
+  }, [fetchMatching, fetchCompanies]);
+
+  // Keep the open detail panel in sync with refreshed data instead of a stale snapshot
+  useEffect(() => {
+    if (!selectedCompany) return;
+    const refreshed = companies.find((company) => company.id === selectedCompany.id);
+    if (refreshed && refreshed !== selectedCompany) setSelectedCompany(refreshed);
+  }, [companies, selectedCompany]);
 
   const _legacyLocalApplySimulation = (pos: StudentPositionViewModel, comp: StudentCompanyViewModel) => {
     if (pos.status !== 'open') {
@@ -183,7 +207,10 @@ export default function StudentCompanies({ onNotify }: StudentCompaniesProps) {
     setApplicationSubmittingId(pos.id);
     try {
       await submitApplication(pos.id);
+      // Refetch both the student's application state and the position list so the panel
+      // shows what the backend actually stored, not the optimistic local state.
       await fetchMatching();
+      await fetchCompanies(true);
       onNotify?.(
         isThai
           ? `ส่งใบสมัครตำแหน่ง ${pos.title} ที่ ${comp.name} สำเร็จ`
@@ -388,6 +415,20 @@ export default function StudentCompanies({ onNotify }: StudentCompaniesProps) {
                   const isApplied = appliedPositionId === pos.id;
                   const isOpen = pos.status === 'open';
                   const isClosed = pos.status === 'closed';
+                  // Explain why the button is disabled instead of failing silently
+                  const disabledReason = applicationSubmittingId === pos.id
+                    ? null
+                    : !isOpen
+                      ? (isThai ? 'ตำแหน่งนี้ปิดรับสมัครแล้ว' : 'This position is closed')
+                      : hasInternship
+                        ? (isThai ? 'คุณมีสถานที่ฝึกงานแล้ว' : 'You already have an internship')
+                        : appliedPositionId
+                          ? (isApplied
+                            ? (isThai ? 'คุณสมัครตำแหน่งนี้แล้ว' : 'You already applied to this position')
+                            : (isThai ? 'มีใบสมัครที่กำลังดำเนินการอยู่แล้ว (สมัครได้ 1 บริษัท)' : 'You already have an active application (1 company limit)'))
+                          : applicationSubmittingId !== null
+                            ? (isThai ? 'กำลังส่งใบสมัครอื่นอยู่' : 'Another application is being submitted')
+                            : null;
 
                   return (
                     <div key={pos.id} className="p-5 border border-slate-100 rounded-2xl bg-slate-50/50 space-y-4">
@@ -424,27 +465,35 @@ export default function StudentCompanies({ onNotify }: StudentCompaniesProps) {
                           </div>
                         </div>
 
-                        {/* Apply / Withdraw button */}
-                        <button
-                          disabled={!isOpen || Boolean(appliedPositionId) || hasInternship || applicationSubmittingId !== null}
-                          onClick={() => handleApplyPosition(pos, selectedCompany)}
-                          className={`px-3 py-1.5 text-[11px] font-bold rounded-xl border transition-all cursor-pointer ${
-                            isApplied
-                              ? 'bg-[#6B122C] text-white border-[#6B122C] shadow-xs'
-                              : !isOpen || Boolean(appliedPositionId) || hasInternship || applicationSubmittingId !== null
-                                ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
-                                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                          }`}
-                        >
-                          {applicationSubmittingId === pos.id
-                            ? (isThai ? 'กำลังส่งใบสมัคร...' : 'Submitting...')
-                            : isApplied
-                            ? (isThai ? 'ส่งใบสมัครแล้ว' : 'Applied')
-                            : !isOpen
-                              ? (isThai ? 'ไม่เปิดรับสมัคร' : 'Unavailable')
-                              : (isThai ? 'ขอยื่นฝึกงาน' : 'Apply Position')
-                          }
-                        </button>
+                        {/* Apply button + reason when it is disabled */}
+                        <div className="flex flex-col items-end gap-1">
+                          <button
+                            disabled={!isOpen || Boolean(appliedPositionId) || hasInternship || applicationSubmittingId !== null}
+                            title={disabledReason ?? undefined}
+                            onClick={() => handleApplyPosition(pos, selectedCompany)}
+                            className={`px-3 py-1.5 text-[11px] font-bold rounded-xl border transition-all cursor-pointer ${
+                              isApplied
+                                ? 'bg-[#6B122C] text-white border-[#6B122C] shadow-xs'
+                                : !isOpen || Boolean(appliedPositionId) || hasInternship || applicationSubmittingId !== null
+                                  ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
+                                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                            }`}
+                          >
+                            {applicationSubmittingId === pos.id
+                              ? (isThai ? 'กำลังส่งใบสมัคร...' : 'Submitting...')
+                              : isApplied
+                              ? (isThai ? 'ส่งใบสมัครแล้ว' : 'Applied')
+                              : !isOpen
+                                ? (isThai ? 'ไม่เปิดรับสมัคร' : 'Unavailable')
+                                : (isThai ? 'ขอยื่นฝึกงาน' : 'Apply Position')
+                            }
+                          </button>
+                          {disabledReason && (
+                            <p className="max-w-[180px] text-right text-[10px] leading-tight text-slate-400">
+                              {disabledReason}
+                            </p>
+                          )}
+                        </div>
                       </div>
 
                       <p className="text-xs text-slate-500 leading-relaxed">
