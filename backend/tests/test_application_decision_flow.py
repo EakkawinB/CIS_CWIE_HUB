@@ -47,6 +47,7 @@ from app import models  # noqa: E402,F401  (registers every table on Base)
 from app.core.security import create_access_token  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.models.advisor import Advisor  # noqa: E402
+from app.models.advisor_assignment import AdvisorStudentAssignment  # noqa: E402
 from app.models.application import StudentApplication  # noqa: E402
 from app.models.company import Company  # noqa: E402
 from app.models.internship import Internship  # noqa: E402
@@ -54,6 +55,7 @@ from app.models.position import Position  # noqa: E402
 from app.models.staff import Staff  # noqa: E402
 from app.models.student import Student  # noqa: E402
 from app.models.user import User  # noqa: E402
+from app.routers import advisor as advisor_router  # noqa: E402
 from app.routers import application as application_router  # noqa: E402
 from app.routers import staff_application as staff_application_router  # noqa: E402
 
@@ -61,11 +63,24 @@ from app.routers import staff_application as staff_application_router  # noqa: E
 test_app = FastAPI()
 test_app.include_router(application_router.router)
 test_app.include_router(staff_application_router.router)
+test_app.include_router(advisor_router.router)
 
+ACADEMIC_YEAR_ID = UUID("c0000000-0000-4000-8000-000000000003")
 ADVISOR_ID = UUID("a0000000-0000-4000-8000-000000000001")
 STAFF_ID = UUID("b0000000-0000-4000-8000-000000000002")
 COMPANY_NAME = "ABC Technology Co., Ltd."
 POSITION_NAME = "Software Developer Intern"
+
+STUDENT_HAS_ACADEMIC_YEAR = "academic_year_id" in Student.__table__.columns
+ACADEMIC_YEAR_TABLE = Base.metadata.tables.get("academic_years")
+ACADEMIC_YEAR_ENABLED = (
+    STUDENT_HAS_ACADEMIC_YEAR and ACADEMIC_YEAR_TABLE is not None
+)
+STUDENT_YEAR_KWARGS = (
+    {"academic_year_id": ACADEMIC_YEAR_ID}
+    if STUDENT_HAS_ACADEMIC_YEAR
+    else {}
+)
 
 
 class ApplicationDecisionFlowTests(unittest.TestCase):
@@ -130,12 +145,26 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
             first_name="Test",
             last_name="Staff",
         )
+        # Student rows are year-scoped in the user's tree; the committed
+        # schema has no year column, so insert the year row only when the
+        # model/table actually exist (no import of the uncommitted module).
+        if ACADEMIC_YEAR_ENABLED:
+            db.execute(
+                ACADEMIC_YEAR_TABLE.insert().values(
+                    year_id=ACADEMIC_YEAR_ID,
+                    year_be=2569,
+                    year_ce=2026,
+                    semester=1,
+                    is_current=True,
+                )
+            )
         student_one = Student(
             id=1,
             student_id="65010001",
             email="student1@example.test",
             first_name="Test",
             last_name="Student",
+            **STUDENT_YEAR_KWARGS,
         )
         student_two = Student(
             id=2,
@@ -143,6 +172,7 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
             email="student2@example.test",
             first_name="Second",
             last_name="Student",
+            **STUDENT_YEAR_KWARGS,
         )
         db.add_all(
             [
@@ -159,10 +189,23 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         db.commit()
         ids = {
             "position_id": position.position_id,
+            "company_id": company.company_id,
             "company_name": company.company_name,
         }
         db.close()
         return ids
+
+    def _assign(self, student_id, advisor_id=ADVISOR_ID):
+        db = self.SessionLocal()
+        db.add(
+            AdvisorStudentAssignment(
+                assignment_id=uuid4(),
+                student_id=student_id,
+                advisor_id=advisor_id,
+            )
+        )
+        db.commit()
+        db.close()
 
     def _add_application(self, student_id, position_id, status="applied"):
         db = self.SessionLocal()
@@ -230,6 +273,8 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
     # ------------------------------------------------------------------
     def test_adviser_can_accept_and_reject(self):
         ids = self._seed(capacity=2)
+        self._assign(1)
+        self._assign(2)
         first = self._add_application(1, ids["position_id"])
         second = self._add_application(2, ids["position_id"])
 
@@ -250,16 +295,19 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         second_row = db.get(StudentApplication, second)
         self.assertEqual(first_row.status, "accepted")
         self.assertIsNotNone(first_row.outcome_recorded_at)
+        self.assertEqual(first_row.outcome_recorded_by_role, "advisor")
+        self.assertEqual(first_row.outcome_recorded_by_advisor_id, ADVISOR_ID)
+        self.assertIsNone(first_row.outcome_recorded_by)
         self.assertEqual(second_row.status, "rejected")
         self.assertIsNotNone(second_row.outcome_recorded_at)
-        # outcome_recorded_by has a FK to staffs.staff_id, so an adviser id
-        # cannot be stored there until the schema is changed (see report).
-        self.assertIsNone(first_row.outcome_recorded_by)
+        self.assertEqual(second_row.outcome_recorded_by_role, "advisor")
+        self.assertEqual(second_row.outcome_recorded_by_advisor_id, ADVISOR_ID)
         self.assertIsNone(second_row.outcome_recorded_by)
         db.close()
 
     def test_legacy_teacher_alias_can_accept(self):
         ids = self._seed(capacity=1)
+        self._assign(1)
         application_id = self._add_application(1, ids["position_id"])
 
         response = self._accept(application_id, "teacher", ADVISOR_ID)
@@ -278,8 +326,55 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         row = db.get(StudentApplication, application_id)
         self.assertEqual(row.status, "accepted")
         self.assertEqual(row.outcome_recorded_by, STAFF_ID)
+        self.assertEqual(row.outcome_recorded_by_role, "staff")
+        self.assertIsNone(row.outcome_recorded_by_advisor_id)
         self.assertIsNotNone(row.outcome_recorded_at)
+        student = db.get(Student, 1)
+        self.assertEqual(student.company_id, ids["company_id"])
         db.close()
+
+    def test_adviser_without_assignment_gets_403(self):
+        ids = self._seed(capacity=2)
+        application_id = self._add_application(1, ids["position_id"])
+
+        accepted = self._accept(application_id, "advisor", ADVISOR_ID)
+        self.assertEqual(accepted.status_code, 403, accepted.text)
+        self.assertEqual(accepted.json()["detail"], "Not your assigned student")
+
+        rejected = self._reject(application_id, "advisor", ADVISOR_ID)
+        self.assertEqual(rejected.status_code, 403, rejected.text)
+
+        db = self.SessionLocal()
+        row = db.get(StudentApplication, application_id)
+        self.assertEqual(row.status, "applied")
+        self.assertIsNone(row.outcome_recorded_by_role)
+        db.close()
+
+    def test_advisor_queue_lists_only_assigned_active_applications(self):
+        ids = self._seed(capacity=2)
+        self._assign(1)
+        self._assign(2)
+        visible = self._add_application(1, ids["position_id"])
+        self._add_application(
+            2,
+            ids["position_id"],
+            status="rejected",
+        )
+
+        response = self.client.get(
+            "/advisors/applications",
+            headers=self._headers("advisor", ADVISOR_ID),
+        )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(len(body), 1)
+        self.assertEqual(body[0]["application_id"], str(visible))
+        self.assertEqual(body[0]["student_code"], "65010001")
+        self.assertEqual(body[0]["student_name"], "Test Student")
+        self.assertEqual(body[0]["company_name"], COMPANY_NAME)
+        self.assertEqual(body[0]["position_name"], POSITION_NAME)
+        self.assertEqual(body[0]["status"], "applied")
 
     def test_student_mentor_and_admin_cannot_decide(self):
         ids = self._seed(capacity=2)

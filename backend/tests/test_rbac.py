@@ -279,9 +279,10 @@ class AuthorizationSourceContractTests(unittest.TestCase):
         )
 
     def test_every_operational_endpoint_declares_a_role_guard(self):
-        # statistics.py is public landing-page data and auth.py contains the
-        # public login endpoints plus the authenticated /auth/me endpoint.
-        exempt = {"auth.py", "statistics.py"}
+        # statistics.py is public landing-page data, auth.py contains the
+        # public login endpoints plus /auth/me, and registration.py is the
+        # public self-registration intake (it never creates an account).
+        exempt = {"auth.py", "statistics.py", "registration.py"}
         for path, source in self._router_sources():
             if path.name in exempt:
                 continue

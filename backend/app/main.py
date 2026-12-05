@@ -19,17 +19,21 @@ from app.routers import (
     document,
     advisor_assignment,
     staff_application,
+    registration,
+    staff_registration,
 )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
-    print(f"🚀 Starting {settings.APP_NAME} v{settings.APP_VERSION}")
+    # Plain ASCII on purpose: a Windows console with a non-UTF-8 code page
+    # (e.g. cp874) raises UnicodeEncodeError and aborts startup.
+    print(f"[startup] {settings.APP_NAME} v{settings.APP_VERSION}")
     await connect_redis()
     yield
     # Shutdown
-    print("🛑 Shutting down...")
+    print("[shutdown] stopping")
     await disconnect_redis()
 
 
@@ -95,3 +99,5 @@ app.include_router(application.router)
 app.include_router(staff_application.router)
 app.include_router(document.router)
 app.include_router(advisor_assignment.router)
+app.include_router(registration.router)
+app.include_router(staff_registration.router)

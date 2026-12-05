@@ -37,6 +37,10 @@ class StudentApplication(Base):
             "'waiting_result', 'accepted', 'rejected')",
             name="ck_student_applications_status",
         ),
+        CheckConstraint(
+            "outcome_recorded_by_role IN ('advisor', 'staff')",
+            name="ck_student_applications_outcome_role",
+        ),
         UniqueConstraint(
             "application_id",
             "student_id",
@@ -91,6 +95,12 @@ class StudentApplication(Base):
         ForeignKey("staffs.staff_id"),
         nullable=True,
     )
+    outcome_recorded_by_role = Column(String(20), nullable=True)
+    outcome_recorded_by_advisor_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("advisors.advisor_id"),
+        nullable=True,
+    )
     outcome_recorded_at = Column(DateTime(timezone=True), nullable=True)
 
     applied_at = Column(
@@ -113,6 +123,10 @@ class StudentApplication(Base):
     student = relationship("Student")
     position = relationship("Position")
     outcome_staff = relationship("Staff", foreign_keys="StudentApplication.outcome_recorded_by")
+    outcome_advisor = relationship(
+        "Advisor",
+        foreign_keys=[outcome_recorded_by_advisor_id],
+    )
     internship = relationship(
         "Internship",
         back_populates="application",

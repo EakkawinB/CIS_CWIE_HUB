@@ -22,6 +22,11 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str | None = None
     RESEND_FROM_EMAIL: str | None = None
 
+    # Supabase Storage (resume / registration transcript uploads).
+    SUPABASE_URL: str | None = None
+    SUPABASE_SECRET_KEY: str | None = None
+    SUPABASE_STORAGE_BUCKET: str | None = None
+
     FRONTEND_URL: str | None = None
 
 

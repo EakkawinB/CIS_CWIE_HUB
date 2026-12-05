@@ -6,6 +6,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.advisor_assignment import AdvisorStudentAssignment
 from app.models.application import ACTIVE_APPLICATION_STATUSES, StudentApplication
 from app.models.internship import Internship
 from app.models.position import Position
@@ -18,6 +19,7 @@ from app.core.identity import (
 )
 from app.core.rbac import ROLE_ADVISOR, normalize_role
 from app.schemas.application import (
+    AdvisorApplicationItem,
     ApplicationCreate,
     ApplicationResponse,
     InterviewAttendanceRequest,
@@ -37,18 +39,37 @@ def _get_staff_for_user(db: Session, current_user: dict) -> Staff:
     return resolve_staff_for_user(db, current_user)
 
 
-def _get_outcome_recorder_id(db: Session, current_user: dict) -> UUID | None:
-    """Return the profile id to store in ``outcome_recorded_by``.
+def _resolve_decision_actor(
+    db: Session,
+    current_user: dict,
+) -> tuple[str, UUID | None, UUID | None]:
+    """Return ``(role, staff_id, advisor_id)`` for the decision maker.
 
-    Staff ids fit the column (FK -> ``staffs.staff_id``). An adviser's profile
-    id does not, and changing the FK needs a migration, so an adviser is only
-    verified here and ``outcome_recorded_at`` is still written. Storing an
-    adviser id anyway would break the FK on PostgreSQL.
+    ``outcome_recorded_by`` keeps the staff FK, while an adviser is stored in
+    ``outcome_recorded_by_advisor_id`` together with ``outcome_recorded_by_role``.
     """
     if normalize_role(current_user.get("role")) == ROLE_ADVISOR:
-        resolve_advisor_for_user(db, current_user)
-        return None
-    return _get_staff_for_user(db, current_user).staff_id
+        advisor = resolve_advisor_for_user(db, current_user)
+        return "advisor", None, advisor.advisor_id
+    staff = _get_staff_for_user(db, current_user)
+    return "staff", staff.staff_id, None
+
+
+def _ensure_advisor_scope(
+    db: Session,
+    advisor_id: UUID,
+    student_id: int,
+) -> None:
+    """Advisers may only decide applications of their assigned students."""
+    assignment = db.query(AdvisorStudentAssignment).filter(
+        AdvisorStudentAssignment.advisor_id == advisor_id,
+        AdvisorStudentAssignment.student_id == student_id,
+    ).first()
+    if assignment is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Not your assigned student",
+        )
 
 
 def _get_locked_application(db: Session, application_id: UUID) -> StudentApplication:
@@ -70,11 +91,16 @@ def _get_locked_application(db: Session, application_id: UUID) -> StudentApplica
     ).with_for_update().one()
 
 
-def _ensure_position_capacity(db: Session, application: StudentApplication) -> None:
-    """Reject the acceptance when the position has no free capacity left.
+def _ensure_position_capacity(
+    db: Session,
+    application: StudentApplication,
+) -> Position:
+    """Lock and return the position after checking its free capacity.
 
-    The position row is locked first so two accepts for the same position are
-    serialized on PostgreSQL; the count then sees every committed placement.
+    Capacity is the number of non-closed internships for the position; it is
+    counted, not decremented, so the count is the source of truth. The position
+    row is locked first so two accepts for the same position are serialized on
+    PostgreSQL; the count then sees every committed placement.
     ``positions.capacity`` NULL means unlimited.
     """
     position = db.query(Position).filter(
@@ -87,7 +113,7 @@ def _ensure_position_capacity(db: Session, application: StudentApplication) -> N
             detail="Position not found for this application",
         )
     if position.capacity is None:
-        return
+        return position
 
     active_internships = db.query(func.count(Internship.internship_id)).filter(
         Internship.position_id == position.position_id,
@@ -99,6 +125,7 @@ def _ensure_position_capacity(db: Session, application: StudentApplication) -> N
             status_code=status.HTTP_409_CONFLICT,
             detail="Position capacity is full",
         )
+    return position
 
 
 def _ensure_active(application: StudentApplication) -> None:
@@ -327,14 +354,19 @@ def reject_application(
     application_id: UUID,
     data: RejectionRequest,
 ) -> ApplicationResponse:
-    outcome_recorded_by = _get_outcome_recorder_id(db, current_user)
+    role, staff_id, advisor_id = _resolve_decision_actor(db, current_user)
     application = _get_locked_application(db, application_id)
+    if advisor_id is not None:
+        _ensure_advisor_scope(db, advisor_id, application.student_id)
     _ensure_active(application)
 
     application.status = "rejected"
     application.rejection_reason = data.rejection_reason
-    if outcome_recorded_by is not None:
-        application.outcome_recorded_by = outcome_recorded_by
+    application.outcome_recorded_by_role = role
+    if staff_id is not None:
+        application.outcome_recorded_by = staff_id
+    if advisor_id is not None:
+        application.outcome_recorded_by_advisor_id = advisor_id
     application.outcome_recorded_at = datetime.now(timezone.utc)
     _commit_application(db, application)
     return _to_application_response(application)
@@ -345,8 +377,10 @@ def accept_application(
     current_user: dict,
     application_id: UUID,
 ) -> Internship:
-    outcome_recorded_by = _get_outcome_recorder_id(db, current_user)
+    role, staff_id, advisor_id = _resolve_decision_actor(db, current_user)
     application = _get_locked_application(db, application_id)
+    if advisor_id is not None:
+        _ensure_advisor_scope(db, advisor_id, application.student_id)
     _ensure_active(application)
 
     if db.query(Internship).filter(
@@ -355,12 +389,21 @@ def accept_application(
         db.rollback()
         raise HTTPException(status_code=409, detail="Student already has an internship")
 
-    _ensure_position_capacity(db, application)
+    position = _ensure_position_capacity(db, application)
 
     application.status = "accepted"
-    if outcome_recorded_by is not None:
-        application.outcome_recorded_by = outcome_recorded_by
+    application.outcome_recorded_by_role = role
+    if staff_id is not None:
+        application.outcome_recorded_by = staff_id
+    if advisor_id is not None:
+        application.outcome_recorded_by_advisor_id = advisor_id
     application.outcome_recorded_at = datetime.now(timezone.utc)
+
+    if position.company_id is not None:
+        student = db.query(Student).filter(
+            Student.id == application.student_id
+        ).with_for_update().one()
+        student.company_id = position.company_id
     internship = Internship(
         application_id=application.application_id,
         student_id=application.student_id,
@@ -381,3 +424,52 @@ def accept_application(
         raise HTTPException(status_code=500, detail="Unable to accept application")
     db.refresh(internship)
     return internship
+
+
+def list_advisor_applications(
+    db: Session,
+    current_user: dict,
+) -> list[AdvisorApplicationItem]:
+    """Active applications of the adviser's assigned students only."""
+    advisor = resolve_advisor_for_user(db, current_user)
+    assigned_student_ids = db.query(
+        AdvisorStudentAssignment.student_id
+    ).filter(
+        AdvisorStudentAssignment.advisor_id == advisor.advisor_id
+    )
+    applications = db.query(StudentApplication).options(
+        joinedload(StudentApplication.student),
+        joinedload(StudentApplication.position).joinedload(Position.company),
+    ).filter(
+        StudentApplication.student_id.in_(assigned_student_ids),
+        StudentApplication.status.in_(ACTIVE_APPLICATION_STATUSES),
+    ).order_by(StudentApplication.applied_at.desc()).all()
+
+    items = []
+    for application in applications:
+        student = application.student
+        position = application.position
+        company = position.company if position is not None else None
+        student_name = ""
+        if student is not None:
+            student_name = f"{student.first_name} {student.last_name}".strip()
+        items.append(
+            AdvisorApplicationItem(
+                application_id=application.application_id,
+                student_id=application.student_id,
+                student_code=(
+                    student.student_id if student is not None else None
+                ),
+                student_name=student_name,
+                position_id=application.position_id,
+                company_name=(
+                    company.company_name if company is not None else None
+                ),
+                position_name=(
+                    position.position_name if position is not None else None
+                ),
+                status=application.status,
+                applied_at=application.applied_at,
+            )
+        )
+    return items

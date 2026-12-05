@@ -16,5 +16,6 @@ AdvisorAssignment = AdvisorStudentAssignment
 
 from app.models.internship import Internship
 from app.models.application import StudentApplication
+from app.models.registration import RegistrationRequest
 
 __all__ = ["Student", "AdvisorStudentAssignment"]

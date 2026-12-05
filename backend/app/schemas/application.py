@@ -131,3 +131,15 @@ class StaffApplicationListResponse(BaseModel):
     page: int
     page_size: int
     total: int
+
+
+class AdvisorApplicationItem(BaseModel):
+    application_id: UUID
+    student_id: int
+    student_code: str | None = None
+    student_name: str
+    position_id: UUID
+    company_name: str | None = None
+    position_name: str | None = None
+    status: ApplicationStatus
+    applied_at: datetime

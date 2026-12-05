@@ -106,7 +106,7 @@ class AttendanceTransitionTests(unittest.TestCase):
                     patch.object(
                         application_service,
                         "_ensure_position_capacity",
-                        return_value=None,
+                        return_value=SimpleNamespace(company_id=uuid4()),
                     ),
                 ):
                     internship = application_service.accept_application(
@@ -138,7 +138,7 @@ class AttendanceTransitionTests(unittest.TestCase):
             patch.object(
                 application_service,
                 "_ensure_position_capacity",
-                return_value=None,
+                return_value=SimpleNamespace(company_id=uuid4()),
             ),
         ):
             application_service.accept_application(

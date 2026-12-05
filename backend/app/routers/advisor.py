@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.advisor import AdvisorProfileResponse
+from app.schemas.application import AdvisorApplicationItem
 from app.core.dependencies import require_role
 from app.core.identity import get_advisor_for_user
+from app.services.application_service import list_advisor_applications
 
 
 router = APIRouter(
@@ -30,3 +32,14 @@ def get_my_profile(
         )
 
     return advisor
+
+
+@router.get(
+    "/applications",
+    response_model=list[AdvisorApplicationItem],
+)
+def get_my_applications(
+    current_user=Depends(require_role("advisor")),
+    db: Session = Depends(get_db),
+):
+    return list_advisor_applications(db, current_user)
