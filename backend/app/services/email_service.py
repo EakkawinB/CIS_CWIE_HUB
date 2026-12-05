@@ -1,8 +1,15 @@
 """
-Email service for sending OTP codes via the Resend API.
+Email service for sending OTP codes.
+
+``EMAIL_TRANSPORT`` selects the delivery path:
+  * ``resend`` (default) - production Resend HTTP API
+  * ``smtp`` - local SMTP server such as Mailpit (development/tests)
 """
 
+import asyncio
 import logging
+import smtplib
+from email.message import EmailMessage
 from typing import Optional
 
 from app.config import settings
@@ -38,7 +45,7 @@ class EmailService:
         subject = "🔐 รหัส OTP ของคุณ - CIS CWIE Hub"
         
         html_body = f"""
-        <html dir="rtl">
+        <html dir="ltr">
             <head>
                 <meta charset="UTF-8">
                 <style>
@@ -68,7 +75,7 @@ class EmailService:
                         font-size: 24px;
                     }}
                     .content {{
-                        text-align: right;
+                        text-align: left;
                         line-height: 1.6;
                         color: #333;
                     }}
@@ -101,7 +108,7 @@ class EmailService:
                         border-radius: 4px;
                         padding: 12px;
                         margin: 20px 0;
-                        text-align: right;
+                        text-align: left;
                         font-size: 12px;
                         color: #856404;
                     }}
@@ -182,23 +189,52 @@ class EmailService:
 
         return subject, html_body, text_body
 
-    async def send_otp_email(
+    async def _send_via_smtp(
         self,
         recipient_email: str,
         otp: str,
-        role: str
+        role: str,
     ) -> bool:
-        """
-        ส่ง OTP ไปยัง email ของผู้ใช้ผ่าน Resend API
-        
-        Args:
-            recipient_email: อีเมลปลายทาง
-            otp: รหัส OTP
-            role: บทบาทของผู้ใช้
-        
-        Returns:
-            bool: True ถ้า Resend ยอมรับคำขอส่ง, False ถ้าล้มเหลว
-        """
+        """Send through a plain SMTP server (Mailpit in development)."""
+        subject, html_body, text_body = self._create_otp_email(
+            recipient_email, otp, role
+        )
+
+        message = EmailMessage()
+        message["From"] = self.sender_email or "no-reply@cis-cwie.local"
+        message["To"] = recipient_email
+        message["Subject"] = subject
+        message.set_content(text_body)
+        message.add_alternative(html_body, subtype="html")
+
+        def _send() -> None:
+            with smtplib.SMTP(
+                settings.SMTP_HOST,
+                settings.SMTP_PORT,
+                timeout=10,
+            ) as smtp:
+                smtp.send_message(message)
+
+        try:
+            await asyncio.to_thread(_send)
+            logger.info("OTP email sent via SMTP to %s", recipient_email)
+            return True
+        except Exception as e:
+            # Never log the OTP itself.
+            logger.error(
+                "Error sending OTP email to %s via SMTP: %s",
+                recipient_email,
+                e,
+            )
+            return False
+
+    async def _send_via_resend(
+        self,
+        recipient_email: str,
+        otp: str,
+        role: str,
+    ) -> bool:
+        """Send through the Resend HTTP API (production path)."""
         # Never send without a configured API key and sender address
         if not self.api_key:
             logger.error("Resend is not configured: RESEND_API_KEY is missing")
@@ -236,6 +272,27 @@ class EmailService:
             # Do not log the OTP or the API key; only a safe error summary
             logger.error("❌ Error sending OTP email to %s via Resend: %s", recipient_email, e)
             return False
+
+    async def send_otp_email(
+        self,
+        recipient_email: str,
+        otp: str,
+        role: str,
+    ) -> bool:
+        """Send the OTP through the configured transport.
+
+        ``EMAIL_TRANSPORT=smtp`` is intended for a local Mailpit instance;
+        ``resend`` remains the production default. Unknown transports fail
+        closed instead of silently using Resend.
+        """
+        transport = (settings.EMAIL_TRANSPORT or "resend").strip().lower()
+        if transport == "smtp":
+            return await self._send_via_smtp(recipient_email, otp, role)
+        if transport == "resend":
+            return await self._send_via_resend(recipient_email, otp, role)
+
+        logger.error("Unknown EMAIL_TRANSPORT value: %r", transport)
+        return False
 
 
 # Singleton instance

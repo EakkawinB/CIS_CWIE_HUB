@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     FRONTEND_URL: str | None = None
 
 
+    # Email transport: "resend" (production) or "smtp" (local dev / Mailpit).
+    EMAIL_TRANSPORT: str = "resend"
+    SMTP_HOST: str = "localhost"
+    SMTP_PORT: int = 1025
+
+
     class Config:
         env_file = BASE_DIR / ".env"
         extra = "ignore"
