@@ -386,8 +386,12 @@ export function OTPVerificationModal({
                         onKeyDown={(e) => handleKeyDown(index, e)}
                         onPaste={handlePaste}
                         disabled={isVerifying || isResending}
-                        className="w-12 h-12 md:w-14 md:h-14 rounded-lg border-2 border-input bg-background text-center text-xl md:text-2xl font-semibold text-foreground placeholder-muted-foreground outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:opacity-50 disabled:cursor-not-allowed"
-                        placeholder="•"
+                        aria-label={`Digit ${index + 1}`}
+                        className={`w-12 h-12 md:w-14 md:h-14 rounded-xl border-2 text-center text-xl md:text-2xl font-semibold tabular-nums outline-none transition-all duration-200 focus:border-primary focus:ring-4 focus:ring-primary/15 disabled:opacity-50 disabled:cursor-not-allowed ${
+                          digit
+                            ? 'border-primary/70 bg-primary/5 text-primary'
+                            : 'border-input/70 bg-background text-foreground'
+                        }`}
                       />
                     ))}
                   </div>
