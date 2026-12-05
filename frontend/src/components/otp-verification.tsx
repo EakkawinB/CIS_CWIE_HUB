@@ -3,7 +3,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import { X, Loader2, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react'
-import { authApi } from '@/lib/api'
+import { authApi, ApiError } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 
@@ -205,19 +205,38 @@ export function OTPVerificationModal({
         onClose()
       }, 1500)
     } catch (error) {
-      let errorMsg = 'OTP verification failed'
-      
-      if (error instanceof Error) {
-        errorMsg = error.message
-      } else if (typeof error === 'object' && error !== null) {
-        errorMsg = (error as any).detail || 'OTP verification failed'
-      }
-      
-      setErrorMessage(errorMsg)
+      setErrorMessage(resolveErrorMessage(error))
       console.error('OTP verification error:', error)
     } finally {
       setIsVerifying(false)
     }
+  }
+
+  // Resolve API errors into the current language. ApiError.message carries an
+  // i18n key such as "login.errors.otpInvalid" (same scheme as login-card).
+  const resolveErrorMessage = (error: unknown): string => {
+    const t = getTranslation(language)
+
+    if (error instanceof ApiError && error.message.startsWith('login.errors.')) {
+      let value: unknown = t
+      for (const key of error.message.split('.')) {
+        if (value && typeof value === 'object' && key in (value as Record<string, unknown>)) {
+          value = (value as Record<string, unknown>)[key]
+        } else {
+          return error.detail || t.login.errors.unknownError
+        }
+      }
+      if (typeof value === 'string') return value
+      return error.detail || t.login.errors.unknownError
+    }
+
+    if (error instanceof ApiError) {
+      return error.detail || t.login.errors.unknownError
+    }
+    if (error instanceof Error) {
+      return error.message
+    }
+    return t.login.errors.unknownError
   }
 
   // Handle resend
@@ -244,8 +263,7 @@ export function OTPVerificationModal({
         setIsResendDisabledByRequest(false)
       }, 1000)
     } catch (error) {
-      const errorMsg = error instanceof Error ? error.message : 'Failed to resend OTP'
-      setErrorMessage(errorMsg)
+      setErrorMessage(resolveErrorMessage(error))
       setIsResendDisabledByRequest(false)
       console.error('Resend OTP error:', error)
     } finally {
