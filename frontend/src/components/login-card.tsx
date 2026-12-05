@@ -19,6 +19,7 @@ import { getTranslation } from '@/lib/translations'
 import { authApi, ApiError } from '@/lib/api'
 import { homeRouteForRole } from '@/lib/rbac'
 import { OTPVerificationModal } from './otp-verification'
+import { RegisterCard } from './register-card'
 
 // Inline helper functions for error translation and messages
 const translateError = (error: unknown, language: 'en' | 'th'): string => {
@@ -67,6 +68,7 @@ const getSuccessMessage = (
 }
 
 export function LoginCard() {
+  const [mode, setMode] = useState<'login' | 'register'>('login')
   const [sent, setSent] = useState(false)
   const [email, setEmail] = useState('')
   const [otp, setOtp] = useState('')
@@ -88,6 +90,18 @@ export function LoginCard() {
       if (countdownInterval.current) clearInterval(countdownInterval.current)
     }
   }, [])
+
+  // Deep link support: /login?mode=register opens the registration tab directly
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('mode') === 'register') setMode('register')
+  }, [])
+
+  const switchMode = (next: 'login' | 'register') => {
+    setMode(next)
+    setError(null)
+    setSuccess(false)
+  }
 
   // Handle countdown timer for resend
   useEffect(() => {
@@ -282,6 +296,44 @@ export function LoginCard() {
           {t.login.backHome}
         </Link>
 
+        {/* Mode switch: sign in | register */}
+        <div
+          role="tablist"
+          aria-label="Sign in or register"
+          className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-surface p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            onClick={() => switchMode('login')}
+            className={`h-10 rounded-lg text-sm font-semibold transition ${
+              mode === 'login'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t.register.tabLogin}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'register'}
+            onClick={() => switchMode('register')}
+            className={`h-10 rounded-lg text-sm font-semibold transition ${
+              mode === 'register'
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            {t.register.tabRegister}
+          </button>
+        </div>
+
+        {mode === 'register' ? (
+          <RegisterCard onBackToLogin={() => switchMode('login')} />
+        ) : (
+        <>
         {/* Header Icon */}
         <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
           <LockKeyhole className="size-5" />
@@ -402,6 +454,8 @@ export function LoginCard() {
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
           {t.login.accessRestricted}
         </p>
+        </>
+        )}
       </motion.div>
     </>
   )

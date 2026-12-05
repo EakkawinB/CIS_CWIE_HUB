@@ -81,7 +81,8 @@ export function Features() {
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {features.map(([title, Icon, description], i) => (
             <Reveal key={title} delay={i * 0.05}>
-              <article className="group h-full rounded-2xl border border-border bg-background p-6 transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl">
+              <article className="group relative h-full overflow-hidden rounded-2xl border border-border bg-background p-6 transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl">
+                <span className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary via-secondary to-primary opacity-0 transition group-hover:opacity-100" />
                 <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
                   <Icon className="size-5" />
                 </div>
@@ -156,10 +157,11 @@ export function Statistics() {
   ]
 
   return (
-    <section className="bg-primary py-20 text-primary-foreground">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-primary-foreground/20 bg-primary-foreground/20 px-5 md:grid-cols-4">
+    <section className="relative overflow-hidden bg-primary py-20 text-primary-foreground">
+      <div className="pointer-events-none absolute -top-24 left-1/2 size-96 -translate-x-1/2 rounded-full bg-secondary/20 blur-3xl" />
+      <div className="relative mx-auto grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-primary-foreground/20 bg-primary-foreground/20 px-5 md:grid-cols-4">
         {stats.map(([n, l]) => (
-          <Reveal key={l} className="bg-primary p-8 text-center">
+          <Reveal key={l} className="bg-primary p-8 text-center transition hover:bg-primary/90">
             <strong className="font-display text-4xl md:text-5xl">
               <Counter end={parseInt(n)} duration={2.5} />
               {l === t.statistics.paperless ? '%' : '+'}
@@ -222,13 +224,21 @@ export function CTA() {
           {t.cta.title}
         </h2>
         <p className="mt-4 text-primary-foreground/75">{t.cta.subtitle}</p>
-        <Link
-          href="/login"
-          className="mt-8 inline-flex items-center gap-2 rounded-xl bg-background px-6 py-3 text-sm font-semibold text-primary shadow-lg transition hover:scale-[1.02]"
-        >
-          {t.cta.loginNow}
-          <ArrowRight className="size-4" />
-        </Link>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-2 rounded-xl bg-background px-6 py-3 text-sm font-semibold text-primary shadow-lg transition hover:scale-[1.02]"
+          >
+            {t.cta.loginNow}
+            <ArrowRight className="size-4" />
+          </Link>
+          <Link
+            href="/login?mode=register"
+            className="inline-flex items-center gap-2 rounded-xl border border-primary-foreground/40 px-6 py-3 text-sm font-semibold text-primary-foreground transition hover:bg-primary-foreground/10"
+          >
+            {t.nav.register}
+          </Link>
+        </div>
       </Reveal>
     </section>
   )
@@ -268,8 +278,9 @@ export function Footer() {
         <div>
           <h3 className="text-sm font-bold">{t.footer.quickLinks}</h3>
           <div className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground">
-            <a href="#">{t.footer.footerContact}</a>
-            <a href="#">{t.footer.privacyPolicy}</a>
+            <Link href="/login">{t.nav.login}</Link>
+            <Link href="/login?mode=register">{t.nav.register}</Link>
+            <a href="#eligibility">{t.nav.eligibility}</a>
             <a href="#faq">{t.footer.help}</a>
           </div>
         </div>

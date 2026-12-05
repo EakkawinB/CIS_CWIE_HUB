@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import { motion } from 'motion/react'
 
 interface LoginLoadingOverlayProps {
-  onComplete: () => void
+  onComplete?: () => void
 }
 
 const LOADING_MS = 4000 
@@ -19,7 +19,7 @@ export function LoginLoadingOverlay({
   onCompleteRef.current = onComplete
 
   useEffect(() => {
-    const timer = window.setTimeout(() => onCompleteRef.current(), LOADING_MS)
+    const timer = window.setTimeout(() => onCompleteRef.current?.(), LOADING_MS)
     return () => window.clearTimeout(timer)
   }, [])
 

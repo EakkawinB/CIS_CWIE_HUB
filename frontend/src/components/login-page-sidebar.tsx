@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { CheckCircle2 } from 'lucide-react'
+import { CheckCircle2, ShieldCheck } from 'lucide-react'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 
@@ -14,6 +14,7 @@ export function LoginPageSidebar() {
       {/* Decorative Circles */}
       <div className="absolute -right-32 -bottom-32 size-[500px] rounded-full border border-primary-foreground/10" />
       <div className="absolute -right-16 -bottom-16 size-[360px] rounded-full border border-primary-foreground/10" />
+      <div className="absolute -top-40 -left-24 size-[420px] rounded-full bg-secondary/15 blur-3xl" />
 
       {/* Logo - No Background */}
       <Image
@@ -34,6 +35,12 @@ export function LoginPageSidebar() {
         </h2>
         <p className="mt-4 text-pretty leading-relaxed text-primary-foreground/75">
           {t.loginPage.description}
+        </p>
+
+        {/* Registration criteria, stated up front */}
+        <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 px-3 py-1 text-xs font-semibold text-primary-foreground/85">
+          <ShieldCheck className="size-3.5" />
+          {t.loginPage.criteria}
         </p>
 
         {/* Benefits List */}

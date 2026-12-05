@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { 
   LayoutDashboard, Building2, Users, GraduationCap, Briefcase, 
   FileText, Award, ClipboardCheck, BarChart3, UserCheck, 
-  Settings, User, Bell, LogOut, Menu, X 
+  Settings, User, Bell, LogOut, Menu, X, UserPlus 
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { 
@@ -24,6 +24,7 @@ import StaffReports from '../views/staff/StaffReports';
 import StaffUserManagement from '../views/staff/StaffUserManagement';
 import StaffSettings from '../views/staff/StaffSettings';
 import StaffProfile from '../views/staff/StaffProfile';
+import StaffRegistrations from '../views/staff/StaffRegistrations';
 
 interface StaffPortalProps {
   onNotify: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
@@ -34,6 +35,7 @@ export type StaffTab =
   | 'dashboard'
   | 'companies'
   | 'students'
+  | 'registrations'
   | 'advisors'
   | 'mentors'
   | 'documents'
@@ -63,6 +65,7 @@ export default function StaffPortal({ onNotify, onLogout }: StaffPortalProps) {
     { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard },
     { id: 'companies', label: t('companies'), icon: Building2 },
     { id: 'students', label: t('students'), icon: Users },
+    { id: 'registrations', label: isThai ? 'คำขอสมัครใช้งาน' : 'Registration Requests', icon: UserPlus },
     { id: 'advisors', label: t('advisers'), icon: GraduationCap },
     { id: 'mentors', label: t('mentor'), icon: Briefcase },
     { id: 'documents', label: t('documents'), icon: FileText },
@@ -282,6 +285,10 @@ export default function StaffPortal({ onNotify, onLogout }: StaffPortalProps) {
               onUpdateStudent={handleUpdateStudent}
               onNotify={onNotify}
             />
+          )}
+
+          {activeTab === 'registrations' && (
+            <StaffRegistrations onNotify={onNotify} />
           )}
 
           {activeTab === 'advisors' && (

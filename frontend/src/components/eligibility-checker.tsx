@@ -20,13 +20,17 @@ export function EligibilityChecker() {
   const { language } = useLanguage()
   const t = getTranslation(language)
 
+  // Project requirement: GPAX 2.25 is the minimum for a CWIE registration request.
+  const MIN_GPAX = 2.25
+  const MIN_CREDITS = 78
+
   const gpaNum = Number(gpa)
   const creditsNum = Number(credits)
 
   function verify(e: React.FormEvent) {
     e.preventDefault()
     if (!gpa || !credits) return
-    setResult(gpaNum >= 3 && creditsNum >= 78 ? 'pass' : 'fail')
+    setResult(gpaNum >= MIN_GPAX && creditsNum >= MIN_CREDITS ? 'pass' : 'fail')
   }
 
   return (
@@ -52,15 +56,24 @@ export function EligibilityChecker() {
             <div className="mt-8 flex flex-col gap-3">
               <div className="flex items-center justify-between rounded-xl border border-border bg-background p-4">
                 <span className="text-sm">{t.eligibility.gpa}</span>
-                <strong className="text-primary">≥ 3.00</strong>
+                <strong className="text-primary">≥ {MIN_GPAX.toFixed(2)}</strong>
               </div>
               <div className="flex items-center justify-between rounded-xl border border-border bg-background p-4">
                 <span className="text-sm">{t.eligibility.credits}</span>
-                <strong className="text-primary">≥ 78</strong>
+                <strong className="text-primary">≥ {MIN_CREDITS}</strong>
               </div>
             </div>
 
-            <p className="mt-6 text-xs leading-relaxed text-muted-foreground">
+            <div className="mt-6 rounded-xl border border-border bg-background p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-primary">
+                {t.eligibility.officialTitle}
+              </p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                {t.eligibility.officialNote}
+              </p>
+            </div>
+
+            <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
               {t.eligibility.demoOnly}
             </p>
           </div>
@@ -149,13 +162,21 @@ export function EligibilityChecker() {
                         </p>
                       </div>
 
-                      <Link
-                        href="/login"
-                        className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-primary"
-                      >
-                        {t.eligibility.continueLogin}
-                        <ArrowRight className="size-4" />
-                      </Link>
+                      <div className="mt-5 flex flex-wrap items-center gap-4">
+                        <Link
+                          href="/login"
+                          className="inline-flex items-center gap-2 text-sm font-semibold text-primary"
+                        >
+                          {t.eligibility.continueLogin}
+                          <ArrowRight className="size-4" />
+                        </Link>
+                        <Link
+                          href="/login?mode=register"
+                          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+                        >
+                          {t.nav.register}
+                        </Link>
+                      </div>
                     </>
                   ) : (
                     <>
@@ -174,17 +195,17 @@ export function EligibilityChecker() {
 
                       <div className="mt-4 grid gap-3 sm:grid-cols-2">
                         <p className="rounded-lg bg-background p-3 text-sm">
-                          GPA: <strong>{gpaNum.toFixed(2)} / 3.00</strong>
+                          GPA: <strong>{gpaNum.toFixed(2)} / {MIN_GPAX.toFixed(2)}</strong>
                           <br />
                           <span className="text-xs text-muted-foreground">
-                            {t.eligibility.gap}: {Math.max(0, 3 - gpaNum).toFixed(2)}
+                            {t.eligibility.gap}: {Math.max(0, MIN_GPAX - gpaNum).toFixed(2)}
                           </span>
                         </p>
                         <p className="rounded-lg bg-background p-3 text-sm">
-                          {t.eligibility.credits}: <strong>{creditsNum} / 78</strong>
+                          {t.eligibility.credits}: <strong>{creditsNum} / {MIN_CREDITS}</strong>
                           <br />
                           <span className="text-xs text-muted-foreground">
-                            {t.eligibility.missing}: {Math.max(0, 78 - creditsNum)}
+                            {t.eligibility.missing}: {Math.max(0, MIN_CREDITS - creditsNum)}
                           </span>
                         </p>
                       </div>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { motion } from 'motion/react'
-import { ArrowRight, CheckCircle2, FileText, Users } from 'lucide-react'
+import { ArrowRight, CheckCircle2, FileText, ShieldCheck, Users } from 'lucide-react'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 
@@ -10,13 +10,26 @@ export function Hero() {
   const { language } = useLanguage()
   const t = getTranslation(language)
 
+  const criteria = [t.hero.chipGpax, t.hero.chipTranscript, t.hero.chipSingle]
+
   return (
-    <section className="relative overflow-hidden pt-32 pb-40 md:pt-40 md:pb-48 lg:pb-28">
+    <section className="relative overflow-hidden pt-28 pb-20 md:pt-40 md:pb-32 lg:pb-28">
+      {/* Backdrop built only from the existing brand palette */}
       <div className="pointer-events-none absolute inset-0 -z-10">
-        <div className="absolute -top-24 right-0 size-105 rounded-full bg-secondary/10 blur-3xl" />
-        <div className="absolute top-40 -left-24 size-90 rounded-full bg-primary/10 blur-3xl" />
+        <div className="absolute -top-32 right-0 size-[28rem] rounded-full bg-secondary/12 blur-3xl" />
+        <div className="absolute top-32 -left-24 size-[24rem] rounded-full bg-primary/12 blur-3xl" />
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-surface to-transparent" />
+        <div
+          className="absolute inset-0 opacity-40"
+          style={{
+            backgroundImage:
+              'radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--primary) 22%, transparent) 1px, transparent 0)',
+            backgroundSize: '26px 26px',
+          }}
+        />
       </div>
-      <div className="mx-auto grid max-w-7xl items-start gap-14 px-5 lg:grid-cols-2 lg:px-8">
+
+      <div className="mx-auto grid max-w-7xl items-start gap-12 px-5 lg:grid-cols-2 lg:gap-14 lg:px-8">
         <div>
           <motion.span
             initial={{ opacity: 0, y: 12 }}
@@ -66,24 +79,48 @@ export function Hero() {
           >
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:opacity-90"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/20 transition hover:-translate-y-0.5 hover:opacity-90"
             >
               {t.hero.getStarted} <ArrowRight className="size-4" />
             </Link>
+            <Link
+              href="/login?mode=register"
+              className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-6 py-3 text-sm font-semibold text-foreground transition hover:-translate-y-0.5 hover:bg-surface"
+            >
+              {t.nav.register}
+            </Link>
             <a
               href="#why"
-              className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-6 py-3 text-sm font-semibold text-foreground transition hover:bg-surface"
+              className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-6 py-3 text-sm font-semibold text-foreground transition hover:-translate-y-0.5 hover:bg-surface"
             >
               {t.hero.learnMore}
             </a>
           </motion.div>
+
+          {/* Criteria ribbon: the requirement a student needs before applying */}
+          <motion.ul
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.45 }}
+            className="mt-7 flex flex-wrap gap-2"
+          >
+            {criteria.map((item) => (
+              <li
+                key={item}
+                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs font-semibold text-foreground/80 backdrop-blur-sm"
+              >
+                <ShieldCheck className="size-3.5 text-primary" />
+                {item}
+              </li>
+            ))}
+          </motion.ul>
         </div>
 
         <motion.div
           initial={{ opacity: 0, scale: 0.95, y: 30 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.7, delay: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="relative mt-8 lg:mt-0"
+          className="relative mt-4 lg:mt-0"
         >
           <motion.div
             animate={{ y: [0, -12, 0] }}

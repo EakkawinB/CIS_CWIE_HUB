@@ -5,8 +5,11 @@ import type {
   PositionStatusFilter,
 } from '../types/company';
 
+// Same pattern as lib/api.ts: configurable base URL, local fallback for development.
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000';
+
 const api = axios.create({
-  baseURL: 'http://127.0.0.1:8000',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -404,5 +407,116 @@ export async function getMyAdvisorStudents(): Promise<AdvisorStudentDto[]> {
 
 export async function getMyAdvisor(): Promise<StudentAdvisorDto> {
   const response = await api.get<StudentAdvisorDto>('/students/me/advisor');
+  return response.data;
+}
+
+
+// ---------------------------------------------------------------------------
+// Adviser approval (Wave 2)
+// ---------------------------------------------------------------------------
+
+export interface AdvisorApplicationDto {
+  application_id: string;
+  status: string;
+  applied_at: string | null;
+  student_name?: string | null;
+  student_code?: string | null;
+  company_name?: string | null;
+  position_name?: string | null;
+}
+
+export async function getAdvisorApplications(): Promise<AdvisorApplicationDto[]> {
+  const response = await api.get<AdvisorApplicationDto[]>('/advisors/applications');
+  return Array.isArray(response.data) ? response.data : [];
+}
+
+/**
+ * Reject an application as adviser. The agreed contract is POST; the route that exists
+ * today is PATCH, so retry with PATCH on 405 instead of failing the action.
+ */
+export async function rejectApplicationAsAdvisor(
+  applicationId: string,
+  rejectionReason: string
+): Promise<ApplicationResponseDto> {
+  const url = `/staffs/applications/${encodeURIComponent(applicationId)}/reject`;
+  const body = { rejection_reason: rejectionReason };
+  try {
+    const response = await api.post<ApplicationResponseDto>(url, body);
+    return response.data;
+  } catch (error) {
+    if (getApiErrorStatus(error) === 405) {
+      const response = await api.patch<ApplicationResponseDto>(url, body);
+      return response.data;
+    }
+    throw error;
+  }
+}
+
+export interface AuthMeResponseDto {
+  user?: {
+    email?: string | null;
+    role?: string | null;
+    profile_id?: string | number | null;
+    permissions?: string[] | null;
+  } | null;
+  permissions?: string[] | null;
+}
+
+/** Returns the permission list, or null when the backend does not send one. */
+export async function getMyPermissions(): Promise<string[] | null> {
+  const response = await api.get<AuthMeResponseDto>('/auth/me');
+  const permissions = response.data?.user?.permissions ?? response.data?.permissions;
+  return Array.isArray(permissions) ? permissions : null;
+}
+
+/** Backend `detail` string for an error, when there is one. */
+export function getApiErrorDetail(error: unknown): string | null {
+  if (!axios.isAxiosError(error)) return null;
+  const detail = (error.response?.data as { detail?: unknown } | undefined)?.detail;
+  return typeof detail === 'string' ? detail : null;
+}
+
+// ---------------------------------------------------------------------------
+// Registration requests (staff review)
+// ---------------------------------------------------------------------------
+
+export type RegistrationStatus = 'pending' | 'approved' | 'rejected';
+
+export interface RegistrationRequestDto {
+  request_id: string;
+  student_code?: string | null;
+  full_name?: string | null;
+  email?: string | null;
+  declared_gpax?: number | string | null;
+  transcript_url?: string | null;
+  status?: string | null;
+  created_at?: string | null;
+  note?: string | null;
+}
+
+export async function getRegistrationRequests(
+  status: RegistrationStatus
+): Promise<RegistrationRequestDto[]> {
+  const response = await api.get<RegistrationRequestDto[]>('/staffs/registrations', {
+    params: { status },
+  });
+  return Array.isArray(response.data) ? response.data : [];
+}
+
+export async function approveRegistrationRequest(requestId: string): Promise<unknown> {
+  const response = await api.post(
+    `/staffs/registrations/${encodeURIComponent(requestId)}/approve`
+  );
+  return response.data;
+}
+
+export async function rejectRegistrationRequest(
+  requestId: string,
+  note: string
+): Promise<unknown> {
+  const response = await api.post(
+    `/staffs/registrations/${encodeURIComponent(requestId)}/reject`,
+    { note }
+  );
   return response.data;
 }

@@ -154,3 +154,39 @@ export const authApi = {
   // TODO: Implement Google OAuth callback handler
   // googleLogin: async (token: string) => { ... }
 }
+
+export interface RegistrationSubmitResult {
+  request_id?: string
+  status?: string
+}
+
+/**
+ * Public registration request (no token). Sent as multipart/form-data so the browser
+ * sets the boundary; do not add a Content-Type header here.
+ */
+export const registrationApi = {
+  submit: async (form: FormData): Promise<RegistrationSubmitResult> => {
+    let response: Response
+    try {
+      response = await fetch(`${API_BASE_URL}/registrations`, {
+        method: 'POST',
+        body: form,
+      })
+    } catch (error) {
+      throw new ApiError(
+        0,
+        'register.errors.network',
+        error instanceof Error ? error.message : 'Network error'
+      )
+    }
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}))
+      const detail =
+        typeof errorData?.detail === 'string' ? errorData.detail : undefined
+      throw new ApiError(response.status, 'register.errors.unknown', detail)
+    }
+
+    return (await response.json().catch(() => ({}))) as RegistrationSubmitResult
+  },
+}

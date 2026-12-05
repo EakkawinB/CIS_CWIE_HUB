@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { 
   LayoutDashboard, Users, FileText, BookOpen, Calendar, Award, 
-  User, Bell, LogOut, Menu, X 
+  User, Bell, LogOut, Menu, X, ClipboardCheck 
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { 
@@ -18,6 +18,7 @@ import AdvisorDiaryReview from '../views/advisor/AdvisorDiaryReview';
 import AdvisorCoopVisit from '../views/advisor/AdvisorCoopVisit';
 import AdvisorExamination from '../views/advisor/AdvisorExamination';
 import AdvisorProfile from '../views/advisor/AdvisorProfile';
+import AdvisorApplications from '../views/advisor/AdvisorApplications';
 
 interface AdvisorPortalProps {
   onNotify: (message: string, type: 'success' | 'info' | 'warning' | 'error') => void;
@@ -29,7 +30,7 @@ export default function AdvisorPortal({ onNotify, onLogout }: AdvisorPortalProps
   const isThai = i18n.language?.startsWith('th');
 
   // 7 Confirmed NAV items
-  type AdvisorTab = 'dashboard' | 'students' | 'documents' | 'diary-review' | 'coop-visit' | 'examination' | 'profile';
+  type AdvisorTab = 'dashboard' | 'students' | 'applications' | 'documents' | 'diary-review' | 'coop-visit' | 'examination' | 'profile';
   const [activeTab, setActiveTab] = useState<AdvisorTab>('dashboard');
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -42,6 +43,7 @@ export default function AdvisorPortal({ onNotify, onLogout }: AdvisorPortalProps
   const navItems: { id: AdvisorTab; label: string; icon: React.ElementType }[] = [
     { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard },
     { id: 'students', label: t('students'), icon: Users },
+    { id: 'applications', label: isThai ? 'อนุมัติใบสมัคร' : 'Application Approvals', icon: ClipboardCheck },
     { id: 'documents', label: t('documents'), icon: FileText },
     { id: 'diary-review', label: t('diary_report_review'), icon: BookOpen },
     { id: 'coop-visit', label: t('coop_visit'), icon: Calendar },
@@ -261,6 +263,10 @@ export default function AdvisorPortal({ onNotify, onLogout }: AdvisorPortalProps
 
           {activeTab === 'students' && (
             <AdvisorStudents />
+          )}
+
+          {activeTab === 'applications' && (
+            <AdvisorApplications onNotify={onNotify} />
           )}
 
           {activeTab === 'documents' && (
