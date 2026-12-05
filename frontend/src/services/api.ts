@@ -431,25 +431,19 @@ export async function getAdvisorApplications(): Promise<AdvisorApplicationDto[]>
 }
 
 /**
- * Reject an application as adviser. The agreed contract is POST; the route that exists
- * today is PATCH, so retry with PATCH on 405 instead of failing the action.
+ * Reject an application as adviser.
+ * Route: PATCH /staffs/applications/{application_id}/reject
+ * Body: RejectionRequest { rejection_reason: string | null } (extra="forbid")
  */
 export async function rejectApplicationAsAdvisor(
   applicationId: string,
   rejectionReason: string
 ): Promise<ApplicationResponseDto> {
-  const url = `/staffs/applications/${encodeURIComponent(applicationId)}/reject`;
-  const body = { rejection_reason: rejectionReason };
-  try {
-    const response = await api.post<ApplicationResponseDto>(url, body);
-    return response.data;
-  } catch (error) {
-    if (getApiErrorStatus(error) === 405) {
-      const response = await api.patch<ApplicationResponseDto>(url, body);
-      return response.data;
-    }
-    throw error;
-  }
+  const response = await api.patch<ApplicationResponseDto>(
+    `/staffs/applications/${encodeURIComponent(applicationId)}/reject`,
+    { rejection_reason: rejectionReason }
+  );
+  return response.data;
 }
 
 export interface AuthMeResponseDto {
