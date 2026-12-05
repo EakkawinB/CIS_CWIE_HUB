@@ -32,6 +32,18 @@ class RegistrationRequest(Base):
         Index("ix_registration_requests_status", "status"),
         Index("ix_registration_requests_student_code", "student_code"),
         Index("ix_registration_requests_email", "email"),
+        Index(
+            "uq_registration_requests_active_student_code",
+            "student_code",
+            unique=True,
+            postgresql_where=text("status IN ('pending', 'approved')"),
+        ),
+        Index(
+            "uq_registration_requests_pending_email",
+            "email",
+            unique=True,
+            postgresql_where=text("status = 'pending'"),
+        ),
     )
 
     request_id = Column(

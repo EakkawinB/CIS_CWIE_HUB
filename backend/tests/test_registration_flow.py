@@ -35,6 +35,7 @@ def _compile_jsonb_for_sqlite(type_, compiler, **kw):
 
 
 from app import models  # noqa: E402,F401
+from app.core.rate_limit import SlidingWindowLimiter  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.models.registration import RegistrationRequest  # noqa: E402
@@ -67,6 +68,7 @@ ACADEMIC_YEAR_ID = UUID("c0000000-0000-4000-8000-000000000003")
 STAFF_ID = UUID("b0000000-0000-4000-8000-000000000002")
 STAFF_EMAIL = "staff@example.com"
 UPLOAD_TARGET = "app.services.registration_service.upload_file"
+DELETE_TARGET = "app.services.registration_service.delete_file"
 SIGN_TARGET = "app.services.registration_service.create_signed_download_url"
 PDF_BYTES = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF"
 
@@ -101,6 +103,11 @@ class RegistrationFlowTests(unittest.TestCase):
         self.client = TestClient(test_app)
         self.addCleanup(test_app.dependency_overrides.pop, get_db, None)
         self.addCleanup(self.engine.dispose)
+        registration_router._IP_LIMITER.reset()
+        registration_router._STUDENT_CODE_LIMITER.reset()
+        self.delete_patcher = patch(DELETE_TARGET)
+        self.delete_mock = self.delete_patcher.start()
+        self.addCleanup(self.delete_patcher.stop)
         self._seed()
 
     def _seed(self):
@@ -160,7 +167,36 @@ class RegistrationFlowTests(unittest.TestCase):
             gpax=None,
             **STUDENT_YEAR_KWARGS,
         )
-        db.add_all([staff_user, staff, taken, passing, low_gpax, no_gpax])
+        passing_two = Student(
+            id=4,
+            student_id="65010004",
+            email="student4@example.com",
+            first_name="Pass",
+            last_name="Two",
+            gpax=3.5,
+            **STUDENT_YEAR_KWARGS,
+        )
+        passing_three = Student(
+            id=5,
+            student_id="65010005",
+            email="student5@example.com",
+            first_name="Pass",
+            last_name="Three",
+            gpax=3.1,
+            **STUDENT_YEAR_KWARGS,
+        )
+        db.add_all(
+            [
+                staff_user,
+                staff,
+                taken,
+                passing,
+                low_gpax,
+                no_gpax,
+                passing_two,
+                passing_three,
+            ]
+        )
         db.commit()
         db.close()
 
@@ -228,14 +264,21 @@ class RegistrationFlowTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 403, response.text)
         self.assertEqual(response.json()["detail"], "GPAX ไม่ผ่านเกณฑ์")
-        upload.assert_not_called()
+        upload.assert_called_once()
+        self.delete_mock.assert_called_once()
 
-    def test_null_gpax_is_allowed_for_staff_review(self):
-        response, _ = self._create_request(
+    def test_null_gpax_is_forbidden(self):
+        response, upload = self._create_request(
             self._form(student_code="65010003", email="nogpax@example.com")
         )
 
-        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.status_code, 403, response.text)
+        self.assertEqual(
+            response.json()["detail"],
+            "ไม่พบค่า GPAX ในระบบ กรุณาติดต่อเจ้าหน้าที่",
+        )
+        upload.assert_called_once()
+        self.delete_mock.assert_called_once()
 
     def test_unknown_student_code_is_404(self):
         response, upload = self._create_request(
@@ -243,7 +286,8 @@ class RegistrationFlowTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 404, response.text)
-        upload.assert_not_called()
+        upload.assert_called_once()
+        self.delete_mock.assert_called_once()
 
     def test_existing_user_email_is_409(self):
         response, upload = self._create_request(
@@ -251,7 +295,26 @@ class RegistrationFlowTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 409, response.text)
-        upload.assert_not_called()
+        upload.assert_called_once()
+        self.delete_mock.assert_called_once()
+
+    def test_pending_email_is_409(self):
+        first, _ = self._create_request(
+            self._form(email="shared@example.com")
+        )
+        self.assertEqual(first.status_code, 201, first.text)
+
+        second, upload = self._create_request(
+            self._form(student_code="65010004", email="shared@example.com")
+        )
+
+        self.assertEqual(second.status_code, 409, second.text)
+        self.assertEqual(
+            second.json()["detail"],
+            "อีเมลนี้มีคำขอลงทะเบียนที่รอดำเนินการอยู่แล้ว",
+        )
+        upload.assert_called_once()
+        self.delete_mock.assert_called_once()
 
     def test_duplicate_pending_request_is_409(self):
         first, _ = self._create_request()
@@ -262,7 +325,8 @@ class RegistrationFlowTests(unittest.TestCase):
         )
 
         self.assertEqual(second.status_code, 409, second.text)
-        upload.assert_not_called()
+        upload.assert_called_once()
+        self.delete_mock.assert_called_once()
 
     def test_wrong_file_type_is_422(self):
         response, upload = self._create_request(
@@ -270,6 +334,24 @@ class RegistrationFlowTests(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 422, response.text)
+        upload.assert_not_called()
+
+    def test_magic_bytes_must_match_file_type(self):
+        response, upload = self._create_request(
+            files={
+                "transcript": (
+                    "transcript.pdf",
+                    b"definitely not a pdf",
+                    "application/pdf",
+                )
+            }
+        )
+
+        self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual(
+            response.json()["detail"],
+            "ไฟล์ไม่ใช่ PDF/รูปที่ถูกต้อง",
+        )
         upload.assert_not_called()
 
     def test_mismatched_extension_is_422(self):
@@ -308,6 +390,8 @@ class RegistrationFlowTests(unittest.TestCase):
         self.assertEqual(
             body[0]["transcript_url"], "https://signed.example/t.pdf"
         )
+        self.assertEqual(body[0]["recorded_gpax"], 3.2)
+        self.assertEqual(body[0]["declared_gpax"], 3.2)
 
         with patch(SIGN_TARGET, return_value="https://signed.example/t.pdf"):
             approved_only = self.client.get(
@@ -316,6 +400,69 @@ class RegistrationFlowTests(unittest.TestCase):
             )
         self.assertEqual(approved_only.status_code, 200)
         self.assertEqual(approved_only.json(), [])
+
+    def test_rate_limit_returns_429_with_retry_after(self):
+        fixed_clock = lambda: 1000.0
+        with (
+            patch.object(
+                registration_router,
+                "_IP_LIMITER",
+                SlidingWindowLimiter(1, 600, clock=fixed_clock),
+            ),
+            patch.object(
+                registration_router,
+                "_STUDENT_CODE_LIMITER",
+                SlidingWindowLimiter(100, 3600, clock=fixed_clock),
+            ),
+        ):
+            first, _ = self._create_request()
+            self.assertEqual(first.status_code, 201, first.text)
+
+            second, _ = self._create_request(
+                self._form(email="second@example.com")
+            )
+
+        self.assertEqual(second.status_code, 429, second.text)
+        self.assertEqual(second.headers.get("Retry-After"), "600")
+
+    def test_pagination_keeps_array_and_defaults_to_all(self):
+        for code, email in (
+            ("65010001", "page1@example.com"),
+            ("65010004", "page4@example.com"),
+            ("65010005", "page5@example.com"),
+        ):
+            created, _ = self._create_request(
+                self._form(student_code=code, email=email)
+            )
+            self.assertEqual(created.status_code, 201, created.text)
+
+        headers = self._headers("staff", STAFF_ID)
+        with patch(SIGN_TARGET, return_value="https://signed.example/t.pdf"):
+            default = self.client.get(
+                "/staffs/registrations", headers=headers
+            )
+            page_one = self.client.get(
+                "/staffs/registrations?page=1&page_size=2",
+                headers=headers,
+            )
+            page_two = self.client.get(
+                "/staffs/registrations?page=2&page_size=2",
+                headers=headers,
+            )
+
+        self.assertEqual(default.status_code, 200, default.text)
+        self.assertEqual(len(default.json()), 3)
+        self.assertEqual(default.headers.get("X-Total-Count"), "3")
+        self.assertIsNone(default.headers.get("X-Page"))
+
+        self.assertEqual(page_one.status_code, 200, page_one.text)
+        self.assertEqual(len(page_one.json()), 2)
+        self.assertEqual(page_one.headers.get("X-Total-Count"), "3")
+        self.assertEqual(page_one.headers.get("X-Page"), "1")
+        self.assertEqual(page_one.headers.get("X-Page-Size"), "2")
+
+        self.assertEqual(page_two.status_code, 200, page_two.text)
+        self.assertEqual(len(page_two.json()), 1)
 
     def test_advisor_cannot_access_staff_registration_queue(self):
         headers = self._headers("advisor", uuid4())
@@ -397,7 +544,7 @@ class RegistrationFlowTests(unittest.TestCase):
         self.assertEqual(approve_after.status_code, 409, approve_after.text)
 
     def test_input_cannot_choose_role_or_password(self):
-        data = self._form(student_code="65010003", email="rolehack@example.com")
+        data = self._form(student_code="65010004", email="rolehack@example.com")
         data.update({"role": "admin", "password": "chosen-by-client"})
         created, _ = self._create_request(data)
         self.assertEqual(created.status_code, 201, created.text)

@@ -5,6 +5,7 @@ it, and only then are ``users`` and ``students.user_id`` linked. The role is
 always set to ``student`` by the backend (never accepted from input).
 """
 
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -12,7 +13,7 @@ from uuid import UUID, uuid4
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.identity import get_staff_for_user
 from app.models.registration import RegistrationRequest
@@ -38,6 +39,13 @@ DEFAULT_TRANSCRIPT_EXTENSION = {
     "image/png": ".png",
 }
 MIN_GPAX = 2.25
+TRANSCRIPT_MAGIC = {
+    "application/pdf": (b"%PDF-",),
+    "image/jpeg": (b"\xff\xd8\xff",),
+    "image/png": (b"\x89PNG\r\n\x1a\n",),
+}
+
+logger = logging.getLogger(__name__)
 
 
 def validate_transcript(
@@ -70,6 +78,12 @@ def validate_transcript(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="ไฟล์ transcript ต้องมีขนาดไม่เกิน 5 MB",
         )
+
+    if not content.startswith(TRANSCRIPT_MAGIC[normalized_type]):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="ไฟล์ไม่ใช่ PDF/รูปที่ถูกต้อง",
+        )
     return DEFAULT_TRANSCRIPT_EXTENSION[normalized_type]
 
 
@@ -92,6 +106,18 @@ def _email_in_use(db: Session, email: str) -> bool:
     return (
         db.query(User.user_id)
         .filter(func.lower(User.email) == email.lower())
+        .first()
+        is not None
+    )
+
+
+def _pending_email_exists(db: Session, email: str) -> bool:
+    return (
+        db.query(RegistrationRequest.request_id)
+        .filter(
+            func.lower(RegistrationRequest.email) == email.lower(),
+            RegistrationRequest.status == "pending",
+        )
         .first()
         is not None
     )
@@ -121,38 +147,6 @@ def create_registration(
             detail="กรุณากรอกชื่อ-นามสกุล",
         )
 
-    student = _find_student_by_code(db, student_code)
-    if student is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="ไม่พบรหัสนักศึกษาในระบบ",
-        )
-
-    # Serialize submissions for the same student row.
-    db.query(Student).filter(Student.id == student.id).with_for_update().one()
-
-    if student.gpax is not None and student.gpax < MIN_GPAX:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="GPAX ไม่ผ่านเกณฑ์",
-        )
-
-    if _email_in_use(db, email):
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="อีเมลนี้มีบัญชีผู้ใช้อยู่แล้ว",
-        )
-
-    existing = db.query(RegistrationRequest).filter(
-        RegistrationRequest.student_code == student_code,
-        RegistrationRequest.status.in_(("pending", "approved")),
-    ).first()
-    if existing is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="มีคำขอลงทะเบียนที่รอดำเนินการหรืออนุมัติแล้ว",
-        )
-
     extension = validate_transcript(
         transcript_filename,
         transcript_content_type,
@@ -164,6 +158,7 @@ def create_registration(
         f"registrations/{request_id}/transcript/"
         f"{uuid4().hex}{extension}"
     )
+    # Upload first so no database row lock is held while Storage is called.
     try:
         upload_file(
             file_path=storage_path,
@@ -177,19 +172,67 @@ def create_registration(
             detail="ไม่สามารถอัปโหลดไฟล์ transcript ได้",
         )
 
-    request = RegistrationRequest(
-        request_id=request_id,
-        student_code=student_code,
-        student_row_id=student.id,
-        full_name=full_name,
-        email=email,
-        declared_gpax=declared_gpax,
-        transcript_path=storage_path,
-        status="pending",
-    )
-    db.add(request)
     try:
+        student = _find_student_by_code(db, student_code)
+        if student is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="ไม่พบรหัสนักศึกษาในระบบ",
+            )
+
+        # Lock and re-read only after the upload finished.
+        student = db.query(Student).filter(
+            Student.id == student.id
+        ).with_for_update().one()
+
+        if student.gpax is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="ไม่พบค่า GPAX ในระบบ กรุณาติดต่อเจ้าหน้าที่",
+            )
+        if student.gpax < MIN_GPAX:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="GPAX ไม่ผ่านเกณฑ์",
+            )
+
+        if _email_in_use(db, email):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="อีเมลนี้มีบัญชีผู้ใช้อยู่แล้ว",
+            )
+        if _pending_email_exists(db, email):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="อีเมลนี้มีคำขอลงทะเบียนที่รอดำเนินการอยู่แล้ว",
+            )
+
+        existing = db.query(RegistrationRequest).filter(
+            RegistrationRequest.student_code == student_code,
+            RegistrationRequest.status.in_(("pending", "approved")),
+        ).first()
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="มีคำขอลงทะเบียนที่รอดำเนินการหรืออนุมัติแล้ว",
+            )
+
+        request = RegistrationRequest(
+            request_id=request_id,
+            student_code=student_code,
+            student_row_id=student.id,
+            full_name=full_name,
+            email=email,
+            declared_gpax=declared_gpax,
+            transcript_path=storage_path,
+            status="pending",
+        )
+        db.add(request)
         db.commit()
+    except HTTPException:
+        db.rollback()
+        _safe_delete(storage_path)
+        raise
     except IntegrityError:
         db.rollback()
         _safe_delete(storage_path)
@@ -204,6 +247,7 @@ def create_registration(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="ไม่สามารถบันทึกคำขอลงทะเบียนได้",
         )
+
     db.refresh(request)
     return request
 
@@ -212,7 +256,11 @@ def _safe_delete(storage_path: str) -> None:
     try:
         delete_file(storage_path)
     except Exception:
-        pass
+        logger.warning(
+            "Unable to delete registration transcript %s",
+            storage_path,
+            exc_info=True,
+        )
 
 
 def _transcript_url(request: RegistrationRequest) -> str | None:
@@ -228,21 +276,44 @@ def _transcript_url(request: RegistrationRequest) -> str | None:
 
 
 def _to_response(request: RegistrationRequest) -> RegistrationRequestResponse:
+    student = getattr(request, "student", None)
     response = RegistrationRequestResponse.model_validate(request)
     return response.model_copy(
-        update={"transcript_url": _transcript_url(request)}
+        update={
+            "transcript_url": _transcript_url(request),
+            "recorded_gpax": student.gpax if student is not None else None,
+        }
     )
 
 
 def list_registrations(
     db: Session,
     status_filter: str | None,
-) -> list[RegistrationRequestResponse]:
-    query = db.query(RegistrationRequest)
+    page: int | None = None,
+    page_size: int | None = None,
+) -> tuple[list[RegistrationRequestResponse], int]:
+    """Return ``(items, total)``; paginate only when requested.
+
+    Omitting both ``page`` and ``page_size`` keeps the original behaviour of
+    returning every matching row, so the current frontend can keep reading a
+    plain array.
+    """
+    query = db.query(RegistrationRequest).options(
+        joinedload(RegistrationRequest.student)
+    )
     if status_filter is not None:
         query = query.filter(RegistrationRequest.status == status_filter)
-    requests = query.order_by(RegistrationRequest.created_at.desc()).all()
-    return [_to_response(item) for item in requests]
+
+    total = query.count()
+    query = query.order_by(RegistrationRequest.created_at.desc())
+    if page is not None or page_size is not None:
+        resolved_page = page or 1
+        resolved_size = page_size or 50
+        query = query.offset((resolved_page - 1) * resolved_size).limit(
+            resolved_size
+        )
+    requests = query.all()
+    return [_to_response(item) for item in requests], total
 
 
 def _locked_request(

@@ -22,6 +22,7 @@ class RegistrationRequestResponse(BaseModel):
     full_name: str
     email: str
     declared_gpax: float | None = None
+    recorded_gpax: float | None = None
     transcript_url: str | None = None
     status: RegistrationStatus
     review_note: str | None = None

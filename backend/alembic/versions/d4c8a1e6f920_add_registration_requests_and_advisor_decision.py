@@ -14,6 +14,8 @@ Changes:
     at ``staffs.staff_id`` so existing staff attribution is unchanged.
   * ``registration_requests``: queue for self-registration applications that
     staff must review before a ``users`` / ``students`` account is linked.
+    Partial unique indexes prevent a second active request per student code
+    and a second pending request per email.
 """
 from typing import Sequence, Union
 
@@ -163,9 +165,34 @@ def upgrade() -> None:
         ["email"],
         unique=False,
     )
+    # Database-level guards against duplicate active requests, in addition to
+    # the service checks: one active/approved request per student code and one
+    # pending request per email.
+    op.create_index(
+        "uq_registration_requests_active_student_code",
+        "registration_requests",
+        ["student_code"],
+        unique=True,
+        postgresql_where=sa.text("status IN ('pending', 'approved')"),
+    )
+    op.create_index(
+        "uq_registration_requests_pending_email",
+        "registration_requests",
+        ["email"],
+        unique=True,
+        postgresql_where=sa.text("status = 'pending'"),
+    )
 
 
 def downgrade() -> None:
+    op.drop_index(
+        "uq_registration_requests_pending_email",
+        table_name="registration_requests",
+    )
+    op.drop_index(
+        "uq_registration_requests_active_student_code",
+        table_name="registration_requests",
+    )
     op.drop_index(
         "ix_registration_requests_email",
         table_name="registration_requests",

@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_role
@@ -25,15 +25,28 @@ router = APIRouter(
 
 @router.get("", response_model=list[RegistrationRequestResponse])
 def get_registrations(
+    response: Response,
     registration_status: Literal[
         "pending",
         "approved",
         "rejected",
     ] | None = Query(default=None, alias="status"),
+    page: int | None = Query(default=None, ge=1),
+    page_size: int | None = Query(default=None, ge=1, le=100),
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
 ):
-    return list_registrations(db, registration_status)
+    items, total = list_registrations(
+        db,
+        registration_status,
+        page,
+        page_size,
+    )
+    response.headers["X-Total-Count"] = str(total)
+    if page is not None or page_size is not None:
+        response.headers["X-Page"] = str(page or 1)
+        response.headers["X-Page-Size"] = str(page_size or 50)
+    return items
 
 
 @router.post(
