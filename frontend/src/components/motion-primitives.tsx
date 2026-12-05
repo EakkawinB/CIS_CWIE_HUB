@@ -45,7 +45,9 @@ export function SectionHeading({
         {title}
       </h2>
       {description ? (
-        <p className="mt-3 text-pretty leading-relaxed text-muted-foreground">{description}</p>
+        <p className="mt-3 min-h-[3.25rem] text-pretty leading-relaxed text-muted-foreground">
+          {description}
+        </p>
       ) : null}
     </Reveal>
   )

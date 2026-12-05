@@ -198,7 +198,7 @@ export function FAQ() {
               <AccordionTrigger className="text-left font-semibold">
                 {q}
               </AccordionTrigger>
-              <AccordionContent className="leading-relaxed text-muted-foreground">
+              <AccordionContent className="min-h-[3.5rem] leading-relaxed text-muted-foreground">
                 {a}
               </AccordionContent>
             </AccordionItem>
@@ -253,7 +253,7 @@ export function Footer() {
     <footer className="border-t border-border bg-surface">
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
         {/* Logo and About */}
-        <div>
+        <div className="min-h-[12.5rem]">
           <div className="flex items-center gap-3">
             <Image
               src="/cis-kmutnb-logo.png"
@@ -275,7 +275,7 @@ export function Footer() {
         </div>
 
         {/* Quick Links */}
-        <div>
+        <div className="min-h-[12.5rem]">
           <h3 className="text-sm font-bold">{t.footer.quickLinks}</h3>
           <div className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground">
             <Link href="/login">{t.nav.login}</Link>
@@ -286,7 +286,7 @@ export function Footer() {
         </div>
 
         {/* Contact */}
-        <div>
+        <div className="min-h-[12.5rem]">
           <h3 className="text-sm font-bold">{t.footer.footerContact}</h3>
           <div className="mt-4 flex flex-col gap-3 text-sm text-muted-foreground">
             <span className="flex gap-2">

@@ -20,7 +20,7 @@ export function Hero() {
         <div className="absolute top-32 -left-24 size-[24rem] rounded-full bg-primary/12 blur-3xl" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-surface to-transparent" />
         <div
-          className="absolute inset-0 opacity-40"
+          className="absolute inset-0 opacity-40 dark:opacity-70"
           style={{
             backgroundImage:
               'radial-gradient(circle at 1px 1px, color-mix(in oklab, var(--primary) 22%, transparent) 1px, transparent 0)',
@@ -46,12 +46,7 @@ export function Hero() {
             className="mt-6 text-balance font-display text-4xl font-bold leading-tight tracking-tight md:text-6xl"
           >
             {t.hero.title}{' '}
-            <span
-              style={{
-                animation: "color-shift 3s ease-in-out infinite",
-                display: "inline-block",
-              }}
-            >
+            <span className="inline-block [animation:color-shift_3s_ease-in-out_infinite] dark:[animation:color-shift-dark_3s_ease-in-out_infinite]">
               {t.hero.titleHighlight}
             </span>
           </motion.h1>
@@ -59,7 +54,7 @@ export function Hero() {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.15 }}
-            className="mt-4 text-pretty text-lg font-medium text-foreground/80"
+            className="mt-4 min-h-[3.5rem] text-pretty text-lg font-medium text-foreground/80"
           >
             {t.hero.subtitle}
           </motion.p>
@@ -67,7 +62,7 @@ export function Hero() {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.25 }}
-            className="mt-4 max-w-md text-pretty leading-relaxed text-muted-foreground"
+            className="mt-4 min-h-[3.25rem] max-w-md text-pretty leading-relaxed text-muted-foreground"
           >
             {t.hero.description}
           </motion.p>
@@ -102,12 +97,12 @@ export function Hero() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.45 }}
-            className="mt-7 flex flex-wrap gap-2"
+            className="mt-7 flex min-h-[4.25rem] flex-wrap content-start items-start gap-2"
           >
             {criteria.map((item) => (
               <li
                 key={item}
-                className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs font-semibold text-foreground/80 backdrop-blur-sm"
+                className="inline-flex items-center gap-2 whitespace-nowrap rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs font-semibold text-foreground/80 backdrop-blur-sm"
               >
                 <ShieldCheck className="size-3.5 text-primary" />
                 {item}

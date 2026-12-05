@@ -2,16 +2,18 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { Bell, Menu, X } from 'lucide-react'
+import { Bell, Menu, Moon, Sun, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 import { LanguageSwitcher } from './language-switcher'
+import { useTheme } from './theme-provider'
 
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const { language } = useLanguage()
+  const { theme, toggleTheme } = useTheme()
   const t = getTranslation(language)
 
   useEffect(() => {
@@ -71,7 +73,11 @@ export function SiteHeader() {
         {/* Navigation Links */}
         <div className="hidden items-center gap-6 text-sm font-medium lg:flex">
           {links.map((link) => (
-            <a key={link.href} href={link.href} className="transition hover:text-primary">
+            <a
+              key={link.href}
+              href={link.href}
+              className="whitespace-nowrap transition hover:text-primary"
+            >
               {link.label}
             </a>
           ))}
@@ -81,6 +87,16 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           {/* Language Switcher */}
           <LanguageSwitcher />
+
+          {/* Theme toggle */}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="rounded-full p-2 transition hover:bg-accent"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          >
+            {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </button>
 
           {/* Notifications */}
           <button
@@ -142,6 +158,14 @@ export function SiteHeader() {
             >
               {t.nav.register}
             </Link>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="mt-2 flex items-center justify-between rounded-lg border border-border px-3 py-2.5 text-sm font-semibold"
+            >
+              <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+              {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </button>
           </div>
         </div>
       )}

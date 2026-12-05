@@ -88,41 +88,43 @@
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  /* CIS KMUTNB brand palette, dark variant: same burgundy/red family, tuned for dark surfaces */
+  --background: oklch(0.17 0.018 350);
+  --foreground: oklch(0.97 0.012 350);
+  --card: oklch(0.21 0.022 350);
+  --card-foreground: oklch(0.97 0.012 350);
+  --popover: oklch(0.21 0.022 350);
+  --popover-foreground: oklch(0.97 0.012 350);
+  --primary: oklch(0.48 0.16 356); /* brand burgundy, lifted so it stays readable on dark */
+  --primary-foreground: oklch(0.99 0.01 350);
+  --secondary: oklch(0.62 0.23 27); /* brand red, lifted */
+  --secondary-foreground: oklch(0.99 0.01 350);
+  --muted: oklch(0.26 0.022 350);
+  --muted-foreground: oklch(0.76 0.03 352);
+  --accent: oklch(0.3 0.035 352);
+  --accent-foreground: oklch(0.97 0.012 350);
+  --destructive: oklch(0.65 0.2 25);
+  --border: oklch(0.36 0.045 352);
+  --input: oklch(0.36 0.045 352);
+  --ring: oklch(0.58 0.17 356);
+  --chart-1: oklch(0.58 0.17 356);
+  --chart-2: oklch(0.62 0.23 27);
+  --chart-3: oklch(0.55 0.1 352);
+  --chart-4: oklch(0.7 0.08 352);
+  --chart-5: oklch(0.78 0.05 352);
+  --surface: oklch(0.2 0.02 350);
+  --sidebar: oklch(0.21 0.022 350);
+  --sidebar-foreground: oklch(0.97 0.012 350);
+  --sidebar-primary: oklch(0.48 0.16 356);
+  --sidebar-primary-foreground: oklch(0.99 0.01 350);
+  --sidebar-accent: oklch(0.3 0.035 352);
+  --sidebar-accent-foreground: oklch(0.97 0.012 350);
+  --sidebar-border: oklch(0.36 0.045 352);
+  --sidebar-ring: oklch(0.58 0.17 356);
 }
 
-/* The app ships light-only (see viewport colorScheme: light). Dark tokens stay available
-   through the .dark class; the prefers-color-scheme override made the hero unreadable. */
+/* The landing ships both themes; the .dark class is toggled by ThemeProvider
+   (theme-provider.tsx) and defaults to the OS preference until the user picks one. */
 
 @layer base {
   * {
@@ -138,6 +140,14 @@
   50%  { color: #5C1530; }
   75%  { color: #C4366A; }
   100% { color: #7B1C3E; }
+}
+/* Same brand hues, lifted for the dark surface so the headline keeps its contrast */
+@keyframes color-shift-dark {
+  0%   { color: #E7A8C2; }
+  25%  { color: #F4C6D9; }
+  50%  { color: #D98BB0; }
+  75%  { color: #F0B4CC; }
+  100% { color: #E7A8C2; }
 }
 @keyframes marquee { to { transform: translateX(-50%); } }
 @keyframes marquee-reverse { from { transform: translateX(-50%); } to { transform: translateX(0); } }

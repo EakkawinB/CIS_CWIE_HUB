@@ -39,8 +39,8 @@ export function Announcements() {
                 </span>
                 <span className="text-xs text-muted-foreground">{a.date}</span>
               </div>
-              <h3 className="mt-4 font-display text-lg font-semibold">{a.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{a.desc}</p>
+              <h3 className="mt-4 min-h-[3.5rem] font-display text-lg font-semibold">{a.title}</h3>
+              <p className="mt-2 min-h-[3rem] text-sm leading-relaxed text-muted-foreground">{a.desc}</p>
             </article>
           ))}
         </div>

@@ -5,6 +5,7 @@ import { Hero } from '@/components/hero'
 import { Announcements } from '@/components/announcements'
 import { UpcomingEvents } from '@/components/upcoming-events'
 import { EligibilityChecker } from '@/components/eligibility-checker'
+import { ThemeProvider } from '@/components/theme-provider'
 import {
   Features,
   Workflow,
@@ -16,18 +17,20 @@ import {
 
 export function HomeContent() {
   return (
-    <main className="overflow-hidden">
-      <SiteHeader />
-      <Hero />
-      <Announcements />
-      <UpcomingEvents />
-      <EligibilityChecker />
-      <Features />
-      <Workflow />
-      <Statistics />
-      <FAQ />
-      <CTA />
-      <Footer />
-    </main>
+    <ThemeProvider>
+      <main className="overflow-hidden">
+        <SiteHeader />
+        <Hero />
+        <Announcements />
+        <UpcomingEvents />
+        <EligibilityChecker />
+        <Features />
+        <Workflow />
+        <Statistics />
+        <FAQ />
+        <CTA />
+        <Footer />
+      </main>
+    </ThemeProvider>
   )
 }
