@@ -57,6 +57,9 @@ function getErrorKey(
   if (detailLower.includes('หมดอายุ') || detailLower.includes('expired')) {
     return 'login.errors.otpExpired'
   }
+  if (detailLower.includes('ไม่พบ') || detailLower.includes('not found')) {
+    return 'login.errors.userNotFound'
+  }
 
   return 'login.errors.unknownError'
 }

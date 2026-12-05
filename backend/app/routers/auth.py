@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -84,6 +85,19 @@ def _profile_id(role: str, profile) -> Optional[str]:
     return None
 
 
+def _normalize_email(email: str) -> str:
+    """ปรับรูปแบบอีเมลก่อนจับคู่กับ DB (ตัดช่องว่าง + ไม่สนตัวพิมพ์)"""
+    return (email or "").strip().lower()
+
+
+def _user_exists(email: str, db: Session) -> bool:
+    """เช็คว่ามีอีเมลนี้ลงทะเบียนใน users หรือไม่ (ไม่สน is_active)"""
+    needle = _normalize_email(email)
+    if not needle:
+        return False
+    return db.query(User).filter(func.lower(User.email) == needle).first() is not None
+
+
 def _lookup_role(email: str, db: Session) -> Optional[tuple[str, str]]:
     """
     หา role และ profile_id จาก email
@@ -92,8 +106,12 @@ def _lookup_role(email: str, db: Session) -> Optional[tuple[str, str]]:
     (ไม่รับ role จาก client) และถูก normalize เพื่อรองรับข้อมูลเดิม
     return (role, profile_id) หรือ None ถ้าไม่เจอ
     """
+    needle = _normalize_email(email)
+    if not needle:
+        return None
+
     user = db.query(User).filter(
-        User.email == email,
+        func.lower(User.email) == needle,
         User.is_active == True
     ).first()
 
@@ -134,19 +152,27 @@ async def request_otp(
     Returns:
         dict: ข้อมูลการส่ง OTP
     """
-    result = _lookup_role(data.email, db)
+    email = _normalize_email(data.email)
+
+    result = _lookup_role(email, db)
 
     if not result:
+        # แยกให้ชัด: ไม่มีอีเมลนี้ในระบบ (404) กับ มีบัญชีแต่ไม่มีสิทธิ์ (403)
+        if _user_exists(email, db):
+            raise HTTPException(
+                status_code=403,
+                detail="ไม่มีสิทธิ์เข้าใช้งานระบบ"
+            )
         raise HTTPException(
-            status_code=403,
-            detail="ไม่มีสิทธิ์เข้าใช้งานระบบ"
+            status_code=404,
+            detail="ไม่พบอีเมลนี้ในระบบ กรุณาตรวจสอบอีเมลอีกครั้ง"
         )
 
     role, _ = result
 
     try:
         otp = await create_otp(
-            email=data.email,
+            email=email,
             role=role,
             db=db
         )
@@ -163,7 +189,7 @@ async def request_otp(
         "message": "ส่ง OTP แล้ว กรุณาตรวจสอบอีเมลของคุณ",
         "success": True,
         "role": role,
-        "email": data.email
+        "email": email
     }
 
 
@@ -182,18 +208,26 @@ async def verify_otp_route(
     Returns:
         dict: JWT token และข้อมูล user
     """
-    result = _lookup_role(data.email, db)
+    email = _normalize_email(data.email)
+
+    result = _lookup_role(email, db)
 
     if not result:
+        # แยกให้ชัด: ไม่มีอีเมลนี้ในระบบ (404) กับ มีบัญชีแต่ไม่มีสิทธิ์ (403)
+        if _user_exists(email, db):
+            raise HTTPException(
+                status_code=403,
+                detail="ไม่มีสิทธิ์เข้าใช้งานระบบ"
+            )
         raise HTTPException(
-            status_code=403,
-            detail="ไม่มีสิทธิ์เข้าใช้งานระบบ"
+            status_code=404,
+            detail="ไม่พบอีเมลนี้ในระบบ กรุณาตรวจสอบอีเมลอีกครั้ง"
         )
 
     role, profile_id = result
 
     is_valid = await verify_otp(
-        email=data.email,
+        email=email,
         role=role,
         otp=data.otp
     )
@@ -207,7 +241,7 @@ async def verify_otp_route(
     # สร้าง JWT token
     access_token = create_access_token(
         profile_id=profile_id,
-        email=data.email,
+        email=email,
         role=role
     )
 
@@ -219,7 +253,7 @@ async def verify_otp_route(
         "token_type": "bearer",
         "role": role,
         "profile_id": profile_id,
-        "email": data.email
+        "email": email
     }
 
 
