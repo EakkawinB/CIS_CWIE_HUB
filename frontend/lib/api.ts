@@ -60,6 +60,9 @@ function getErrorKey(
   if (detailLower.includes('ไม่พบ') || detailLower.includes('not found')) {
     return 'login.errors.userNotFound'
   }
+  if (detailLower.includes('ส่งอีเมล') || detailLower.includes('send email')) {
+    return 'login.errors.otpSendFailed'
+  }
 
   return 'login.errors.unknownError'
 }
