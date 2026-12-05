@@ -256,7 +256,7 @@ export default function StaffRegistrations({ onNotify }: Props) {
                           <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.status === 'approved' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}`}>
                             {statusLabel(status)}
                           </span>
-                          {item.note && <p className="mt-1 max-w-[220px] text-[10px] text-slate-500">{item.note}</p>}
+                          {(item.review_note ?? item.note) && <p className="mt-1 max-w-[220px] text-[10px] text-slate-500">{item.review_note ?? item.note}</p>}
                         </div>
                       )}
                     </td>

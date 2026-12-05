@@ -484,8 +484,11 @@ export interface RegistrationRequestDto {
   declared_gpax?: number | string | null;
   transcript_url?: string | null;
   status?: string | null;
-  created_at?: string | null;
+  // Backend field name (RegistrationRequestResponse.review_note).
+  review_note?: string | null;
+  // Legacy alias: older responses used `note`.
   note?: string | null;
+  created_at?: string | null;
 }
 
 export async function getRegistrationRequests(
