@@ -1,6 +1,7 @@
 from app.database import Base
 
 from app.models.user import User
+from app.models.academic_year import AcademicYear
 from app.models.student import Student
 from app.models.teacher import Teacher
 from app.models.staff import Staff

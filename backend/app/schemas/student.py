@@ -7,6 +7,7 @@ class StudentProfileResponse(BaseModel):
     id: int
     user_id: Optional[UUID] = None
     student_id: Optional[str] = None
+    academic_year_id: Optional[UUID] = None
 
     email: str
     first_name: str

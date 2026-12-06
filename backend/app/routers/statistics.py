@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 
+from app.core.academic_year import current_academic_year
 from app.database import get_db
 from app.models.student import Student
 from app.models.advisor import Advisor
@@ -45,10 +46,18 @@ def get_statistics_overview(
     - completion_rate: Percentage of students with submitted documents
     """
     
-    # Get total active students
-    total_students = db.query(func.count(Student.student_id)).filter(
+    # Students are year-scoped: only count the current academic year so the
+    # same person is not counted once per year.
+    active_year = current_academic_year(db)
+
+    students_query = db.query(func.count(Student.student_id)).filter(
         Student.is_active == True
-    ).scalar() or 0
+    )
+    if active_year is not None:
+        students_query = students_query.filter(
+            Student.academic_year_id == active_year.year_id
+        )
+    total_students = students_query.scalar() or 0
     
     # Get total active advisors
     # NOTE: public.advisors has no is_active column; the account state
@@ -65,7 +74,12 @@ def get_statistics_overview(
     ).scalar() or 0
     
     # Calculate completion rate: students with documents / total students
-    students_with_documents = db.query(func.count(func.distinct(Document.student_id))).scalar() or 0
+    documents_query = db.query(func.count(func.distinct(Document.student_id)))
+    if active_year is not None:
+        documents_query = documents_query.join(
+            Student, Document.student_id == Student.id
+        ).filter(Student.academic_year_id == active_year.year_id)
+    students_with_documents = documents_query.scalar() or 0
     
     completion_rate = 0
     if total_students > 0:

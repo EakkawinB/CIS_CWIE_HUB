@@ -22,6 +22,7 @@ from app.schemas.document import (
     ResumeDownloadResponse,
     ResumeResponse,
 )
+from app.core.academic_year import order_by_current_academic_year
 from app.core.dependencies import require_role
 from app.core.identity import get_student_for_user
 from app.services.storage_service import (
@@ -225,7 +226,9 @@ def get_student_resume_for_staff(
     current_user=Depends(require_role("staff")),
     db: Session = Depends(get_db)
 ):
-    student = db.query(Student).filter(Student.student_id == student_code).first()
+    student = order_by_current_academic_year(
+        db.query(Student), Student
+    ).filter(Student.student_id == student_code).first()
     if not student:
         raise HTTPException(status_code=404, detail="ไม่พบข้อมูลนักศึกษา")
 
@@ -245,7 +248,9 @@ def download_student_resume_for_staff(
     current_user=Depends(require_role("staff")),
     db: Session = Depends(get_db)
 ):
-    student = db.query(Student).filter(Student.student_id == student_code).first()
+    student = order_by_current_academic_year(
+        db.query(Student), Student
+    ).filter(Student.student_id == student_code).first()
     if not student:
         raise HTTPException(status_code=404, detail="ไม่พบข้อมูลนักศึกษา")
 

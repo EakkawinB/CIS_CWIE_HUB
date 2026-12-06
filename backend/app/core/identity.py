@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.advisor import Advisor
 from app.models.mentor import Mentor
 from app.models.staff import Staff
+from app.core.academic_year import order_by_current_academic_year
 from app.models.student import Student
 from app.models.teacher import Teacher
 
@@ -73,7 +74,7 @@ def _by_subject(query, primary_attr, user_id_attr, subject: str):
 def get_student_for_user(db: Session, current_user: dict) -> Student:
     subject = parse_subject(current_user)
     student = _by_subject(
-        db.query(Student),
+        order_by_current_academic_year(db.query(Student), Student),
         Student.student_id,
         Student.user_id,
         subject,
@@ -112,7 +113,7 @@ def get_advisor_for_user(db: Session, current_user: dict) -> Advisor:
 def get_mentor_for_user(db: Session, current_user: dict) -> Mentor:
     subject = parse_subject(current_user)
     mentor = _by_subject(
-        db.query(Mentor),
+        order_by_current_academic_year(db.query(Mentor), Mentor),
         Mentor.mentor_id,
         Mentor.user_id,
         subject,

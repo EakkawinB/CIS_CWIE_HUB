@@ -61,7 +61,7 @@ def verify_token(token: str) -> Optional[Dict[str, Any]]:
         )
         return payload
     except JWTError as e:
-        print(f"❌ JWT Error: {str(e)}")
+        print(f"[jwt] error: {str(e)}")
         return None
 
 

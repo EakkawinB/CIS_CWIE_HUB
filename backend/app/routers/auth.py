@@ -3,6 +3,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
 
+from app.core.academic_year import order_by_current_academic_year
 from app.database import get_db
 from app.models.student import Student
 from app.models.staff import Staff
@@ -98,11 +99,15 @@ def _profile_for_role(db: Session, role: str, user: User):
     ใช้ user_id เป็นหลัก และ fallback เป็น email สำหรับนักศึกษา
     """
     if role == ROLE_STUDENT:
-        student = db.query(Student).filter(
+        student = order_by_current_academic_year(
+            db.query(Student), Student
+        ).filter(
             Student.user_id == user.user_id
         ).first()
         if student is None:
-            student = db.query(Student).filter(
+            student = order_by_current_academic_year(
+                db.query(Student), Student
+            ).filter(
                 Student.email == user.email
             ).first()
         return student
@@ -113,7 +118,9 @@ def _profile_for_role(db: Session, role: str, user: User):
         ).first()
 
     if role == ROLE_MENTOR:
-        return db.query(Mentor).filter(
+        return order_by_current_academic_year(
+            db.query(Mentor), Mentor
+        ).filter(
             Mentor.user_id == user.user_id
         ).first()
 

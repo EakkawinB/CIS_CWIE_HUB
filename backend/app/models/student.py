@@ -6,6 +6,7 @@ from sqlalchemy import (
     ForeignKey,
     Integer,
     String,
+    UniqueConstraint,
 )
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
@@ -16,6 +17,20 @@ from app.models.advisor_assignment import AdvisorStudentAssignment
 
 class Student(Base):
     __tablename__ = "students"
+    # Student records are year-scoped: one row per academic year. The same
+    # person may therefore have several rows, one per academic_year_id.
+    __table_args__ = (
+        UniqueConstraint(
+            "student_id",
+            "academic_year_id",
+            name="uq_students_student_id_academic_year",
+        ),
+        UniqueConstraint(
+            "user_id",
+            "academic_year_id",
+            name="uq_students_user_id_academic_year",
+        ),
+    )
 
     # NOTE: the physical primary key of public.students is the integer `id`.
     # `student_id` is the human readable student code (e.g. 6504062663117).
@@ -24,19 +39,29 @@ class Student(Base):
         primary_key=True,
     )
 
-    student_id = Column(String(20), unique=True)
+    student_id = Column(String(20))
 
     user_id = Column(
         UUID(as_uuid=True),
         ForeignKey("users.user_id"),
-        unique=True,
         nullable=True,
     )
 
     email = Column(
         String(255),
-        unique=True,
         nullable=False,
+        index=True,
+    )
+
+    academic_year_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "academic_years.year_id",
+            name="students_academic_year_id_fkey",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+        index=True,
     )
 
     first_name = Column(String(100), nullable=False)
@@ -63,6 +88,7 @@ class Student(Base):
 
     user = relationship("User", backref="student")
     company = relationship("Company", back_populates="students")
+    academic_year = relationship("AcademicYear", back_populates="students")
 
     advisor_assignments = relationship(
         "AdvisorStudentAssignment",
