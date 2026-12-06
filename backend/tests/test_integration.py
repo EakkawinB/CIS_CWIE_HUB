@@ -143,11 +143,13 @@ class IntegrationTester:
                 timeout=5
             )
             
-            if response.status_code == 403:
+            if response.status_code == 200:
                 data = response.json()
-                self.print_success("Request rejected for non-existent email (expected)")
-                if "detail" in data:
-                    self.print_info(f"Response: {data['detail']}")
+                self.print_success(
+                    "Non-existent email gets the uniform 200 response (expected)"
+                )
+                if "message" in data:
+                    self.print_info(f"Response: {data['message']}")
                 return True
             else:
                 self.print_error(f"Unexpected status code: {response.status_code}")
@@ -168,8 +170,8 @@ class IntegrationTester:
                 timeout=5
             )
             
-            # Endpoint should exist (even if returns 403 for invalid email)
-            if response.status_code in [400, 403, 404]:
+            # Endpoint should exist and return the uniform 200 response
+            if response.status_code == 200:
                 self.print_success("Request OTP endpoint is accessible")
                 return True
             else:
@@ -190,8 +192,8 @@ class IntegrationTester:
                 timeout=5
             )
             
-            # Endpoint should exist (even if returns 403 for invalid email)
-            if response.status_code in [400, 403, 404]:
+            # Endpoint should exist and return the uniform 400 response
+            if response.status_code == 400:
                 self.print_success("Verify OTP endpoint is accessible")
                 return True
             else:

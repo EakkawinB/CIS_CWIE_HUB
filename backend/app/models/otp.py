@@ -35,9 +35,9 @@ class OTPCode(Base):
     )
 
     # Physical column in public.otp_codes is `otp_hash`.
-    # `otp` is kept as a synonym so the existing OTP service keeps working
-    # unchanged (it only writes this value as an audit log; verification
-    # itself happens against Redis).
+    # The service stores HMAC-SHA256(otp, key derived from SECRET_KEY), never
+    # the plaintext OTP. `otp` is kept as a synonym for the audit writer;
+    # verification itself happens against Redis.
     otp_hash = Column(
         String,
         nullable=False

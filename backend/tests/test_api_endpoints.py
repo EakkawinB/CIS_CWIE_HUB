@@ -39,17 +39,18 @@ def print_warning(message: str):
     print(f"{YELLOW}⚠ {message}{RESET}")
 
 
-def test_endpoint(method: str, path: str, name: str, data: Dict[str, Any] = None, headers: Dict[str, str] = None) -> bool:
+def check_endpoint(method: str, path: str, name: str, data: Dict[str, Any] = None, headers: Dict[str, str] = None, ok_statuses: tuple = ()) -> bool:
     """
     Test a single endpoint
-    
+
     Args:
         method: HTTP method (GET, POST, etc.)
         path: API path
         name: Test name for display
         data: Request body data
         headers: Custom headers
-    
+        ok_statuses: extra status codes that count as a pass
+
     Returns:
         bool: True if test passed, False otherwise
     """
@@ -66,8 +67,8 @@ def test_endpoint(method: str, path: str, name: str, data: Dict[str, Any] = None
         
         status_code = response.status_code
         
-        # Check if response is successful (2xx)
-        if 200 <= status_code < 300:
+        # Check if response is successful (2xx) or an expected rejection
+        if 200 <= status_code < 300 or status_code in ok_statuses:
             print_success(f"{name} ({method} {path}) - Status {status_code}")
             return True
         else:
@@ -100,13 +101,13 @@ def main():
     # Test 1: Health Check
     print_section("1. Health Check & Root Endpoints")
     
-    if test_endpoint("GET", "/", "Root endpoint"):
+    if check_endpoint("GET", "/", "Root endpoint"):
         results["passed"] += 1
     else:
         results["failed"] += 1
     results["total"] += 1
     
-    if test_endpoint("GET", "/health", "Health check"):
+    if check_endpoint("GET", "/health", "Health check"):
         results["passed"] += 1
     else:
         results["failed"] += 1
@@ -115,25 +116,28 @@ def main():
     # Test 2: Authentication Endpoints
     print_section("2. Authentication Endpoints")
     
-    # Test request OTP (without valid email from DB - should fail with 403)
-    if test_endpoint(
+    # Test request OTP (uniform 200 even for an email that is not in the system)
+    if check_endpoint(
         "POST",
         "/auth/request-otp",
         "Request OTP endpoint (connectivity)",
-        {"email": "test@example.com"}
+        {"email": "test@example.com"},
+        # User enumeration protection: the same 200 shape for every email.
+        ok_statuses=(200,),
     ):
-        # This endpoint should exist and respond (even if 403 due to email not in DB)
         results["passed"] += 1
     else:
         results["failed"] += 1
     results["total"] += 1
     
     # Test verify OTP endpoint
-    if test_endpoint(
+    if check_endpoint(
         "POST",
         "/auth/verify-otp",
         "Verify OTP endpoint (connectivity)",
-        {"email": "test@example.com", "otp": "000000"}
+        {"email": "test@example.com", "otp": "000000"},
+        # Unknown email and wrong OTP both return the same 400.
+        ok_statuses=(400,),
     ):
         results["passed"] += 1
     else:
@@ -143,13 +147,13 @@ def main():
     # Test 3: Documentation
     print_section("3. API Documentation")
     
-    if test_endpoint("GET", "/docs", "Swagger UI"):
+    if check_endpoint("GET", "/docs", "Swagger UI"):
         results["passed"] += 1
     else:
         results["failed"] += 1
     results["total"] += 1
     
-    if test_endpoint("GET", "/redoc", "ReDoc"):
+    if check_endpoint("GET", "/redoc", "ReDoc"):
         results["passed"] += 1
     else:
         results["failed"] += 1

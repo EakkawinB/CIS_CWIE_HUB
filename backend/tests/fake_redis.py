@@ -68,6 +68,24 @@ class FakeRedis:
         entry = self.data.get(key)
         return None if entry is None else str(entry[0])
 
+    async def getdel(self, key):
+        """Atomic GET+DEL, mirroring Redis >= 6.2."""
+        self._check()
+        self._purge(key)
+        entry = self.data.pop(key, None)
+        return None if entry is None else str(entry[0])
+
+    async def eval(self, script, numkeys, *args):
+        """Compare-and-delete script used by the OTP verifier."""
+        self._check()
+        key, expected = args[0], args[1]
+        self._purge(key)
+        entry = self.data.get(key)
+        if entry is not None and str(entry[0]) == str(expected):
+            del self.data[key]
+            return 1
+        return 0
+
     async def setex(self, key, seconds, value):
         self._check()
         self.data[key] = [value, self.clock() + seconds]

@@ -12,7 +12,14 @@ from app.models.user import User
 
 from app.schemas.auth import OTPRequest, OTPVerify
 
-from app.services.otp_service import create_otp, verify_otp, EmailDeliveryError
+from app.services.otp_service import (
+    EmailDeliveryError,
+    OTPLockedError,
+    create_otp,
+    get_lock_ttl,
+    record_failed_attempt,
+    verify_otp,
+)
 from app.core.security import create_access_token
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import (
@@ -38,13 +45,16 @@ router = APIRouter(
 
 
 # Shared Redis counters: every worker/host sees the same budget.
-# request-otp: 5 per IP per 15 min + 3 per email per hour.
-# verify-otp: 10 per email per 15 min (typos do not lock a user out for long).
+# request-otp: 60 per IP per 15 min (university NAT) + 3 per email per hour.
+# verify-otp: 30 per IP per 15 min + 10 per email per 15 min.
 _REQUEST_OTP_IP_LIMITER = RedisFixedWindowLimiter(
-    limit=5, window_seconds=15 * 60, prefix="auth:request-otp:ip"
+    limit=60, window_seconds=15 * 60, prefix="auth:request-otp:ip"
 )
 _REQUEST_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
     limit=3, window_seconds=60 * 60, prefix="auth:request-otp:email"
+)
+_VERIFY_OTP_IP_LIMITER = RedisFixedWindowLimiter(
+    limit=30, window_seconds=15 * 60, prefix="auth:verify-otp:ip"
 )
 _VERIFY_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
     limit=10, window_seconds=15 * 60, prefix="auth:verify-otp:email"
@@ -52,6 +62,15 @@ _VERIFY_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
 
 _AUTH_UNAVAILABLE = (
     "ระบบยืนยันตัวตนไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง"
+)
+_REQUEST_OTP_MESSAGE = (
+    "ส่งรหัส OTP ไปที่อีเมลของคุณแล้ว "
+    "หากอีเมลนี้อยู่ในระบบของเรา"
+)
+_OTP_INVALID_MESSAGE = "OTP ไม่ถูกต้องหรือหมดอายุแล้ว"
+_OTP_LOCKED_MESSAGE = (
+    "คุณป้อนรหัส OTP ผิดหลายครั้ง บัญชีนี้ถูกล็อกชั่วคราว "
+    "กรุณาลองอีกครั้งภายหลัง"
 )
 
 
@@ -77,11 +96,9 @@ def _profile_for_role(db: Session, role: str, user: User):
     ใช้ user_id เป็นหลัก และ fallback เป็น email สำหรับนักศึกษา
     """
     if role == ROLE_STUDENT:
-        student = db.query(Student).filter(
             Student.user_id == user.user_id
         ).first()
         if student is None:
-            student = db.query(Student).filter(
                 Student.email == user.email
             ).first()
         return student
@@ -92,7 +109,6 @@ def _profile_for_role(db: Session, role: str, user: User):
         ).first()
 
     if role == ROLE_MENTOR:
-        return db.query(Mentor).filter(
             Mentor.user_id == user.user_id
         ).first()
 
@@ -200,52 +216,42 @@ async def request_otp(
 
     result = _lookup_role(email, db)
 
-    if not result:
-        # แยกให้ชัด: ไม่มีอีเมลนี้ในระบบ (404) กับ มีบัญชีแต่ไม่มีสิทธิ์ (403)
-        if _user_exists(email, db):
-            raise HTTPException(
-                status_code=403,
-                detail="ไม่มีสิทธิ์เข้าใช้งานระบบ"
+    # User enumeration protection: always return the same 200 shape, whether
+    # the email is unknown, has no usable profile, or is a real account. Only
+    # a real account receives an email; transport/Redis failures still surface
+    # as 502/503 for that account.
+    if result:
+        role, _ = result
+        try:
+            await create_otp(
+                email=email,
+                role=role,
+                db=db
             )
-        raise HTTPException(
-            status_code=404,
-            detail="ไม่พบอีเมลนี้ในระบบ กรุณาตรวจสอบอีเมลอีกครั้ง"
-        )
-
-    role, _ = result
-
-    try:
-        otp = await create_otp(
-            email=email,
-            role=role,
-            db=db
-        )
-    except EmailDeliveryError as e:
-        # Resend ไม่ยอมรับคำขอส่งอีเมล: คืนค่า error ไม่ให้ frontend แจ้งว่าส่งสำเร็จ
-        raise HTTPException(
-            status_code=502,
-            detail="ไม่สามารถส่งอีเมล OTP ได้ กรุณาลองใหม่ภายหลัง",
-        ) from e
-    except RedisUnavailableError as e:
-        # Redis เก็บ OTP ไม่ได้: อย่าปล่อย 500 ให้ frontend เดาเอง
-        raise HTTPException(
-            status_code=503,
-            detail=_AUTH_UNAVAILABLE,
-        ) from e
-
-    # ✓ OTP ถูกส่งผ่าน Resend API แล้ว (create_otp จะยกเลิก OTP หากส่งอีเมลล้มเหลว)
+        except EmailDeliveryError as e:
+            # transport ไม่ยอมรับคำขอส่งอีเมล: คืนค่า error ไม่ให้ frontend แจ้งว่าส่งสำเร็จ
+            raise HTTPException(
+                status_code=502,
+                detail="ไม่สามารถส่งอีเมล OTP ได้ กรุณาลองใหม่ภายหลัง",
+            ) from e
+        except RedisUnavailableError as e:
+            # Redis เก็บ OTP ไม่ได้: อย่าปล่อย 500 ให้ frontend เดาเอง
+            raise HTTPException(
+                status_code=503,
+                detail=_AUTH_UNAVAILABLE,
+            ) from e
 
     return {
-        "message": "ส่ง OTP แล้ว กรุณาตรวจสอบอีเมลของคุณ",
         "success": True,
-        "role": role,
-        "email": email
+        "message": _REQUEST_OTP_MESSAGE,
+        "email": email,
     }
 
 
 @router.post("/verify-otp")
 async def verify_otp_route(
     data: OTPVerify,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     """
@@ -260,20 +266,48 @@ async def verify_otp_route(
     """
     email = _normalize_email(data.email)
 
+    client_ip = request.client.host if request.client else "unknown"
+    await _enforce_rate_limit(_VERIFY_OTP_IP_LIMITER, client_ip)
     await _enforce_rate_limit(_VERIFY_OTP_EMAIL_LIMITER, email)
+
+    # Lockout check runs before the account lookup so a locked email gets the
+    # same 429 whether or not it exists.
+    try:
+        lock_ttl = await get_lock_ttl(email)
+    except RedisUnavailableError as e:
+        raise HTTPException(
+            status_code=503,
+            detail=_AUTH_UNAVAILABLE,
+        ) from e
+    if lock_ttl:
+        raise HTTPException(
+            status_code=429,
+            detail=_OTP_LOCKED_MESSAGE,
+            headers={"Retry-After": str(lock_ttl)},
+        )
 
     result = _lookup_role(email, db)
 
     if not result:
-        # แยกให้ชัด: ไม่มีอีเมลนี้ในระบบ (404) กับ มีบัญชีแต่ไม่มีสิทธิ์ (403)
-        if _user_exists(email, db):
+        # Uniform 400: unknown email and wrong OTP are indistinguishable.
+        # Count the failure too so lockout behaviour does not reveal whether
+        # the email exists.
+        try:
+            lock_ttl = await record_failed_attempt(email)
+        except RedisUnavailableError as e:
             raise HTTPException(
-                status_code=403,
-                detail="ไม่มีสิทธิ์เข้าใช้งานระบบ"
+                status_code=503,
+                detail=_AUTH_UNAVAILABLE,
+            ) from e
+        if lock_ttl:
+            raise HTTPException(
+                status_code=429,
+                detail=_OTP_LOCKED_MESSAGE,
+                headers={"Retry-After": str(lock_ttl)},
             )
         raise HTTPException(
-            status_code=404,
-            detail="ไม่พบอีเมลนี้ในระบบ กรุณาตรวจสอบอีเมลอีกครั้ง"
+            status_code=400,
+            detail=_OTP_INVALID_MESSAGE,
         )
 
     role, profile_id = result
@@ -284,6 +318,12 @@ async def verify_otp_route(
             role=role,
             otp=data.otp
         )
+    except OTPLockedError as e:
+        raise HTTPException(
+            status_code=429,
+            detail=_OTP_LOCKED_MESSAGE,
+            headers={"Retry-After": str(e.retry_after)},
+        ) from e
     except RedisUnavailableError as e:
         raise HTTPException(
             status_code=503,
@@ -293,7 +333,7 @@ async def verify_otp_route(
     if not is_valid:
         raise HTTPException(
             status_code=400,
-            detail="OTP ไม่ถูกต้องหรือหมดอายุแล้ว"
+            detail=_OTP_INVALID_MESSAGE,
         )
 
     # สร้าง JWT token

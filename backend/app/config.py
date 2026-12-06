@@ -1,4 +1,6 @@
 from pathlib import Path
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -41,6 +43,36 @@ class Settings(BaseSettings):
     REDIS_RETRY_ATTEMPTS: int = 2
     REDIS_RETRY_BACKOFF: float = 0.1
     REDIS_HEALTH_TIMEOUT: float = 0.5
+
+    # Interactive API docs (/docs, /redoc, /openapi.json).
+    # Set false in production so the schema is not exposed publicly.
+    DOCS_ENABLED: bool = True
+
+    @field_validator("SECRET_KEY")
+    @classmethod
+    def _validate_secret_key(cls, value: str) -> str:
+        """Reject short or placeholder signing keys at startup."""
+        if len(value) < 32:
+            raise ValueError(
+                "SECRET_KEY must be at least 32 characters long"
+            )
+        lowered = value.lower()
+        placeholders = (
+            "change-me",
+            "changeme",
+            "your-secret",
+            "secret-key",
+            "supersecret",
+            "placeholder",
+            "password",
+            "example",
+            "default",
+        )
+        if any(token in lowered for token in placeholders):
+            raise ValueError(
+                "SECRET_KEY must not be a placeholder value"
+            )
+        return value
 
 
     class Config:

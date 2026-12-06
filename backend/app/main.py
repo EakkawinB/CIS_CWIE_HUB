@@ -41,7 +41,10 @@ app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
     lifespan=lifespan,
-    description="CIS CWIE Hub - Cooperative and Work-Integrated Education Management System"
+    description="CIS CWIE Hub - Cooperative and Work-Integrated Education Management System",
+    docs_url="/docs" if settings.DOCS_ENABLED else None,
+    redoc_url="/redoc" if settings.DOCS_ENABLED else None,
+    openapi_url="/openapi.json" if settings.DOCS_ENABLED else None,
 )
 
 
@@ -72,8 +75,8 @@ def root():
         "message": "CIS CWIE Hub",
         "version": settings.APP_VERSION,
         "status": "running",
-        "docs": "/docs",
-        "redoc": "/redoc"
+        "docs": "/docs" if settings.DOCS_ENABLED else None,
+        "redoc": "/redoc" if settings.DOCS_ENABLED else None,
     }
 
 

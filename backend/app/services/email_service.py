@@ -189,17 +189,125 @@ class EmailService:
 
         return subject, html_body, text_body
 
+    def _create_lockout_email(
+        self, recipient_email: str, role: str
+    ) -> tuple[str, str, str]:
+        """Build the security notice sent when OTP verification is locked."""
+        subject = (
+            "แจ้งเตือนความปลอดภัย: บัญชีของคุณถูกล็อกชั่วคราว "
+            "- CIS CWIE Hub"
+        )
+
+        html_body = f"""
+        <html dir="ltr">
+            <head>
+                <meta charset="UTF-8">
+                <style>
+                    body {{
+                        font-family: 'Segoe UI', Arial, sans-serif;
+                        background-color: #f5f5f5;
+                        margin: 0;
+                        padding: 20px;
+                    }}
+                    .container {{
+                        max-width: 600px;
+                        margin: 0 auto;
+                        background-color: white;
+                        border-radius: 8px;
+                        padding: 30px;
+                        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+                    }}
+                    .header {{
+                        text-align: center;
+                        border-bottom: 2px solid #dc3545;
+                        padding-bottom: 20px;
+                        margin-bottom: 20px;
+                    }}
+                    .header h1 {{
+                        color: #dc3545;
+                        margin: 0;
+                        font-size: 24px;
+                    }}
+                    .content {{
+                        text-align: left;
+                        line-height: 1.6;
+                        color: #333;
+                    }}
+                    .warning {{
+                        background-color: #f8d7da;
+                        border: 1px solid #dc3545;
+                        border-radius: 4px;
+                        padding: 12px;
+                        margin: 20px 0;
+                        font-size: 14px;
+                        color: #721c24;
+                    }}
+                    .footer {{
+                        text-align: center;
+                        border-top: 1px solid #e0e0e0;
+                        margin-top: 20px;
+                        padding-top: 20px;
+                        font-size: 12px;
+                        color: #999;
+                    }}
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <div class="header">
+                        <h1>🔒 แจ้งเตือนความปลอดภัย</h1>
+                    </div>
+                    <div class="content">
+                        <p>สวัสดี,</p>
+                        <p>
+                            ระบบตรวจพบการป้อนรหัส OTP ผิด 5 ครั้งติดต่อกัน
+                            สำหรับบัญชี <strong>{recipient_email}</strong>
+                        </p>
+                        <div class="warning">
+                            เพื่อความปลอดภัย บัญชีนี้ถูกล็อกชั่วคราว 15 นาที
+                        </div>
+                        <p>
+                            หากคุณเป็นเจ้าของบัญชี กรุณารอ 15 นาที
+                            แล้วลองเข้าสู่ระบบใหม่
+                        </p>
+                        <p>
+                            หากคุณไม่ได้เป็นผู้พยายามเข้าสู่ระบบ
+                            กรุณาติดต่อเจ้าหน้าที่ทันที
+                        </p>
+                    </div>
+                    <div class="footer">
+                        <p>© 2026 CIS CWIE Hub. สงวนสิทธิ์ทั้งหมด</p>
+                        <p>อีเมลนี้ถูกส่งโดยอัตโนมัติจากระบบ CIS CWIE Hub</p>
+                    </div>
+                </div>
+            </body>
+        </html>
+        """
+
+        text_body = f"""
+สวัสดี,
+
+ระบบตรวจพบการป้อนรหัส OTP ผิด 5 ครั้งติดต่อกันสำหรับบัญชีนี้
+เพื่อความปลอดภัย บัญชีนี้ถูกล็อกชั่วคราว 15 นาที
+
+บัญชี: {recipient_email}
+
+หากคุณเป็นเจ้าของบัญชี กรุณารอ 15 นาทีแล้วลองเข้าสู่ระบบใหม่
+หากคุณไม่ได้เป็นผู้พยายามเข้าสู่ระบบ กรุณาติดต่อเจ้าหน้าที่ทันที
+
+© 2026 CIS CWIE Hub. สงวนสิทธิ์ทั้งหมด
+"""
+
+        return subject, html_body, text_body
+
     async def _send_via_smtp(
         self,
         recipient_email: str,
-        otp: str,
-        role: str,
+        subject: str,
+        html_body: str,
+        text_body: str,
     ) -> bool:
-        """Send through a plain SMTP server (Mailpit in development)."""
-        subject, html_body, text_body = self._create_otp_email(
-            recipient_email, otp, role
-        )
-
+        """Send one prepared message through SMTP (Mailpit in development)."""
         message = EmailMessage()
         message["From"] = self.sender_email or "no-reply@cis-cwie.local"
         message["To"] = recipient_email
@@ -217,12 +325,12 @@ class EmailService:
 
         try:
             await asyncio.to_thread(_send)
-            logger.info("OTP email sent via SMTP to %s", recipient_email)
+            logger.info("Email sent via SMTP to %s", recipient_email)
             return True
         except Exception as e:
             # Never log the OTP itself.
             logger.error(
-                "Error sending OTP email to %s via SMTP: %s",
+                "Error sending email to %s via SMTP: %s",
                 recipient_email,
                 e,
             )
@@ -231,8 +339,9 @@ class EmailService:
     async def _send_via_resend(
         self,
         recipient_email: str,
-        otp: str,
-        role: str,
+        subject: str,
+        html_body: str,
+        text_body: str,
     ) -> bool:
         """Send through the Resend HTTP API (production path)."""
         # Never send without a configured API key and sender address
@@ -248,7 +357,6 @@ class EmailService:
             import resend  # type: ignore
 
             resend.api_key = self.api_key
-            subject, html_body, text_body = self._create_otp_email(recipient_email, otp, role)
 
             response = resend.Emails.send({
                 "from": self.sender_email,
@@ -263,15 +371,36 @@ class EmailService:
                 isinstance(response, dict) and bool(response.get("id"))
             )
             if not accepted:
-                logger.error("Resend did not accept OTP email to %s: %s", recipient_email, response)
+                logger.error("Resend did not accept email to %s: %s", recipient_email, response)
                 return False
 
-            logger.info("✓ OTP email accepted by Resend to %s", recipient_email)
+            logger.info("✓ Email accepted by Resend to %s", recipient_email)
             return True
         except Exception as e:
             # Do not log the OTP or the API key; only a safe error summary
-            logger.error("❌ Error sending OTP email to %s via Resend: %s", recipient_email, e)
+            logger.error("❌ Error sending email to %s via Resend: %s", recipient_email, e)
             return False
+
+    async def _deliver(
+        self,
+        recipient_email: str,
+        subject: str,
+        html_body: str,
+        text_body: str,
+    ) -> bool:
+        """Route one prepared message through the configured transport."""
+        transport = (settings.EMAIL_TRANSPORT or "resend").strip().lower()
+        if transport == "smtp":
+            return await self._send_via_smtp(
+                recipient_email, subject, html_body, text_body
+            )
+        if transport == "resend":
+            return await self._send_via_resend(
+                recipient_email, subject, html_body, text_body
+            )
+
+        logger.error("Unknown EMAIL_TRANSPORT value: %r", transport)
+        return False
 
     async def send_otp_email(
         self,
@@ -285,14 +414,23 @@ class EmailService:
         ``resend`` remains the production default. Unknown transports fail
         closed instead of silently using Resend.
         """
-        transport = (settings.EMAIL_TRANSPORT or "resend").strip().lower()
-        if transport == "smtp":
-            return await self._send_via_smtp(recipient_email, otp, role)
-        if transport == "resend":
-            return await self._send_via_resend(recipient_email, otp, role)
+        subject, html_body, text_body = self._create_otp_email(
+            recipient_email, otp, role
+        )
+        return await self._deliver(
+            recipient_email, subject, html_body, text_body
+        )
 
-        logger.error("Unknown EMAIL_TRANSPORT value: %r", transport)
-        return False
+    async def send_lockout_email(
+        self, recipient_email: str, role: str
+    ) -> bool:
+        """Notify the account owner that OTP verification is locked."""
+        subject, html_body, text_body = self._create_lockout_email(
+            recipient_email, role
+        )
+        return await self._deliver(
+            recipient_email, subject, html_body, text_body
+        )
 
 
 # Singleton instance

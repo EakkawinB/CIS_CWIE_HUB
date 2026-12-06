@@ -101,14 +101,13 @@ class AuthRateLimitTests(unittest.TestCase):
                 new=AsyncMock(return_value=fake),
             ),
             patch.object(auth_router, "_lookup_role", return_value=None),
-            patch.object(auth_router, "_user_exists", return_value=False),
         ):
             for _ in range(3):
                 response = self._post(
                     "/auth/request-otp",
                     {"email": "student@example.com"},
                 )
-                self.assertEqual(response.status_code, 404, response.text)
+                self.assertEqual(response.status_code, 200, response.text)
 
             limited = self._post(
                 "/auth/request-otp",
@@ -116,6 +115,10 @@ class AuthRateLimitTests(unittest.TestCase):
             )
 
         self.assertEqual(limited.status_code, 429, limited.text)
+        self.assertEqual(
+            limited.json()["detail"],
+            "คำขอมากเกินไป กรุณาลองใหม่ภายหลัง",
+        )
         self.assertIn("Retry-After", limited.headers)
 
     def test_request_otp_ip_limit_returns_429(self):
@@ -125,19 +128,23 @@ class AuthRateLimitTests(unittest.TestCase):
                 "app.core.rate_limit.get_redis",
                 new=AsyncMock(return_value=fake),
             ),
+            patch.object(
+                auth_router,
+                "_REQUEST_OTP_IP_LIMITER",
+                RedisFixedWindowLimiter(2, 900, "test:req-ip"),
+            ),
             patch.object(auth_router, "_lookup_role", return_value=None),
-            patch.object(auth_router, "_user_exists", return_value=False),
         ):
-            for index in range(5):
+            for index in range(2):
                 response = self._post(
                     "/auth/request-otp",
                     {"email": f"user{index}@example.com"},
                 )
-                self.assertEqual(response.status_code, 404, response.text)
+                self.assertEqual(response.status_code, 200, response.text)
 
             limited = self._post(
                 "/auth/request-otp",
-                {"email": "user5@example.com"},
+                {"email": "user2@example.com"},
             )
 
         self.assertEqual(limited.status_code, 429, limited.text)
@@ -152,6 +159,14 @@ class AuthRateLimitTests(unittest.TestCase):
             ),
             patch.object(
                 auth_router,
+                "_VERIFY_OTP_EMAIL_LIMITER",
+                RedisFixedWindowLimiter(2, 900, "test:verify-email"),
+            ),
+            patch.object(
+                auth_router, "get_lock_ttl", new=AsyncMock(return_value=0)
+            ),
+            patch.object(
+                auth_router,
                 "_lookup_role",
                 return_value=("student", "65010001"),
             ),
@@ -159,7 +174,7 @@ class AuthRateLimitTests(unittest.TestCase):
                 auth_router, "verify_otp", new=AsyncMock(return_value=False)
             ),
         ):
-            for _ in range(10):
+            for _ in range(2):
                 response = self._post(
                     "/auth/verify-otp",
                     {"email": "student@example.com", "otp": "000000"},
@@ -169,6 +184,52 @@ class AuthRateLimitTests(unittest.TestCase):
             limited = self._post(
                 "/auth/verify-otp",
                 {"email": "student@example.com", "otp": "000000"},
+            )
+
+        self.assertEqual(limited.status_code, 429, limited.text)
+        self.assertEqual(
+            limited.json()["detail"],
+            "คำขอมากเกินไป กรุณาลองใหม่ภายหลัง",
+        )
+        self.assertIn("Retry-After", limited.headers)
+
+    def test_verify_otp_ip_limit_returns_429(self):
+        fake = FakeRedis()
+        with (
+            patch(
+                "app.core.rate_limit.get_redis",
+                new=AsyncMock(return_value=fake),
+            ),
+            patch.object(
+                auth_router,
+                "_VERIFY_OTP_IP_LIMITER",
+                RedisFixedWindowLimiter(2, 900, "test:verify-ip"),
+            ),
+            patch.object(
+                auth_router, "get_lock_ttl", new=AsyncMock(return_value=0)
+            ),
+            patch.object(
+                auth_router,
+                "_lookup_role",
+                return_value=("student", "65010001"),
+            ),
+            patch.object(
+                auth_router, "verify_otp", new=AsyncMock(return_value=False)
+            ),
+        ):
+            for index in range(2):
+                response = self._post(
+                    "/auth/verify-otp",
+                    {
+                        "email": f"user{index}@example.com",
+                        "otp": "000000",
+                    },
+                )
+                self.assertEqual(response.status_code, 400, response.text)
+
+            limited = self._post(
+                "/auth/verify-otp",
+                {"email": "user2@example.com", "otp": "000000"},
             )
 
         self.assertEqual(limited.status_code, 429, limited.text)
@@ -182,6 +243,22 @@ class AuthRateLimitTests(unittest.TestCase):
             response = self._post(
                 "/auth/request-otp",
                 {"email": "student@example.com"},
+            )
+
+        self.assertEqual(response.status_code, 503, response.text)
+        self.assertIn(
+            "ระบบยืนยันตัวตนไม่พร้อมใช้งานชั่วคราว",
+            response.json()["detail"],
+        )
+
+    def test_verify_otp_returns_503_when_redis_is_down(self):
+        with patch(
+            "app.core.rate_limit.get_redis",
+            new=AsyncMock(return_value=None),
+        ):
+            response = self._post(
+                "/auth/verify-otp",
+                {"email": "student@example.com", "otp": "000000"},
             )
 
         self.assertEqual(response.status_code, 503, response.text)

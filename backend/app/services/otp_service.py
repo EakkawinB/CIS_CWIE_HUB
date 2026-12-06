@@ -1,28 +1,84 @@
-import random
+import hashlib
+import hmac
+import logging
+import secrets
 import string
 from datetime import datetime, timedelta, timezone
 
 from redis.exceptions import RedisError
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.core.redis import RedisUnavailableError, get_redis
 from app.models.otp import OTPCode
 from app.services.email_service import get_email_service
 
 
+logger = logging.getLogger(__name__)
+
 OTP_TTL = 180  # 3 นาที
+OTP_FAIL_LIMIT = 5
+OTP_FAIL_WINDOW = 15 * 60
+OTP_LOCK_TTL = 15 * 60
+OTP_AUDIT_RETENTION_DAYS = 30
+
+# Atomic compare-and-delete: only a correct OTP is consumed. A wrong attempt
+# leaves the code in place so the user still has the full retry budget before
+# lockout, while concurrent correct requests cannot both succeed.
+_VERIFY_SCRIPT = """
+local stored = redis.call('GET', KEYS[1])
+if stored == ARGV[1] then
+    redis.call('DEL', KEYS[1])
+    return 1
+end
+return 0
+"""
 
 
 class EmailDeliveryError(Exception):
-    """อีเมล OTP ส่งไม่สำเร็จผ่านผู้ให้บริการอีเมล (Resend)"""
+    """อีเมล OTP ส่งไม่สำเร็จผ่าน transport ที่ตั้งค่าไว้"""
+
+
+class OTPLockedError(Exception):
+    """บัญชีถูกล็อกชั่วคราวหลังป้อน OTP ผิดครบจำนวน"""
+
+    def __init__(self, retry_after: int) -> None:
+        self.retry_after = max(1, int(retry_after))
+        super().__init__(f"OTP locked for {self.retry_after} seconds")
 
 
 def _key(email: str, role: str) -> str:
     return f"otp:{role}:{email}"
 
 
+def _fail_key(email: str) -> str:
+    return f"otp:fail:{email}"
+
+
+def _lock_key(email: str) -> str:
+    return f"otp:lock:{email}"
+
+
+def _audit_hmac_key() -> bytes:
+    """Derive a separate audit key from SECRET_KEY (never store the raw key)."""
+    return hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        b"otp-audit-v1",
+        hashlib.sha256,
+    ).digest()
+
+
+def hash_otp(otp: str) -> str:
+    """Return the HMAC-SHA256 audit hash for an OTP (never the plaintext)."""
+    return hmac.new(
+        _audit_hmac_key(),
+        otp.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+
+
 def _generate_otp(length: int = 6) -> str:
-    return "".join(random.choices(string.digits, k=length))
+    return "".join(secrets.choice(string.digits) for _ in range(length))
 
 
 async def _redis_or_raise():
@@ -33,41 +89,113 @@ async def _redis_or_raise():
     return redis
 
 
+async def _lock_ttl(redis, email: str) -> int:
+    """Return remaining lock seconds, repairing a lock key without a TTL."""
+    ttl = await redis.ttl(_lock_key(email))
+    if ttl is None or ttl < 0:
+        if ttl == -1:
+            # Key exists but lost its expiry (e.g. process died mid-write).
+            await redis.expire(_lock_key(email), OTP_LOCK_TTL)
+            return OTP_LOCK_TTL
+        return 0
+    return max(1, int(ttl))
+
+
+async def _record_failure(redis, email: str) -> int:
+    """Count one failed verification; return lock seconds when it locks.
+
+    The counter is per email (not per role) so an attacker cannot reset it by
+    switching roles. A new OTP clears the counter, but an active lock stays
+    until its TTL expires; otherwise an attacker could bypass the lockout by
+    requesting a new OTP (request-otp is capped at 3 per email per hour).
+    """
+    lock_ttl = await _lock_ttl(redis, email)
+    if lock_ttl:
+        return lock_ttl
+
+    fail_key = _fail_key(email)
+    count = await redis.incr(fail_key)
+    if count == 1:
+        await redis.expire(fail_key, OTP_FAIL_WINDOW)
+    else:
+        ttl = await redis.ttl(fail_key)
+        if ttl is None or ttl < 0:
+            await redis.expire(fail_key, OTP_FAIL_WINDOW)
+
+    if count >= OTP_FAIL_LIMIT:
+        await redis.set(_lock_key(email), 1, ex=OTP_LOCK_TTL)
+        await redis.delete(fail_key)
+        return OTP_LOCK_TTL
+    return 0
+
+
+async def get_lock_ttl(email: str) -> int:
+    """Return remaining lock seconds for an email, or 0 when not locked."""
+    redis = await _redis_or_raise()
+    try:
+        return await _lock_ttl(redis, email)
+    except (RedisError, OSError) as exc:
+        raise RedisUnavailableError(str(exc)) from exc
+
+
+async def record_failed_attempt(email: str) -> int:
+    """Record a failed verification for an unknown/ineligible email.
+
+    Counting these too keeps the lockout response uniform and avoids leaking
+    whether an email exists. No lockout email is sent because there is no
+    confirmed account owner.
+    """
+    redis = await _redis_or_raise()
+    try:
+        return await _record_failure(redis, email)
+    except (RedisError, OSError) as exc:
+        raise RedisUnavailableError(str(exc)) from exc
+
+
 async def create_otp(email: str, role: str, db: Session) -> str:
     """
     สร้าง OTP
     - เก็บใน Redis (primary) TTL 3 นาที
-    - บันทึกใน DB (audit log)
+    - บันทึกใน DB (audit log) เป็น HMAC-SHA256 ไม่เก็บ plaintext
     - ส่ง OTP ผ่าน email
+    - ล้างตัวนับ failed verify ของอีเมลนี้ (lock ที่ยัง active ไม่ถูกล้าง)
     """
     redis = await _redis_or_raise()
     otp = _generate_otp()
 
-    # เก็บใน Redis
+    # เก็บใน Redis + รีเซ็ตตัวนับผิดของอีเมลนี้
     try:
         await redis.setex(_key(email, role), OTP_TTL, otp)
+        await redis.delete(_fail_key(email))
     except (RedisError, OSError) as exc:
         raise RedisUnavailableError(str(exc)) from exc
 
-    # บันทึกใน DB เป็น audit log
+    # Audit log: เก็บเฉพาะ hash และลบแถวที่เก่ากว่า 30 วัน
+    cutoff = datetime.now(timezone.utc) - timedelta(
+        days=OTP_AUDIT_RETENTION_DAYS
+    )
+    db.query(OTPCode).filter(
+        OTPCode.created_at < cutoff
+    ).delete(synchronize_session=False)
     record = OTPCode(
         email=email,
         role=role,
-        otp=otp,
-        expired_at=datetime.now(timezone.utc) + timedelta(seconds=OTP_TTL)
+        otp=hash_otp(otp),
+        expired_at=datetime.now(timezone.utc) + timedelta(seconds=OTP_TTL),
     )
     db.add(record)
     db.commit()
 
-    # ส่ง OTP ผ่าน Resend API
+    # ส่ง OTP ผ่าน transport ที่ตั้งค่าไว้ (Resend production / SMTP dev)
     email_service = get_email_service()
     send_success = await email_service.send_otp_email(email, otp, role)
 
     if not send_success:
-        # Resend ไม่ยอมรับคำขอส่งอีเมล: ห้ามรายงานว่าส่งสำเร็จ
-        # เพิกถอน OTP ที่สร้างไว้เพื่อไม่ให้มีรหัสค้างอยู่ในระบบ
+        # ส่งไม่สำเร็จ: ห้ามรายงานว่าสำเร็จ และเพิกถอน OTP ที่สร้างไว้
         await revoke_otp(email, role)
-        raise EmailDeliveryError(f"ไม่สามารถส่งอีเมล OTP ไปยัง {email} ผ่าน Resend")
+        raise EmailDeliveryError(
+            f"ไม่สามารถส่งอีเมล OTP ไปยัง {email} ผ่าน transport ที่ตั้งค่าไว้"
+        )
 
     return otp
 
@@ -75,20 +203,47 @@ async def create_otp(email: str, role: str, db: Session) -> str:
 async def verify_otp(email: str, role: str, otp: str) -> bool:
     """
     ตรวจสอบ OTP จาก Redis
-    - ถูกต้อง → ลบออกจาก Redis ทันที (ใช้ได้ครั้งเดียว)
-    - ผิด / หมดอายุ → return False
+    - ใช้ Lua compare-and-delete เพื่อให้ใช้ได้ครั้งเดียวแม้มีคำขอพร้อมกัน
+      และไม่เผา OTP ทิ้งเมื่อผู้ใช้พิมพ์ผิด
+    - ถูกต้อง → ลบ OTP + รีเซ็ตตัวนับผิด/ล็อก
+    - ผิด / หมดอายุ → นับ failed 1 ครั้ง; ครบ 5 ครั้ง → ล็อก 15 นาที
+      และส่งอีเมลแจ้งเตือนเจ้าของบัญชี
     """
     redis = await _redis_or_raise()
+    lock_ttl = 0
     try:
-        stored = await redis.get(_key(email, role))
+        lock_ttl = await _lock_ttl(redis, email)
+        if lock_ttl:
+            raise OTPLockedError(lock_ttl)
 
-        if not stored or stored != otp:
-            return False
+        matched = await redis.eval(
+            _VERIFY_SCRIPT, 1, _key(email, role), otp
+        )
+        if matched:
+            await redis.delete(_fail_key(email))
+            await redis.delete(_lock_key(email))
+            return True
 
-        await redis.delete(_key(email, role))
+        lock_ttl = await _record_failure(redis, email)
+    except OTPLockedError:
+        raise
     except (RedisError, OSError) as exc:
         raise RedisUnavailableError(str(exc)) from exc
-    return True
+
+    if lock_ttl:
+        await _send_lockout_notice(email, role)
+        raise OTPLockedError(lock_ttl)
+    return False
+
+
+async def _send_lockout_notice(email: str, role: str) -> None:
+    """Best-effort security email; a mail failure must not unlock the account."""
+    try:
+        sent = await get_email_service().send_lockout_email(email, role)
+        if not sent:
+            logger.warning("Lockout email was not sent to %s", email)
+    except Exception:
+        logger.exception("Lockout email failed for %s", email)
 
 
 async def revoke_otp(email: str, role: str):
