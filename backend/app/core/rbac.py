@@ -56,6 +56,9 @@ PERM_STUDENT_ANNOUNCEMENTS_READ = "student.announcements.read"
 PERM_STUDENT_FEEDBACK_SUBMIT = "student.feedback.submit"
 PERM_STUDENT_TIMESHEETS_SUBMIT = "student.timesheets.submit"
 PERM_STUDENT_TIMESHEETS_READ = "student.timesheets.read"
+PERM_STUDENT_DIARIES_SUBMIT = "student.diaries.submit"
+PERM_STUDENT_DIARIES_READ = "student.diaries.read"
+PERM_STUDENT_EXAMINATIONS_READ = "student.examinations.read"
 
 PERM_ADVISOR_DASHBOARD_ACCESS = "advisor.dashboard.access"
 PERM_ADVISOR_PROFILE_READ = "advisor.profile.read"
@@ -64,6 +67,9 @@ PERM_ADVISOR_DOCUMENTS_REVIEW = "advisor.documents.review"
 PERM_ADVISOR_PROGRESS_READ = "advisor.progress.read"
 PERM_ADVISOR_EVALUATION_REVIEW = "advisor.evaluation.review"
 PERM_ADVISOR_FEEDBACK_SUBMIT = "advisor.feedback.submit"
+PERM_ADVISOR_DIARIES_READ = "advisor.diaries.read"
+PERM_ADVISOR_DIARIES_REVIEW = "advisor.diaries.review"
+PERM_ADVISOR_COOP_VISITS_READ = "advisor.coop_visits.read"
 
 PERM_MENTOR_DASHBOARD_ACCESS = "mentor.dashboard.access"
 PERM_MENTOR_PROFILE_READ = "mentor.profile.read"
@@ -84,6 +90,8 @@ PERM_STAFF_ADVISOR_ASSIGNMENTS_MANAGE = "staff.advisor_assignments.manage"
 PERM_STAFF_DOCUMENTS_READ = "staff.documents.read"
 PERM_STAFF_ANNOUNCEMENTS_MANAGE = "staff.announcements.manage"
 PERM_STAFF_FEEDBACK_MANAGE = "staff.feedback.manage"
+PERM_STAFF_COOP_VISITS_MANAGE = "staff.coop_visits.manage"
+PERM_STAFF_EXAMINATIONS_MANAGE = "staff.examinations.manage"
 
 # Shared by staff and advisers: decide (accept/reject) an application.
 # Advisers take part in the approval step; staff administer the whole process.
@@ -112,6 +120,9 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_STUDENT_FEEDBACK_SUBMIT,
             PERM_STUDENT_TIMESHEETS_SUBMIT,
             PERM_STUDENT_TIMESHEETS_READ,
+            PERM_STUDENT_DIARIES_SUBMIT,
+            PERM_STUDENT_DIARIES_READ,
+            PERM_STUDENT_EXAMINATIONS_READ,
         }
     ),
     ROLE_ADVISOR: frozenset(
@@ -123,6 +134,9 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_ADVISOR_PROGRESS_READ,
             PERM_ADVISOR_EVALUATION_REVIEW,
             PERM_ADVISOR_FEEDBACK_SUBMIT,
+            PERM_ADVISOR_DIARIES_READ,
+            PERM_ADVISOR_DIARIES_REVIEW,
+            PERM_ADVISOR_COOP_VISITS_READ,
             PERM_APPLICATION_DECIDE,
         }
     ),
@@ -150,6 +164,8 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_STAFF_DOCUMENTS_READ,
             PERM_STAFF_ANNOUNCEMENTS_MANAGE,
             PERM_STAFF_FEEDBACK_MANAGE,
+            PERM_STAFF_COOP_VISITS_MANAGE,
+            PERM_STAFF_EXAMINATIONS_MANAGE,
             PERM_APPLICATION_DECIDE,
         }
     ),

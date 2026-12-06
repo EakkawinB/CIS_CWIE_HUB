@@ -22,6 +22,9 @@ from app.routers import (
     registration,
     staff_registration,
     admin,
+    weekly_diary,
+    coop_visit,
+    examination,
 )
 
 
@@ -128,3 +131,6 @@ app.include_router(advisor_assignment.router)
 app.include_router(registration.router)
 app.include_router(staff_registration.router)
 app.include_router(admin.router)
+app.include_router(weekly_diary.router)
+app.include_router(coop_visit.router)
+app.include_router(examination.router)
