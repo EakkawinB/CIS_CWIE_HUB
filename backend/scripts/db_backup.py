@@ -40,9 +40,29 @@ from app.core.db_url import get_database_url  # noqa: E402
 SCHEMA = "public"
 
 
+def normalize_database_url(url: str) -> str:
+    """Return a psycopg2-compatible Postgres URL.
+
+    SQLAlchemy URLs can carry a driver suffix such as
+    ``postgresql+psycopg://``; psycopg2 expects the plain
+    ``postgresql://`` scheme. Credentials, host, database and query
+    parameters are preserved unchanged.
+    """
+    scheme, separator, rest = url.partition("://")
+    if not separator:
+        return url
+    base, plus, _driver = scheme.partition("+")
+    if plus and base in {"postgres", "postgresql"}:
+        return f"{base}://{rest}"
+    return url
+
+
 def connect():
     """Open a single connection using the same URL Alembic resolves."""
-    conn = psycopg2.connect(get_database_url(), connect_timeout=20)
+    conn = psycopg2.connect(
+        normalize_database_url(get_database_url()),
+        connect_timeout=20,
+    )
     conn.set_session(readonly=True, autocommit=False)
     return conn
 
@@ -291,8 +311,8 @@ def main() -> int:
         f"server   : {version.split(',')[0]}",
         f"revision : {revision}",
         f"taken_at : {datetime.now(timezone.utc).isoformat()}",
-        f"schema   : {schema_path}",
-        f"data     : {data_path}",
+        f"schema   : {schema_path.name}",
+        f"data     : {data_path.name}",
         "",
         f"{'rows':>8}  {'md5':<32}  table",
     ]
