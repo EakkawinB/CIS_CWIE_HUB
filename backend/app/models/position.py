@@ -19,6 +19,7 @@ class Position(Base):
         UUID(as_uuid=True),
         ForeignKey("companies.company_id"),
         nullable=True,
+        index=True,
     )
 
     position_name = Column(

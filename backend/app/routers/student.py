@@ -3,8 +3,14 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.student import StudentProfileResponse
-from app.core.dependencies import require_role
+from app.schemas.timesheet import TimesheetCreate, TimesheetResponse
+from app.core.dependencies import require_permission, require_role
 from app.core.identity import get_student_for_user
+from app.core.rbac import (
+    PERM_STUDENT_TIMESHEETS_READ,
+    PERM_STUDENT_TIMESHEETS_SUBMIT,
+)
+from app.services import mentor_service
 
 
 router = APIRouter(
@@ -30,3 +36,27 @@ def get_my_profile(
         )
 
     return student
+
+
+@router.get(
+    "/me/timesheets",
+    response_model=list[TimesheetResponse],
+)
+def get_my_timesheets(
+    current_user=Depends(require_permission(PERM_STUDENT_TIMESHEETS_READ)),
+    db: Session = Depends(get_db),
+):
+    return mentor_service.list_student_timesheets(db, current_user)
+
+
+@router.post(
+    "/me/timesheets",
+    response_model=TimesheetResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_timesheet(
+    data: TimesheetCreate,
+    current_user=Depends(require_permission(PERM_STUDENT_TIMESHEETS_SUBMIT)),
+    db: Session = Depends(get_db),
+):
+    return mentor_service.create_student_timesheet(db, current_user, data)

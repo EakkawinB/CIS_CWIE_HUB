@@ -46,6 +46,20 @@ class Mentor(Base):
 
     phone = Column(String(50))
 
+    # External company this mentor supervises. Nullable because existing
+    # mentors were created before the company link existed; a mentor without
+    # a company simply has no scoped students/API data until staff assigns it.
+    company_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "companies.company_id",
+            name="mentors_company_id_fkey",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+        index=True,
+    )
+
     created_at = Column(DateTime(timezone=True))
     updated_at = Column(DateTime(timezone=True))
 
@@ -53,5 +67,7 @@ class Mentor(Base):
         "User",
         backref="mentor"
     )
+
+    company = relationship("Company")
 
     academic_year = relationship("AcademicYear", back_populates="mentors")
