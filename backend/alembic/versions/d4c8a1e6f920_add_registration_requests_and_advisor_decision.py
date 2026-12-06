@@ -1,8 +1,7 @@
 """add registration requests and adviser decision attribution
 
 Revision ID: d4c8a1e6f920
-Revises: 001_add_missing_tables, 002_add_advisor_position_internship,
-         4d2f8a6c1b90
+Revises: b7e4d2c9a1f0
 Create Date: 2026-12-05 00:00:00.000000
 
 This migration is prepared only; it is NOT applied by the application and must
@@ -16,6 +15,11 @@ Changes:
     staff must review before a ``users`` / ``students`` account is linked.
     Partial unique indexes prevent a second active request per student code
     and a second pending request per email.
+  * ``otp_codes``: index on ``created_at`` for the 30-day retention DELETE.
+
+The revision is deliberately linear after the owner's academic-year scope
+(``b7e4d2c9a1f0``) so the live database, stamped at that revision, upgrades
+directly and downgrades back to it cleanly.
 """
 from typing import Sequence, Union
 
@@ -26,11 +30,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "d4c8a1e6f920"
-down_revision: Union[str, Sequence[str], None] = (
-    "001_add_missing_tables",
-    "002_add_advisor_position_internship",
-    "4d2f8a6c1b90",
-)
+down_revision: Union[str, Sequence[str], None] = "b7e4d2c9a1f0"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -183,8 +183,20 @@ def upgrade() -> None:
         postgresql_where=sa.text("status = 'pending'"),
     )
 
+    # --- otp_codes retention index ---------------------------------------
+    op.create_index(
+        "ix_otp_codes_created_at",
+        "otp_codes",
+        ["created_at"],
+        unique=False,
+    )
+
 
 def downgrade() -> None:
+    op.drop_index(
+        "ix_otp_codes_created_at",
+        table_name="otp_codes",
+    )
     op.drop_index(
         "uq_registration_requests_pending_email",
         table_name="registration_requests",
