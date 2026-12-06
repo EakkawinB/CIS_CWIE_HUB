@@ -456,6 +456,12 @@ export interface AuthMeResponseDto {
   permissions?: string[] | null;
 }
 
+/** Returns the authenticated user and permissions from the live identity endpoint. */
+export async function getCurrentAuthMe(): Promise<AuthMeResponseDto> {
+  const response = await api.get<AuthMeResponseDto>('/auth/me');
+  return response.data;
+}
+
 /** Returns the permission list, or null when the backend does not send one. */
 export async function getMyPermissions(): Promise<string[] | null> {
   const response = await api.get<AuthMeResponseDto>('/auth/me');

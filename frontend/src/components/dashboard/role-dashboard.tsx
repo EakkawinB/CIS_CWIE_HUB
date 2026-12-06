@@ -18,6 +18,14 @@ const roleViews = {
 }
 
 export function RoleDashboard({ role }: { role: DashboardRole }) {
+  if (role === 'admin') {
+    return (
+      <ThemeProvider>
+        <AdminDashboardView />
+      </ThemeProvider>
+    )
+  }
+
   const View = roleViews[role]
 
   return (

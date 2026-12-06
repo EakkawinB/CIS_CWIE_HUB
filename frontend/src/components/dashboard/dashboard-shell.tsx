@@ -30,13 +30,13 @@ import { cn } from '@/lib/utils'
 
 export type DashboardRole = 'student' | 'advisor' | 'mentor' | 'staff' | 'admin'
 
-type NavigationItem = {
+export type DashboardNavigationItem = {
   id: string
   label: { en: string; th: string }
   icon: LucideIcon
 }
 
-const roleNavigation: Record<DashboardRole, NavigationItem[]> = {
+const roleNavigation: Record<DashboardRole, DashboardNavigationItem[]> = {
   student: [
     { id: 'overview', label: { en: 'Overview', th: 'ภาพรวม' }, icon: LayoutDashboard },
     { id: 'journey', label: { en: 'Journey pulse', th: 'สถานะการเดินทาง' }, icon: FileCheck2 },
@@ -77,9 +77,21 @@ const roleLabels: Record<DashboardRole, { en: string; th: string }> = {
 export function DashboardShell({
   role,
   children,
+  navigation: navigationOverride,
+  activeItemId,
+  onItemChange,
+  headerTitle,
+  headerMeta,
+  brandCaption,
 }: {
   role: DashboardRole
   children: ReactNode
+  navigation?: DashboardNavigationItem[]
+  activeItemId?: string
+  onItemChange?: (id: string) => void
+  headerTitle?: string
+  headerMeta?: string
+  brandCaption?: string
 }) {
   const { user, logout } = useAuth()
   const { language } = useLanguage()
@@ -89,6 +101,8 @@ export function DashboardShell({
   const isThai = language === 'th'
 
   useEffect(() => {
+    if (onItemChange) return
+
     const sections = roleNavigation[role]
       .map((item) => document.getElementById(item.id))
       .filter((section): section is HTMLElement => Boolean(section))
@@ -107,7 +121,7 @@ export function DashboardShell({
 
     sections.forEach((section) => observer.observe(section))
     return () => observer.disconnect()
-  }, [role])
+  }, [role, onItemChange])
 
   const closeMenu = () => setMenuOpen(false)
 
@@ -116,8 +130,11 @@ export function DashboardShell({
     window.location.assign('/login')
   }
 
-  const navigation = roleNavigation[role]
+  const navigation = navigationOverride ?? roleNavigation[role]
   const displayRole = roleLabels[role][language]
+  const currentHeaderTitle = headerTitle ?? displayRole
+  const currentHeaderMeta =
+    headerMeta ?? user?.email ?? (isThai ? 'กำลังตรวจสอบข้อมูลผู้ใช้' : 'Checking account')
 
   return (
     <div className="min-h-screen bg-surface text-foreground">
@@ -156,7 +173,7 @@ export function DashboardShell({
                 CIS CWIE Hub
               </strong>
               <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                {displayRole}
+                {brandCaption ?? displayRole}
               </span>
             </span>
           </Link>
@@ -176,21 +193,45 @@ export function DashboardShell({
           </p>
           {navigation.map((item) => {
             const Icon = item.icon
-            const active = activeSection === item.id
+            const active = activeItemId
+              ? activeItemId === item.id
+              : activeSection === item.id
+            const itemClassName = cn(
+              'group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition',
+              active
+                ? 'bg-primary text-primary-foreground shadow-sm'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+            )
+
+            if (onItemChange) {
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onItemChange(item.id)
+                    closeMenu()
+                  }}
+                  className={itemClassName}
+                >
+                  <Icon className="size-[18px] shrink-0" />
+                  <span className="truncate">{item.label[language]}</span>
+                  {active ? (
+                    <span className="ml-auto size-1.5 rounded-full bg-primary-foreground" />
+                  ) : null}
+                </button>
+              )
+            }
+
             return (
               <a
                 key={item.id}
                 href={`#${item.id}`}
                 onClick={closeMenu}
-                className={cn(
-                  'group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition',
-                  active
-                    ? 'bg-primary text-primary-foreground shadow-sm'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                )}
+                className={itemClassName}
               >
                 <Icon className="size-[18px] shrink-0" />
-                <span>{item.label[language]}</span>
+                <span className="truncate">{item.label[language]}</span>
                 {active ? (
                   <span className="ml-auto size-1.5 rounded-full bg-primary-foreground" />
                 ) : null}
@@ -230,10 +271,10 @@ export function DashboardShell({
             </button>
             <div className="min-w-0">
               <p className="truncate text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-                {displayRole}
+                {currentHeaderTitle}
               </p>
               <p className="truncate text-sm text-muted-foreground">
-                {user?.email ?? (isThai ? 'กำลังตรวจสอบข้อมูลผู้ใช้' : 'Checking account')}
+                {currentHeaderMeta}
               </p>
             </div>
           </div>
