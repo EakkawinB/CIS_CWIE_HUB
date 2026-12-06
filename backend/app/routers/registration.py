@@ -11,7 +11,10 @@ from fastapi import (
 from pydantic import EmailStr
 from sqlalchemy.orm import Session
 
-from app.core.rate_limit import SlidingWindowLimiter
+from app.core.rate_limit import (
+    RateLimitBackendUnavailable,
+    RedisFixedWindowLimiter,
+)
 from app.database import get_db
 from app.schemas.registration import RegistrationCreatedResponse
 from app.services.registration_service import (
@@ -26,18 +29,30 @@ router = APIRouter(
 )
 
 
-# In-process only: works for a single uvicorn worker and is not shared
-# between processes/hosts. Production should add a reverse proxy/WAF (or a
-# Redis-backed limiter) as well.
-_IP_LIMITER = SlidingWindowLimiter(limit=10, window_seconds=10 * 60)
-_STUDENT_CODE_LIMITER = SlidingWindowLimiter(limit=3, window_seconds=60 * 60)
+# Shared Redis counters: every worker/host sees the same budget.
+# IP: 10 requests / 10 min; student_code: 3 requests / hour.
+_IP_LIMITER = RedisFixedWindowLimiter(
+    limit=10, window_seconds=10 * 60, prefix="registration:ip"
+)
+_STUDENT_CODE_LIMITER = RedisFixedWindowLimiter(
+    limit=3, window_seconds=60 * 60, prefix="registration:student-code"
+)
 
 
-def _enforce_rate_limits(request: Request, student_code: str) -> None:
+async def _enforce_rate_limits(request: Request, student_code: str) -> None:
     client_ip = request.client.host if request.client else "unknown"
-    retry_after = _IP_LIMITER.retry_after(client_ip)
-    if retry_after is None:
-        retry_after = _STUDENT_CODE_LIMITER.retry_after(student_code.strip())
+    try:
+        retry_after = await _IP_LIMITER.retry_after(client_ip)
+        if retry_after is None:
+            retry_after = await _STUDENT_CODE_LIMITER.retry_after(
+                student_code.strip()
+            )
+    except RateLimitBackendUnavailable as exc:
+        # Fail closed: without Redis the shared budget cannot be enforced.
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ระบบไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง",
+        ) from exc
     if retry_after is not None:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -76,7 +91,7 @@ async def submit_registration(
     db: Session = Depends(get_db),
 ):
     """Public request submission; it does not create an account."""
-    _enforce_rate_limits(request, student_code)
+    await _enforce_rate_limits(request, student_code)
     content = await _read_transcript(transcript)
     request = create_registration(
         db,

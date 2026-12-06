@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     SMTP_HOST: str = "localhost"
     SMTP_PORT: int = 1025
 
+    # Redis client hardening (append-only; used by app/core/redis.py).
+    REDIS_CONNECT_TIMEOUT: float = 2.0
+    REDIS_SOCKET_TIMEOUT: float = 2.0
+    REDIS_RETRY_ATTEMPTS: int = 2
+    REDIS_RETRY_BACKOFF: float = 0.1
+    REDIS_HEALTH_TIMEOUT: float = 0.5
+
 
     class Config:
         env_file = BASE_DIR / ".env"

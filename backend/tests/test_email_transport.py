@@ -8,7 +8,7 @@ import asyncio
 import unittest
 from unittest.mock import patch
 
-from app.config import settings
+from app.config import Settings, settings
 from app.services.email_service import EmailService
 
 
@@ -98,9 +98,11 @@ class EmailTransportTests(unittest.TestCase):
         self.assertEqual(FakeSMTP.instances, [])
 
     def test_default_transport_is_resend(self):
-        self.assertEqual(settings.EMAIL_TRANSPORT, "resend")
-        self.assertEqual(settings.SMTP_HOST, "localhost")
-        self.assertEqual(settings.SMTP_PORT, 1025)
+        # Assert the code-level default, not the loaded instance: a developer's
+        # .env may legitimately set EMAIL_TRANSPORT=smtp for local Mailpit.
+        self.assertEqual(Settings.model_fields["EMAIL_TRANSPORT"].default, "resend")
+        self.assertEqual(Settings.model_fields["SMTP_HOST"].default, "localhost")
+        self.assertEqual(Settings.model_fields["SMTP_PORT"].default, 1025)
 
 
 if __name__ == "__main__":

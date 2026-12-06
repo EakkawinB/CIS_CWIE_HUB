@@ -7,7 +7,7 @@ mocked, so nothing is uploaded or signed for real.
 
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 from uuid import UUID, uuid4
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -35,7 +35,7 @@ def _compile_jsonb_for_sqlite(type_, compiler, **kw):
 
 
 from app import models  # noqa: E402,F401
-from app.core.rate_limit import SlidingWindowLimiter  # noqa: E402
+from app.core.rate_limit import RedisFixedWindowLimiter  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.models.registration import RegistrationRequest  # noqa: E402
@@ -57,6 +57,7 @@ STUDENT_YEAR_KWARGS = (
 )
 from app.models.user import User  # noqa: E402
 from app.routers import registration as registration_router  # noqa: E402
+from tests.fake_redis import FakeRedis  # noqa: E402
 from app.routers import staff_registration as staff_registration_router  # noqa: E402
 from app.routers.auth import _lookup_role  # noqa: E402
 
@@ -103,8 +104,13 @@ class RegistrationFlowTests(unittest.TestCase):
         self.client = TestClient(test_app)
         self.addCleanup(test_app.dependency_overrides.pop, get_db, None)
         self.addCleanup(self.engine.dispose)
-        registration_router._IP_LIMITER.reset()
-        registration_router._STUDENT_CODE_LIMITER.reset()
+        self.fake_redis = FakeRedis()
+        self.redis_patcher = patch(
+            "app.core.rate_limit.get_redis",
+            new=AsyncMock(return_value=self.fake_redis),
+        )
+        self.redis_patcher.start()
+        self.addCleanup(self.redis_patcher.stop)
         self.delete_patcher = patch(DELETE_TARGET)
         self.delete_mock = self.delete_patcher.start()
         self.addCleanup(self.delete_patcher.stop)
@@ -402,17 +408,16 @@ class RegistrationFlowTests(unittest.TestCase):
         self.assertEqual(approved_only.json(), [])
 
     def test_rate_limit_returns_429_with_retry_after(self):
-        fixed_clock = lambda: 1000.0
         with (
             patch.object(
                 registration_router,
                 "_IP_LIMITER",
-                SlidingWindowLimiter(1, 600, clock=fixed_clock),
+                RedisFixedWindowLimiter(1, 600, "test:ip"),
             ),
             patch.object(
                 registration_router,
                 "_STUDENT_CODE_LIMITER",
-                SlidingWindowLimiter(100, 3600, clock=fixed_clock),
+                RedisFixedWindowLimiter(100, 3600, "test:code"),
             ),
         ):
             first, _ = self._create_request()

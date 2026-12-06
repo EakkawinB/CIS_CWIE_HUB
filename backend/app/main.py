@@ -78,12 +78,33 @@ def root():
 
 
 @app.get("/health")
-def health_check():
-    """Health check endpoint"""
+async def health_check():
+    """Health check endpoint.
+
+    Redis is reported, not fatal: the API can still serve read-only routes
+    while Redis is down, so the endpoint stays 200 and monitors read the
+    ``redis`` field (``ok`` / ``down``).
+    """
+    import asyncio
+
+    from app.core import redis as redis_module
+
+    redis_status = "down"
+    client = redis_module.redis_client
+    if client is not None:
+        try:
+            await asyncio.wait_for(
+                client.ping(), timeout=settings.REDIS_HEALTH_TIMEOUT
+            )
+            redis_status = "ok"
+        except Exception:
+            redis_status = "down"
+
     return {
         "status": "running",
         "service": settings.APP_NAME,
-        "version": settings.APP_VERSION
+        "version": settings.APP_VERSION,
+        "redis": redis_status,
     }
 
 

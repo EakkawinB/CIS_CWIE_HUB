@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -15,6 +15,11 @@ from app.schemas.auth import OTPRequest, OTPVerify
 from app.services.otp_service import create_otp, verify_otp, EmailDeliveryError
 from app.core.security import create_access_token
 from app.core.dependencies import get_current_user
+from app.core.rate_limit import (
+    RateLimitBackendUnavailable,
+    RedisFixedWindowLimiter,
+)
+from app.core.redis import RedisUnavailableError
 from app.core.rbac import (
     ROLE_ADMIN,
     ROLE_ADVISOR,
@@ -30,6 +35,40 @@ router = APIRouter(
     prefix="/auth",
     tags=["Authentication"]
 )
+
+
+# Shared Redis counters: every worker/host sees the same budget.
+# request-otp: 5 per IP per 15 min + 3 per email per hour.
+# verify-otp: 10 per email per 15 min (typos do not lock a user out for long).
+_REQUEST_OTP_IP_LIMITER = RedisFixedWindowLimiter(
+    limit=5, window_seconds=15 * 60, prefix="auth:request-otp:ip"
+)
+_REQUEST_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
+    limit=3, window_seconds=60 * 60, prefix="auth:request-otp:email"
+)
+_VERIFY_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
+    limit=10, window_seconds=15 * 60, prefix="auth:verify-otp:email"
+)
+
+_AUTH_UNAVAILABLE = (
+    "ระบบยืนยันตัวตนไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง"
+)
+
+
+async def _enforce_rate_limit(limiter, key: str) -> None:
+    """Apply one Redis-backed limit; Redis failure fails closed with 503."""
+    try:
+        retry_after = await limiter.retry_after(key)
+    except RateLimitBackendUnavailable as exc:
+        raise HTTPException(
+            status_code=503, detail=_AUTH_UNAVAILABLE
+        ) from exc
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=429,
+            detail="คำขอมากเกินไป กรุณาลองใหม่ภายหลัง",
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def _profile_for_role(db: Session, role: str, user: User):
@@ -140,6 +179,7 @@ def _lookup_role(email: str, db: Session) -> Optional[tuple[str, str]]:
 @router.post("/request-otp")
 async def request_otp(
     data: OTPRequest,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     """
@@ -153,6 +193,10 @@ async def request_otp(
         dict: ข้อมูลการส่ง OTP
     """
     email = _normalize_email(data.email)
+
+    client_ip = request.client.host if request.client else "unknown"
+    await _enforce_rate_limit(_REQUEST_OTP_IP_LIMITER, client_ip)
+    await _enforce_rate_limit(_REQUEST_OTP_EMAIL_LIMITER, email)
 
     result = _lookup_role(email, db)
 
@@ -182,6 +226,12 @@ async def request_otp(
             status_code=502,
             detail="ไม่สามารถส่งอีเมล OTP ได้ กรุณาลองใหม่ภายหลัง",
         ) from e
+    except RedisUnavailableError as e:
+        # Redis เก็บ OTP ไม่ได้: อย่าปล่อย 500 ให้ frontend เดาเอง
+        raise HTTPException(
+            status_code=503,
+            detail=_AUTH_UNAVAILABLE,
+        ) from e
 
     # ✓ OTP ถูกส่งผ่าน Resend API แล้ว (create_otp จะยกเลิก OTP หากส่งอีเมลล้มเหลว)
 
@@ -210,6 +260,8 @@ async def verify_otp_route(
     """
     email = _normalize_email(data.email)
 
+    await _enforce_rate_limit(_VERIFY_OTP_EMAIL_LIMITER, email)
+
     result = _lookup_role(email, db)
 
     if not result:
@@ -226,11 +278,17 @@ async def verify_otp_route(
 
     role, profile_id = result
 
-    is_valid = await verify_otp(
-        email=email,
-        role=role,
-        otp=data.otp
-    )
+    try:
+        is_valid = await verify_otp(
+            email=email,
+            role=role,
+            otp=data.otp
+        )
+    except RedisUnavailableError as e:
+        raise HTTPException(
+            status_code=503,
+            detail=_AUTH_UNAVAILABLE,
+        ) from e
 
     if not is_valid:
         raise HTTPException(
