@@ -101,6 +101,8 @@ PERM_ADMIN_DASHBOARD_ACCESS = "admin.dashboard.access"
 PERM_ADMIN_USERS_MANAGE = "admin.users.manage"
 PERM_ADMIN_ROLES_MANAGE = "admin.roles.manage"
 PERM_ADMIN_CONFIG_MANAGE = "admin.settings.manage"
+PERM_ADMIN_ANNOUNCEMENTS_MANAGE = "admin.announcements.manage"
+PERM_ADMIN_BACKUPS_MANAGE = "admin.backups.manage"
 PERM_ADMIN_REPORTS_READ = "admin.reports.read"
 PERM_ADMIN_FEEDBACK_MANAGE = "admin.feedback.manage"
 
@@ -175,6 +177,8 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_ADMIN_USERS_MANAGE,
             PERM_ADMIN_ROLES_MANAGE,
             PERM_ADMIN_CONFIG_MANAGE,
+            PERM_ADMIN_ANNOUNCEMENTS_MANAGE,
+            PERM_ADMIN_BACKUPS_MANAGE,
             PERM_ADMIN_REPORTS_READ,
             PERM_ADMIN_FEEDBACK_MANAGE,
         }

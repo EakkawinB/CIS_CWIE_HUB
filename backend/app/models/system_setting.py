@@ -1,0 +1,78 @@
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+
+from app.database import Base
+
+
+class SystemSetting(Base):
+    """Singleton row of admin-managed settings.
+
+    Values are stored and audited only. They are intentionally not wired into
+    the authentication/OTP runtime yet: changing live policy requires a
+    separate reviewed change (see the B5 report).
+    """
+
+    __tablename__ = "system_settings"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_system_settings_singleton"),
+        CheckConstraint(
+            "otp_ttl_seconds BETWEEN 30 AND 3600",
+            name="ck_system_settings_otp_ttl",
+        ),
+        CheckConstraint(
+            "max_upload_size_mb BETWEEN 1 AND 1024",
+            name="ck_system_settings_upload_size",
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, default=1)
+    maintenance_mode = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false"),
+    )
+    otp_ttl_seconds = Column(
+        Integer,
+        nullable=False,
+        default=180,
+        server_default="180",
+    )
+    max_upload_size_mb = Column(
+        Integer,
+        nullable=False,
+        default=10,
+        server_default="10",
+    )
+    updated_by = Column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "users.user_id",
+            name="system_settings_updated_by_fkey",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+    )
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    updater = relationship("User", foreign_keys=[updated_by])

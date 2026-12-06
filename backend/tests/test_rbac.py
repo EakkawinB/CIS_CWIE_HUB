@@ -281,9 +281,17 @@ class AuthorizationSourceContractTests(unittest.TestCase):
     def test_every_operational_endpoint_declares_a_role_guard(self):
         # statistics.py is public landing-page data, auth.py contains the
         # public login endpoints plus /auth/me, sso.py is the public KMUTNB
-        # ICIT SSO sign-in flow (same nature as auth.py), and registration.py
-        # is the public self-registration intake (it never creates an account).
-        exempt = {"auth.py", "statistics.py", "registration.py", "sso.py"}
+        # ICIT SSO sign-in flow (same nature as auth.py), registration.py is
+        # the public self-registration intake (it never creates an account),
+        # and system.py exposes only the public maintenance flag from B5; its
+        # admin settings endpoints are guarded (checked by the next test).
+        exempt = {
+            "auth.py",
+            "statistics.py",
+            "registration.py",
+            "sso.py",
+            "system.py",
+        }
         for path, source in self._router_sources():
             if path.name in exempt:
                 continue
@@ -299,6 +307,12 @@ class AuthorizationSourceContractTests(unittest.TestCase):
                 endpoints,
                 f"{path.name} has {endpoints} endpoints but only {guards} role guards",
             )
+
+    def test_system_status_is_public_but_admin_settings_is_guarded(self):
+        source = (ROUTERS_DIR / "system.py").read_text(encoding="utf-8")
+        self.assertEqual(source.count("@router."), 3)
+        self.assertEqual(source.count("require_permission("), 2)
+        self.assertIn('"/system/status"', source)
 
     def _router_sources(self):
         return router_sources()
