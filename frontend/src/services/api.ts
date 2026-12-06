@@ -517,3 +517,101 @@ export async function rejectRegistrationRequest(
   );
   return response.data;
 }
+
+// ---------------------------------------------------------------------------
+// Role dashboards
+// ---------------------------------------------------------------------------
+
+export interface AdvisorProfileResponseDto {
+  advisor_id: string;
+  user_id: string;
+  first_name: string;
+  last_name: string;
+  department: string | null;
+  phone: string | null;
+}
+
+export interface MentorProfileResponseDto {
+  mentor_id: string;
+  user_id: string;
+  academic_year_id?: string | null;
+  first_name: string;
+  last_name: string;
+  phone: string | null;
+}
+
+export interface StaffProfileResponseDto {
+  staff_id: string;
+  user_id?: string | null;
+  first_name: string;
+  last_name: string;
+  department: string | null;
+  phone: string | null;
+}
+
+export interface StatisticsOverviewDto {
+  total_students: number;
+  total_advisors: number;
+  total_companies: number;
+  completion_rate: number;
+}
+
+export interface CompanyResponseDto {
+  company_id: string;
+  company_name: string;
+  industry: string | null;
+  description: string | null;
+  logo_url: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  province: string | null;
+  website: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PositionResponseDto {
+  position_id: string;
+  company_id: string;
+  position_name: string;
+  description: string | null;
+  requirements: string[] | null;
+  salary: number | string | null;
+  project_topic: string | null;
+  capacity: number | null;
+  start_date: string | null;
+  end_date: string | null;
+  status: string;
+}
+
+export async function getMyAdvisorProfile(): Promise<AdvisorProfileResponseDto> {
+  const response = await api.get<AdvisorProfileResponseDto>('/advisors/me');
+  return response.data;
+}
+
+export async function getMyMentorProfile(): Promise<MentorProfileResponseDto> {
+  const response = await api.get<MentorProfileResponseDto>('/mentors/me');
+  return response.data;
+}
+
+export async function getMyStaffProfile(): Promise<StaffProfileResponseDto> {
+  const response = await api.get<StaffProfileResponseDto>('/staffs/me');
+  return response.data;
+}
+
+export async function getStatisticsOverview(): Promise<StatisticsOverviewDto> {
+  const response = await api.get<StatisticsOverviewDto>('/statistics/overview');
+  return response.data;
+}
+
+export async function getAllCompanies(): Promise<CompanyResponseDto[]> {
+  const response = await api.get<CompanyResponseDto[]>('/companies');
+  return response.data;
+}
+
+export async function getAllPositions(): Promise<PositionResponseDto[]> {
+  const response = await api.get<PositionResponseDto[]>('/positions');
+  return response.data;
+}

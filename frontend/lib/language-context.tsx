@@ -20,6 +20,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     // Load language from i18n after initialization
     const currentLang = (i18n.language || 'en') as Language
     setLanguageState(currentLang)
+    document.documentElement.lang = currentLang
   }, [])
 
   const setLanguage = (lang: Language) => {
@@ -27,6 +28,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     i18n.changeLanguage(lang)
     if (typeof window !== 'undefined') {
       localStorage.setItem('language', lang)
+      localStorage.setItem('i18nextLng', lang)
       document.documentElement.lang = lang
     }
   }
