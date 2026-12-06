@@ -21,11 +21,23 @@ export function MentorDashboardOverview({
   profile,
   authEmail,
   permissions,
+  studentsCount,
+  pendingTimesheetsCount,
+  evaluationsCount,
+  moduleErrors,
   onNavigate,
 }: {
   profile: MentorProfileResponseDto
   authEmail: string
   permissions: string[]
+  studentsCount: number
+  pendingTimesheetsCount: number
+  evaluationsCount: number
+  moduleErrors: {
+    students: string | null
+    timesheets: string | null
+    evaluations: string | null
+  }
   onNavigate: (tab: MentorTab) => void
 }) {
   const { language } = useLanguage()
@@ -121,19 +133,37 @@ export function MentorDashboardOverview({
           {
             icon: Users,
             title: isThai ? 'นักศึกษาในความดูแล' : 'Supervised students',
-            detail: isThai ? 'ยังไม่มี endpoint สำหรับพี่เลี้ยง' : 'No mentor-scoped endpoint',
+            detail: moduleErrors.students
+              ? isThai
+                ? 'โหลดข้อมูลไม่สำเร็จ'
+                : 'Data unavailable'
+              : isThai
+                ? `${studentsCount} รายการจาก /mentors/me/students`
+                : `${studentsCount} records from /mentors/me/students`,
             tab: 'students' as MentorTab,
           },
           {
             icon: Clock,
-            title: isThai ? 'ใบลงเวลารอลงนาม' : 'Timesheets awaiting signature',
-            detail: isThai ? 'ยังไม่มีคิวใบลงเวลา' : 'No timesheet queue',
+            title: isThai ? 'ใบลงเวลารอตรวจ' : 'Timesheets awaiting review',
+            detail: moduleErrors.timesheets
+              ? isThai
+                ? 'โหลดข้อมูลไม่สำเร็จ'
+                : 'Data unavailable'
+              : isThai
+                ? `${pendingTimesheetsCount} ฉบับรอตรวจจาก /mentors/me/timesheets`
+                : `${pendingTimesheetsCount} pending from /mentors/me/timesheets`,
             tab: 'timesheets-review' as MentorTab,
           },
           {
             icon: BriefcaseBusiness,
             title: isThai ? 'การประเมินผลการปฏิบัติงาน' : 'Workplace evaluations',
-            detail: isThai ? 'ยังไม่มี endpoint การประเมิน' : 'No evaluation endpoint',
+            detail: moduleErrors.evaluations
+              ? isThai
+                ? 'โหลดข้อมูลไม่สำเร็จ'
+                : 'Data unavailable'
+              : isThai
+                ? `${evaluationsCount} รายการจาก /mentors/me/evaluations`
+                : `${evaluationsCount} records from /mentors/me/evaluations`,
             tab: 'evaluation' as MentorTab,
           },
         ].map((item) => {
@@ -175,7 +205,10 @@ export function MentorDashboardOverview({
             {[
               ['GET /mentors/me', isThai ? 'โปรไฟล์พี่เลี้ยง' : 'Mentor profile'],
               ['GET /auth/me', isThai ? 'ตัวตนและสิทธิ์' : 'Identity and permissions'],
-            ].map(([endpoint, label]) => (
+              ['GET /mentors/me/students', isThai ? 'รายชื่อนักศึกษาในความดูแล' : 'Supervised student roster', moduleErrors.students],
+              ['GET /mentors/me/timesheets', isThai ? 'คิวใบลงเวลา' : 'Timesheet review queue', moduleErrors.timesheets],
+              ['GET /mentors/me/evaluations', isThai ? 'ผลการประเมิน' : 'Evaluation history', moduleErrors.evaluations],
+            ].map(([endpoint, label, error]) => (
               <div
                 key={endpoint}
                 className="flex items-center justify-between gap-4 border-b border-border px-4 py-4 last:border-0"
@@ -186,8 +219,18 @@ export function MentorDashboardOverview({
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">{label}</p>
                 </div>
-                <span className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
-                  Connected
+                <span
+                  className={
+                    error
+                      ? 'rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-bold text-destructive ring-1 ring-destructive/20'
+                      : 'rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300'
+                  }
+                >
+                  {error
+                    ? isThai
+                      ? 'ไม่พร้อมใช้งาน'
+                      : 'Unavailable'
+                    : 'Connected'}
                 </span>
               </div>
             ))}
@@ -199,20 +242,38 @@ export function MentorDashboardOverview({
             title={isThai ? 'คิวงานที่ต้องดำเนินการ' : 'Actionable queues'}
             description={
               isThai
-                ? 'ไม่มีข้อมูลจำลองสำหรับโมดูลที่ยังไม่มี endpoint'
-                : 'No simulated records are used for modules without endpoints.'
+                ? 'คิวนี้มาจากข้อมูลจริงเท่านั้น ไม่มีรายการจำลอง'
+                : 'These queues use live records only; no simulated entries are shown.'
             }
             action={<Database className="size-5 text-primary" />}
           />
-          <div className="rounded-2xl border border-dashed border-border bg-muted/25 p-5 text-center">
-            <p className="text-sm font-semibold text-foreground">
-              {isThai ? 'ยังไม่มีคิวงานให้ดำเนินการ' : 'No actionable queues'}
-            </p>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              {isThai
-                ? 'นักศึกษา ใบลงเวลา และการประเมินจะแสดงเมื่อมีข้อมูลจริง'
-                : 'Students, timesheets, and evaluations will appear when live data is available.'}
-            </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl border border-primary/15 bg-primary/5 p-5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                {isThai ? 'ใบลงเวลารอตรวจ' : 'Timesheets pending'}
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-primary">
+                {pendingTimesheetsCount}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {isThai
+                  ? 'ใช้ PATCH /mentors/me/timesheets/{id} เพื่ออนุมัติหรือส่งแก้ไข'
+                  : 'Use PATCH /mentors/me/timesheets/{id} to approve or return.'}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border bg-muted/25 p-5">
+              <p className="text-xs font-semibold text-muted-foreground">
+                {isThai ? 'ผลการประเมินที่บันทึกแล้ว' : 'Saved evaluations'}
+              </p>
+              <p className="mt-2 font-display text-3xl font-bold text-foreground">
+                {evaluationsCount}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {isThai
+                  ? 'บันทึกผ่าน POST /mentors/me/evaluations'
+                  : 'Persisted through POST /mentors/me/evaluations.'}
+              </p>
+            </div>
           </div>
         </MentorPanel>
       </div>

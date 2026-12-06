@@ -24,6 +24,15 @@ import {
   getMyMentorProfile,
   type MentorProfileResponseDto,
 } from '@/src/services/api'
+import {
+  getMentorEvaluations,
+  getMentorStudents,
+  getMentorTimesheets,
+  getPhase2BErrorDetail,
+  type EvaluationDto,
+  type MentorStudentDto,
+  type TimesheetDto,
+} from '@/src/services/phase2b-api'
 
 import { MentorDashboardOverview } from './mentor/mentor-dashboard-overview'
 import {
@@ -77,6 +86,36 @@ type MentorDashboardData = {
   permissions: string[]
 }
 
+type MentorModuleData = {
+  students: MentorStudentDto[]
+  timesheets: TimesheetDto[]
+  evaluations: EvaluationDto[]
+  errors: {
+    students: string | null
+    timesheets: string | null
+    evaluations: string | null
+  }
+}
+
+const emptyMentorModuleData: MentorModuleData = {
+  students: [],
+  timesheets: [],
+  evaluations: [],
+  errors: {
+    students: null,
+    timesheets: null,
+    evaluations: null,
+  },
+}
+
+async function captureModuleData<T>(promise: Promise<T>) {
+  try {
+    return { data: await promise, error: null }
+  } catch (error) {
+    return { data: null, error }
+  }
+}
+
 export function MentorDashboardView() {
   const { language } = useLanguage()
   const isThai = language === 'th'
@@ -84,6 +123,36 @@ export function MentorDashboardView() {
   const [data, setData] = useState<MentorDashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [moduleData, setModuleData] = useState<MentorModuleData>(emptyMentorModuleData)
+  const [moduleLoading, setModuleLoading] = useState(true)
+
+  const loadModuleData = useCallback(async () => {
+    setModuleLoading(true)
+    const [studentsResult, timesheetsResult, evaluationsResult] = await Promise.all([
+      captureModuleData(getMentorStudents()),
+      captureModuleData(getMentorTimesheets()),
+      captureModuleData(getMentorEvaluations()),
+    ])
+
+    const describeError = (requestError: unknown) => {
+      const detail = getPhase2BErrorDetail(requestError)
+      return detail ?? (isThai
+        ? 'ไม่สามารถโหลดข้อมูลโมดูลนี้ได้'
+        : 'This module data could not be loaded.')
+    }
+
+    setModuleData({
+      students: studentsResult.data ?? [],
+      timesheets: timesheetsResult.data ?? [],
+      evaluations: evaluationsResult.data ?? [],
+      errors: {
+        students: studentsResult.error ? describeError(studentsResult.error) : null,
+        timesheets: timesheetsResult.error ? describeError(timesheetsResult.error) : null,
+        evaluations: evaluationsResult.error ? describeError(evaluationsResult.error) : null,
+      },
+    })
+    setModuleLoading(false)
+  }, [isThai])
 
   const loadDashboard = useCallback(async () => {
     setLoading(true)
@@ -116,7 +185,8 @@ export function MentorDashboardView() {
 
   useEffect(() => {
     void loadDashboard()
-  }, [loadDashboard])
+    void loadModuleData()
+  }, [loadDashboard, loadModuleData])
 
   const currentNavigationItem =
     mentorNavigation.find((item) => item.tab === activeTab) ?? mentorNavigation[0]
@@ -147,18 +217,46 @@ export function MentorDashboardView() {
             profile={data.profile}
             authEmail={data.authEmail}
             permissions={data.permissions}
+            studentsCount={moduleData.students.length}
+            pendingTimesheetsCount={
+              moduleData.timesheets.filter((item) => item.status === 'pending').length
+            }
+            evaluationsCount={moduleData.evaluations.length}
+            moduleErrors={moduleData.errors}
             onNavigate={setActiveTab}
           />
         )
         break
       case 'students':
-        content = <MentorStudentsModule />
+        content = (
+          <MentorStudentsModule
+            students={moduleData.students}
+            loading={moduleLoading}
+            error={moduleData.errors.students}
+            onRefresh={loadModuleData}
+          />
+        )
         break
       case 'timesheets-review':
-        content = <MentorTimesheetReviewModule />
+        content = (
+          <MentorTimesheetReviewModule
+            timesheets={moduleData.timesheets}
+            loading={moduleLoading}
+            error={moduleData.errors.timesheets}
+            onRefresh={loadModuleData}
+          />
+        )
         break
       case 'evaluation':
-        content = <MentorEvaluationModule />
+        content = (
+          <MentorEvaluationModule
+            students={moduleData.students}
+            evaluations={moduleData.evaluations}
+            loading={moduleLoading}
+            error={moduleData.errors.evaluations}
+            onRefresh={loadModuleData}
+          />
+        )
         break
       case 'profile':
         content = (
