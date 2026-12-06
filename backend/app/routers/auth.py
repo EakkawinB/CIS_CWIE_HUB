@@ -96,9 +96,11 @@ def _profile_for_role(db: Session, role: str, user: User):
     ใช้ user_id เป็นหลัก และ fallback เป็น email สำหรับนักศึกษา
     """
     if role == ROLE_STUDENT:
+        student = db.query(Student).filter(
             Student.user_id == user.user_id
         ).first()
         if student is None:
+            student = db.query(Student).filter(
                 Student.email == user.email
             ).first()
         return student
@@ -109,6 +111,7 @@ def _profile_for_role(db: Session, role: str, user: User):
         ).first()
 
     if role == ROLE_MENTOR:
+        return db.query(Mentor).filter(
             Mentor.user_id == user.user_id
         ).first()
 
