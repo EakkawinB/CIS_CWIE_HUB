@@ -6,6 +6,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.academic_year import current_academic_year
 from app.models.advisor_assignment import AdvisorStudentAssignment
 from app.models.application import ACTIVE_APPLICATION_STATUSES, StudentApplication
 from app.models.internship import Internship
@@ -95,13 +96,13 @@ def _ensure_position_capacity(
     db: Session,
     application: StudentApplication,
 ) -> Position:
-    """Lock and return the position after checking its free capacity.
+    """Lock and return the position after checking status and capacity.
 
-    Capacity is the number of non-closed internships for the position; it is
-    counted, not decremented, so the count is the source of truth. The position
-    row is locked first so two accepts for the same position are serialized on
-    PostgreSQL; the count then sees every committed placement.
-    ``positions.capacity`` NULL means unlimited.
+    A closed position cannot be accepted. Capacity is the number of non-closed
+    internships for the position; it is counted, not decremented, so the count
+    is the source of truth. The position row is locked first so two accepts for
+    the same position are serialized on PostgreSQL; the count then sees every
+    committed placement. ``positions.capacity`` NULL means unlimited.
     """
     position = db.query(Position).filter(
         Position.position_id == application.position_id
@@ -111,6 +112,12 @@ def _ensure_position_capacity(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="Position not found for this application",
+        )
+    if position.status != "open":
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Position is not open",
         )
     if position.capacity is None:
         return position
@@ -430,19 +437,36 @@ def list_advisor_applications(
     db: Session,
     current_user: dict,
 ) -> list[AdvisorApplicationItem]:
-    """Active applications of the adviser's assigned students only."""
+    """Placed applications of the adviser's assigned students only.
+
+    Owner policy (B1): advisers are not responsible for allocation, so they see
+    only students that are both assigned to them and already placed. The queue
+    therefore returns accepted applications whose internship status is placed;
+    active/unplaced applications remain a staff responsibility.
+    """
     advisor = resolve_advisor_for_user(db, current_user)
+    current_year = current_academic_year(db)
+    if current_year is None:
+        return []
     assigned_student_ids = db.query(
         AdvisorStudentAssignment.student_id
     ).filter(
         AdvisorStudentAssignment.advisor_id == advisor.advisor_id
     )
-    applications = db.query(StudentApplication).options(
+    applications = db.query(StudentApplication).join(
+        Student, Student.id == StudentApplication.student_id
+    ).join(
+        Internship,
+        Internship.application_id == StudentApplication.application_id,
+    ).options(
         joinedload(StudentApplication.student),
         joinedload(StudentApplication.position).joinedload(Position.company),
     ).filter(
         StudentApplication.student_id.in_(assigned_student_ids),
-        StudentApplication.status.in_(ACTIVE_APPLICATION_STATUSES),
+        StudentApplication.status == "accepted",
+        Internship.status == "placed",
+        Student.academic_year_id == current_year.year_id,
+        Student.is_active.is_(True),
     ).order_by(StudentApplication.applied_at.desc()).all()
 
     items = []

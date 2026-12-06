@@ -1,3 +1,4 @@
+import asyncio
 import os
 import sys
 import types
@@ -24,6 +25,7 @@ sys.modules.setdefault("app.database", fake_database)
 from app.models.advisor import Advisor
 from app.models.advisor_assignment import AdvisorStudentAssignment
 from app.models.student import Student
+from app.models.user import User
 from app.core.dependencies import require_role
 from app.services import advisor_assignment_service
 
@@ -39,6 +41,9 @@ class QueryStub:
         return self
 
     def join(self, *args):
+        return self
+
+    def outerjoin(self, *args):
         return self
 
     def options(self, *args):
@@ -66,7 +71,9 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
     def setUp(self):
         self.current_user = {"sub": str(uuid4()), "role": "staff"}
         self.staff = SimpleNamespace(staff_id=uuid4())
-        self.student = SimpleNamespace(
+        # A real mapped Student instance: Student.advisor_assignments has
+        # back_populates, so SQLAlchemy needs real instance state here.
+        self.student = Student(
             id=1,
             student_id="6500000001",
             first_name="Student",
@@ -89,11 +96,18 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
             start_date=None,
             end_date=None,
         )
-        self.advisor = SimpleNamespace(
+        # Real mapped Advisor/User: AdvisorStudentAssignment.advisor has
+        # back_populates, so a plain namespace raises on assignment.
+        self.advisor = Advisor(
             advisor_id=uuid4(),
             first_name="Advisor",
             last_name="One",
-            user=SimpleNamespace(role="advisor", is_active=True),
+            user=User(
+                user_id=uuid4(),
+                email="advisor@example.test",
+                role="advisor",
+                is_active=True,
+            ),
         )
 
     def _creation_db(self, *, existing_assignment=None):
@@ -215,6 +229,15 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
         db.rollback.assert_called_once_with()
         db.commit.assert_not_called()
 
+    def test_non_placed_internship_returns_409(self):
+        self.internship.status = "closed"
+        db = self._creation_db()
+        with self.assertRaises(HTTPException) as raised:
+            self._create(db)
+        self.assertEqual(raised.exception.status_code, 409)
+        db.rollback.assert_called_once_with()
+        db.commit.assert_not_called()
+
     def test_existing_assignment_returns_409(self):
         db = self._creation_db(existing_assignment=object())
         with self.assertRaises(HTTPException) as raised:
@@ -294,10 +317,17 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
         db = Mock()
         assignment_query = QueryStub(rows=rows)
         db.query.return_value = assignment_query
-        with patch.object(
-            advisor_assignment_service,
-            "_get_advisor_for_user",
-            return_value=self.advisor,
+        with (
+            patch.object(
+                advisor_assignment_service,
+                "current_academic_year",
+                return_value=SimpleNamespace(year_id=uuid4()),
+            ),
+            patch.object(
+                advisor_assignment_service,
+                "_get_advisor_for_user",
+                return_value=self.advisor,
+            ),
         ):
             responses = advisor_assignment_service.list_my_advisor_students(
                 db,
@@ -311,6 +341,23 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
             assignment_query.filter_args[0].right.value,
             self.advisor.advisor_id,
         )
+
+    def test_eligible_student_response_handles_missing_position(self):
+        internship = SimpleNamespace(
+            student=self.student,
+            internship_id=uuid4(),
+            position=None,
+            status="placed",
+            start_date=None,
+            end_date=None,
+        )
+
+        response = advisor_assignment_service._to_eligible_student(
+            internship
+        )
+
+        self.assertEqual(response.company_name, "")
+        self.assertEqual(response.position_name, "")
 
     def test_student_owner_receives_only_own_assignment(self):
         assignment = SimpleNamespace(advisor=self.advisor)
@@ -357,14 +404,15 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
 
     def test_role_guard_rejects_wrong_role_offline(self):
         staff_guard = require_role("staff")
+        # require_role returns an async dependency, so drive it like FastAPI.
         with self.assertRaises(HTTPException) as raised:
-            staff_guard({"sub": str(uuid4()), "role": "advisor"})
+            asyncio.run(staff_guard({"sub": str(uuid4()), "role": "advisor"}))
         self.assertEqual(raised.exception.status_code, 403)
 
     def test_role_guard_accepts_allowed_role_offline(self):
         staff_user = {"sub": str(uuid4()), "role": "staff"}
         staff_guard = require_role("staff")
-        self.assertIs(staff_guard(staff_user), staff_user)
+        self.assertIs(asyncio.run(staff_guard(staff_user)), staff_user)
 
     def test_advisor_profile_lookup_uses_jwt_subject(self):
         user_id = uuid4()
@@ -376,7 +424,7 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
             {"sub": str(user_id), "role": "advisor"},
         )
         self.assertIs(result, self.advisor)
-        self.assertEqual(query.filter_args[0].right.value, user_id)
+        self.assertEqual(str(query.filter_args[0].right.value), str(user_id))
 
     def test_student_profile_lookup_uses_jwt_subject(self):
         user_id = uuid4()
@@ -388,7 +436,7 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
             {"sub": str(user_id), "role": "student"},
         )
         self.assertIs(result, self.student)
-        self.assertEqual(query.filter_args[0].right.value, user_id)
+        self.assertEqual(str(query.filter_args[0].right.value), str(user_id))
 
 
 if __name__ == "__main__":

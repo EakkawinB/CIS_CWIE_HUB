@@ -78,6 +78,34 @@ class AdvisorAssignmentSourceContractTests(unittest.TestCase):
         self.assertIn('advisor.user.role != "advisor"', source)
         self.assertIn("not advisor.user.is_active", source)
 
+    def test_advisor_students_are_placed_current_year_and_active(self):
+        source = (
+            BACKEND_ROOT / "app/services/advisor_assignment_service.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('Internship.status == "placed"', source)
+        self.assertIn(
+            "Student.academic_year_id == current_year.year_id", source
+        )
+        self.assertIn("Student.is_active.is_(True)", source)
+        self.assertIn("current_academic_year(db)", source)
+        self.assertNotIn("2569", source)
+
+    def test_advisor_application_queue_is_placed_only(self):
+        source = (
+            BACKEND_ROOT / "app/services/application_service.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("current_academic_year(db)", source)
+        self.assertIn(
+            "Student.academic_year_id == current_year.year_id", source
+        )
+        self.assertIn("Student.is_active.is_(True)", source)
+        self.assertIn(
+            "Internship.application_id == StudentApplication.application_id",
+            source,
+        )
+        self.assertIn('Internship.status == "placed"', source)
+        self.assertIn('StudentApplication.status == "accepted"', source)
+
     def test_duplicate_race_is_translated_to_conflict(self):
         source = (
             BACKEND_ROOT / "app/services/advisor_assignment_service.py"

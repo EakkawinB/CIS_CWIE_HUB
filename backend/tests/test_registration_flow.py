@@ -565,6 +565,7 @@ class RegistrationFlowTests(unittest.TestCase):
         request = db.get(RegistrationRequest, UUID(request_id))
         user = db.get(User, request.user_id)
         self.assertEqual(user.role, "student")
+        self.assertEqual(user.status, "active")
         db.close()
 
     def test_approve_missing_request_is_404(self):

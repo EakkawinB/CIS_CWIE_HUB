@@ -193,6 +193,23 @@ class OtpLockoutTests(unittest.TestCase):
             )
         self.assertEqual(len(self.email.lockout_messages), 1)
 
+    def test_lockout_email_marker_prevents_duplicate(self):
+        _run(
+            otp_service._send_lockout_notice_once(
+                self.fake_redis, "a@example.com", "student"
+            )
+        )
+        _run(
+            otp_service._send_lockout_notice_once(
+                self.fake_redis, "a@example.com", "student"
+            )
+        )
+
+        self.assertEqual(len(self.email.lockout_messages), 1)
+        self.assertIn(
+            "otp:lock-notified:a@example.com", self.fake_redis.data
+        )
+
     def test_concurrent_failures_lock_once(self):
         async def _run_all():
             return await asyncio.gather(
@@ -428,6 +445,13 @@ class AuthEnumerationTests(unittest.TestCase):
         response = self._post(
             "/auth/verify-otp",
             {"email": "student@example.com", "otp": "12345"},
+        )
+        self.assertEqual(response.status_code, 422, response.text)
+
+    def test_verify_otp_rejects_unicode_digits(self):
+        response = self._post(
+            "/auth/verify-otp",
+            {"email": "student@example.com", "otp": "١٢٣٤٥٦"},
         )
         self.assertEqual(response.status_code, 422, response.text)
 

@@ -3,6 +3,7 @@
 
 import os
 import sys
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -28,7 +29,16 @@ if not DATABASE_URL:
     print("❌ ERROR: DATABASE_URL not found in .env file")
     exit(1)
 
-print(f"\n📌 Database URL: {DATABASE_URL[:50]}...")
+parsed_database_url = urlsplit(DATABASE_URL)
+if parsed_database_url.hostname:
+    safe_database_url = (
+        f"{parsed_database_url.hostname}:"
+        f"{parsed_database_url.port or 5432}/"
+        f"{parsed_database_url.path.lstrip('/')}"
+    )
+else:
+    safe_database_url = "configured"
+print(f"\n📌 Database URL: {safe_database_url} (credentials hidden)")
 
 # Test 1: Try to connect using psycopg2 directly
 print("\n[1/3] Testing raw psycopg2 connection...")

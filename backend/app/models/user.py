@@ -35,6 +35,15 @@ class User(Base):
         nullable=False
     )
 
+    # Live DB has users.status VARCHAR(20) NOT NULL (values: active, pending).
+    # B3 will expose suspend/activate on top of this column. Client default is
+    # needed because the live column has no server default.
+    status = Column(
+        String(20),
+        nullable=False,
+        default="active",
+    )
+
     created_at = Column(
         DateTime,
         default=datetime.utcnow

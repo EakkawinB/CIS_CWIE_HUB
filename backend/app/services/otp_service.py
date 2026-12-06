@@ -72,6 +72,10 @@ def _lock_key(email: str) -> str:
     return f"otp:lock:{email}"
 
 
+def _lock_notified_key(email: str) -> str:
+    return f"otp:lock-notified:{email}"
+
+
 def _audit_hmac_key() -> bytes:
     """Derive a separate audit key from SECRET_KEY (never store the raw key)."""
     return hmac.new(
@@ -233,18 +237,37 @@ async def verify_otp(email: str, role: str, otp: str) -> bool:
         if matched:
             await redis.delete(_fail_key(email))
             await redis.delete(_lock_key(email))
+            await redis.delete(_lock_notified_key(email))
             return True
 
         lock_ttl = await _record_failure(redis, email)
+        if lock_ttl:
+            await _send_lockout_notice_once(redis, email, role)
     except OTPLockedError:
         raise
     except (RedisError, OSError) as exc:
         raise RedisUnavailableError(str(exc)) from exc
 
     if lock_ttl:
-        await _send_lockout_notice(email, role)
         raise OTPLockedError(lock_ttl)
     return False
+
+
+async def _send_lockout_notice_once(
+    redis, email: str, role: str
+) -> None:
+    """Send one lockout email per lock window (SET NX marker).
+
+    The marker has the same TTL as the lock, so a later lock window can notify
+    again. If the email fails, the marker stays: a duplicate notification is
+    worse than a missed retry, and the lock itself remains active.
+    """
+    acquired = await redis.set(
+        _lock_notified_key(email), 1, ex=OTP_LOCK_TTL, nx=True
+    )
+    if not acquired:
+        return
+    await _send_lockout_notice(email, role)
 
 
 async def _send_lockout_notice(email: str, role: str) -> None:

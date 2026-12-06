@@ -37,6 +37,15 @@ class AlembicConfigTests(unittest.TestCase):
         self.assertIn('os.environ.get("DATABASE_URL")', helper)
 
 
+class SmokeScriptSafetyTests(unittest.TestCase):
+    def test_test_db_masks_database_url(self):
+        source = (BACKEND_DIR / "tests" / "test_db.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("credentials hidden", source)
+        self.assertNotIn("DATABASE_URL[:50]", source)
+
+
 class ForwardedIpsConfigTests(unittest.TestCase):
     def test_run_dev_passes_forwarded_allow_ips(self):
         path = REPO_DIR / "run-dev.ps1"

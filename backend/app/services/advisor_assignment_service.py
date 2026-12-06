@@ -12,6 +12,7 @@ from app.models.position import Position
 from app.models.staff import Staff
 from app.models.student import Student
 from app.models.user import User
+from app.core.academic_year import current_academic_year
 from app.core.identity import (
     get_advisor_for_user as resolve_advisor_for_user,
     get_staff_for_user as resolve_staff_for_user,
@@ -58,6 +59,8 @@ def _internship_query(db: Session):
 
 
 def _to_eligible_student(internship: Internship) -> EligibleStudentResponse:
+    position = internship.position
+    company = position.company if position is not None else None
     return EligibleStudentResponse(
         student_id=internship.student.id,
         student_code=internship.student.student_id,
@@ -66,8 +69,8 @@ def _to_eligible_student(internship: Internship) -> EligibleStudentResponse:
             internship.student.last_name,
         ),
         internship_id=internship.internship_id,
-        company_name=internship.position.company.company_name,
-        position_name=internship.position.position_name,
+        company_name=company.company_name if company is not None else "",
+        position_name=position.position_name if position is not None else "",
         internship_status=internship.status,
         start_date=internship.start_date,
         end_date=internship.end_date,
@@ -78,6 +81,8 @@ def _to_assignment_response(
     assignment: AdvisorStudentAssignment,
     internship: Internship,
 ) -> AdvisorAssignmentResponse:
+    position = internship.position
+    company = position.company if position is not None else None
     return AdvisorAssignmentResponse(
         assignment_id=assignment.assignment_id,
         student_id=assignment.student.id,
@@ -91,8 +96,8 @@ def _to_assignment_response(
             assignment.advisor.first_name,
             assignment.advisor.last_name,
         ),
-        company_name=internship.position.company.company_name,
-        position_name=internship.position.position_name,
+        company_name=company.company_name if company is not None else "",
+        position_name=position.position_name if position is not None else "",
         internship_status=internship.status,
         start_date=internship.start_date,
         end_date=internship.end_date,
@@ -111,6 +116,7 @@ def list_eligible_students(
         .join(Internship.application)
         .filter(
             StudentApplication.status == "accepted",
+            Internship.status == "placed",
             ~Internship.student_id.in_(assigned_student_ids),
         )
         .order_by(Internship.student_id)
@@ -193,7 +199,10 @@ def create_assignment(
     if internship is None:
         db.rollback()
         raise HTTPException(status_code=404, detail="Internship not found")
-    if internship.application.status != "accepted":
+    if (
+        internship.application.status != "accepted"
+        or internship.status != "placed"
+    ):
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -271,8 +280,16 @@ def list_my_advisor_students(
     current_user: dict,
 ) -> list[AdvisorStudentResponse]:
     advisor = _get_advisor_for_user(db, current_user)
+    current_year = current_academic_year(db)
+    if current_year is None:
+        return []
+
     rows = (
         db.query(AdvisorStudentAssignment, Internship)
+        .join(
+            Student,
+            Student.id == AdvisorStudentAssignment.student_id,
+        )
         .join(
             Internship,
             Internship.student_id == AdvisorStudentAssignment.student_id,
@@ -281,11 +298,18 @@ def list_my_advisor_students(
             joinedload(AdvisorStudentAssignment.student),
             joinedload(Internship.position).joinedload(Position.company),
         )
-        .filter(AdvisorStudentAssignment.advisor_id == advisor.advisor_id)
+        .filter(
+            AdvisorStudentAssignment.advisor_id == advisor.advisor_id,
+            Student.academic_year_id == current_year.year_id,
+            Student.is_active.is_(True),
+            Internship.status == "placed",
+        )
         .all()
     )
     responses = []
     for assignment, internship in rows:
+        position = internship.position
+        company = position.company if position is not None else None
         responses.append(
             AdvisorStudentResponse(
                 student_id=assignment.student.id,
@@ -295,8 +319,8 @@ def list_my_advisor_students(
                     assignment.student.last_name,
                 ),
                 email=assignment.student.email,
-                company_name=internship.position.company.company_name,
-                position_name=internship.position.position_name,
+                company_name=company.company_name if company is not None else "",
+                position_name=position.position_name if position is not None else "",
                 internship_status=internship.status,
                 start_date=internship.start_date,
                 end_date=internship.end_date,

@@ -67,6 +67,7 @@ test_app.include_router(advisor_router.router)
 
 ACADEMIC_YEAR_ID = UUID("c0000000-0000-4000-8000-000000000003")
 ADVISOR_ID = UUID("a0000000-0000-4000-8000-000000000001")
+OTHER_ADVISOR_ID = UUID("a0000000-0000-4000-8000-000000000009")
 STAFF_ID = UUID("b0000000-0000-4000-8000-000000000002")
 COMPANY_NAME = "ABC Technology Co., Ltd."
 POSITION_NAME = "Software Developer Intern"
@@ -350,11 +351,25 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         self.assertIsNone(row.outcome_recorded_by_role)
         db.close()
 
-    def test_advisor_queue_lists_only_assigned_active_applications(self):
+    def test_advisor_queue_lists_only_assigned_placed_applications(self):
         ids = self._seed(capacity=2)
         self._assign(1)
         self._assign(2)
-        visible = self._add_application(1, ids["position_id"])
+        visible = self._add_application(
+            1, ids["position_id"], status="accepted"
+        )
+        db = self.SessionLocal()
+        db.add(
+            Internship(
+                internship_id=uuid4(),
+                application_id=visible,
+                student_id=1,
+                position_id=ids["position_id"],
+                status="placed",
+            )
+        )
+        db.commit()
+        db.close()
         self._add_application(
             2,
             ids["position_id"],
@@ -374,7 +389,49 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         self.assertEqual(body[0]["student_name"], "Test Student")
         self.assertEqual(body[0]["company_name"], COMPANY_NAME)
         self.assertEqual(body[0]["position_name"], POSITION_NAME)
-        self.assertEqual(body[0]["status"], "applied")
+        self.assertEqual(body[0]["status"], "accepted")
+
+    def test_advisor_queue_is_scoped_to_own_students(self):
+        ids = self._seed(capacity=2)
+        self._assign(1)
+        application_id = self._add_application(
+            1, ids["position_id"], status="accepted"
+        )
+        db = self.SessionLocal()
+        db.add(
+            Internship(
+                internship_id=uuid4(),
+                application_id=application_id,
+                student_id=1,
+                position_id=ids["position_id"],
+                status="placed",
+            )
+        )
+        other_user = User(
+            user_id=uuid4(),
+            email="advisor-two@example.test",
+            role="advisor",
+        )
+        db.add(other_user)
+        db.flush()
+        db.add(
+            Advisor(
+                advisor_id=OTHER_ADVISOR_ID,
+                user_id=other_user.user_id,
+                first_name="Other",
+                last_name="Advisor",
+            )
+        )
+        db.commit()
+        db.close()
+
+        response = self.client.get(
+            "/advisors/applications",
+            headers=self._headers("advisor", OTHER_ADVISOR_ID),
+        )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json(), [])
 
     def test_student_mentor_and_admin_cannot_decide(self):
         ids = self._seed(capacity=2)
@@ -400,6 +457,30 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # B2: capacity
     # ------------------------------------------------------------------
+    def test_accept_closed_position_returns_409(self):
+        ids = self._seed(capacity=2)
+        application_id = self._add_application(1, ids["position_id"])
+
+        db = self.SessionLocal()
+        position = db.get(Position, ids["position_id"])
+        position.status = "closed"
+        db.commit()
+        db.close()
+
+        response = self._accept(application_id, "staff", STAFF_ID)
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(response.json()["detail"], "Position is not open")
+
+        db = self.SessionLocal()
+        self.assertEqual(db.get(StudentApplication, application_id).status, "applied")
+        self.assertEqual(
+            db.query(Internship)
+            .filter(Internship.student_id == 1)
+            .count(),
+            0,
+        )
+        db.close()
+
     def test_capacity_one_rejects_the_second_accept(self):
         ids = self._seed(capacity=1)
         first = self._add_application(1, ids["position_id"])
@@ -438,6 +519,70 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # B3: display names in ApplicationResponse
     # ------------------------------------------------------------------
+    def test_duplicate_active_application_returns_409(self):
+        ids = self._seed(capacity=2)
+        headers = self._headers("student", "65010001")
+
+        first = self.client.post(
+            "/applications",
+            json={"position_id": str(ids["position_id"])},
+            headers=headers,
+        )
+        self.assertEqual(first.status_code, 201, first.text)
+
+        second = self.client.post(
+            "/applications",
+            json={"position_id": str(ids["position_id"])},
+            headers=headers,
+        )
+        self.assertEqual(second.status_code, 409, second.text)
+        self.assertEqual(
+            second.json()["detail"],
+            "Student already has an active application",
+        )
+
+        db = self.SessionLocal()
+        self.assertEqual(
+            db.query(StudentApplication)
+            .filter(StudentApplication.student_id == 1)
+            .count(),
+            1,
+        )
+        db.close()
+
+    def test_create_application_with_existing_internship_returns_409(self):
+        ids = self._seed(capacity=2)
+        self._add_closed_internship(1, ids["position_id"])
+
+        response = self.client.post(
+            "/applications",
+            json={"position_id": str(ids["position_id"])},
+            headers=self._headers("student", "65010001"),
+        )
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(
+            response.json()["detail"],
+            "Student already has an internship",
+        )
+
+    def test_matching_after_accept_returns_placement_and_history(self):
+        ids = self._seed(capacity=2)
+        application_id = self._add_application(1, ids["position_id"])
+
+        accepted = self._accept(application_id, "staff", STAFF_ID)
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+
+        matching = self.client.get(
+            "/matching/me",
+            headers=self._headers("student", "65010001"),
+        )
+        self.assertEqual(matching.status_code, 200, matching.text)
+        body = matching.json()
+        self.assertIsNone(body["active_application"])
+        self.assertIsNotNone(body["internship"])
+        self.assertEqual(body["internship"]["status"], "placed")
+        self.assertEqual(body["application_history"][0]["status"], "accepted")
+
     def test_application_response_contains_company_and_position_names(self):
         ids = self._seed(capacity=2)
 

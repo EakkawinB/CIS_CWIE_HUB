@@ -9,4 +9,4 @@ class OTPRequest(BaseModel):
 class OTPVerify(BaseModel):
 
     email: EmailStr = Field(..., max_length=254)
-    otp: str = Field(..., pattern=r"^\d{6}$")
+    otp: str = Field(..., pattern=r"^[0-9]{6}$")
