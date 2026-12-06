@@ -78,7 +78,10 @@ class FakeRedis:
     async def eval(self, script, numkeys, *args):
         """Run the two small Lua scripts used by the app."""
         self._check()
-        if "rate-limit-fixed-window" in script:
+        if (
+            "rate-limit-fixed-window" in script
+            or "otp-failure-counter" in script
+        ):
             key = args[0]
             window = int(args[1])
             self._purge(key)

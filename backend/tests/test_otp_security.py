@@ -118,13 +118,15 @@ class OtpAuditTests(unittest.TestCase):
         self.assertIn("recent@example.com", emails)
         self.assertIn("new@example.com", emails)
 
-    def test_new_otp_resets_failure_counter(self):
+    def test_new_otp_does_not_reset_failure_counter(self):
         _run(otp_service.record_failed_attempt("a@example.com"))
         self.assertIn("otp:fail:a@example.com", self.fake_redis.data)
 
         _run(otp_service.create_otp("a@example.com", "student", self.db))
 
-        self.assertNotIn("otp:fail:a@example.com", self.fake_redis.data)
+        # Issuing a new OTP must not clear the counter: doing so would let an
+        # attacker compare 400 vs 429 and learn whether the email exists.
+        self.assertIn("otp:fail:a@example.com", self.fake_redis.data)
 
     def test_successful_verify_resets_failure_counter(self):
         _run(
@@ -189,6 +191,29 @@ class OtpLockoutTests(unittest.TestCase):
                     "a@example.com", "student", "000000"
                 )
             )
+        self.assertEqual(len(self.email.lockout_messages), 1)
+
+    def test_concurrent_failures_lock_once(self):
+        async def _run_all():
+            return await asyncio.gather(
+                *[
+                    otp_service.verify_otp(
+                        "a@example.com", "student", "000000"
+                    )
+                    for _ in range(5)
+                ],
+                return_exceptions=True,
+            )
+
+        results = _run(_run_all())
+        locked = [
+            result
+            for result in results
+            if isinstance(result, otp_service.OTPLockedError)
+        ]
+
+        self.assertEqual(len(locked), 1)
+        self.assertEqual(results.count(False), 4)
         self.assertEqual(len(self.email.lockout_messages), 1)
 
     def test_unknown_email_failures_lock_too(self):
@@ -392,6 +417,20 @@ class AuthEnumerationTests(unittest.TestCase):
         )
         self.assertEqual(response.headers.get("Retry-After"), "900")
 
+    def test_request_otp_rejects_email_over_254(self):
+        response = self._post(
+            "/auth/request-otp",
+            {"email": "a" * 250 + "@example.com"},
+        )
+        self.assertEqual(response.status_code, 422, response.text)
+
+    def test_verify_otp_requires_six_digits(self):
+        response = self._post(
+            "/auth/verify-otp",
+            {"email": "student@example.com", "otp": "12345"},
+        )
+        self.assertEqual(response.status_code, 422, response.text)
+
     def test_verify_otp_wrong_code_returns_uniform_400(self):
         with (
             self._redis_patch(),
@@ -415,6 +454,16 @@ class AuthEnumerationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400, response.text)
         self.assertEqual(
             response.json()["detail"], auth_router._OTP_INVALID_MESSAGE
+        )
+
+
+class OtpLimitConfigTests(unittest.TestCase):
+    def test_ip_limits_are_campus_nat_friendly(self):
+        self.assertEqual(
+            auth_router._REQUEST_OTP_IP_LIMITER.limit, 300
+        )
+        self.assertEqual(
+            auth_router._VERIFY_OTP_IP_LIMITER.limit, 150
         )
 
 
@@ -487,6 +536,15 @@ class LockoutEmailTemplateTests(unittest.TestCase):
         self.assertIn('dir="ltr"', html_body)
         self.assertIn("student@example.com", html_body)
         self.assertNotIn("รหัส OTP ของคุณ", html_body)
+
+    def test_template_escapes_recipient_email(self):
+        service = EmailService()
+        _, html_body, _ = service._create_lockout_email(
+            "<script>alert(1)</script>@example.com", "student"
+        )
+
+        self.assertNotIn("<script>", html_body)
+        self.assertIn("&lt;script&gt;", html_body)
 
 
 if __name__ == "__main__":

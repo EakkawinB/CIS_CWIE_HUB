@@ -3,10 +3,22 @@ Integration test for CIS CWIE Hub Frontend-Backend Connection
 This test simulates the complete OTP authentication flow
 """
 
+import os
+import sys
+
 import requests
 import json
 import time
 from typing import Dict, Any, Optional
+
+# Manual smoke test: skip under pytest unless explicitly requested.
+if "pytest" in sys.modules and os.environ.get("CWIE_RUN_SMOKE_TESTS") != "1":
+    import pytest
+
+    pytest.skip(
+        "manual smoke test; set CWIE_RUN_SMOKE_TESTS=1 to run",
+        allow_module_level=True,
+    )
 
 BASE_URL = "http://localhost:8000"
 

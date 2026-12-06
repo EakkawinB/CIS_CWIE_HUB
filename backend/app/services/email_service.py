@@ -7,6 +7,7 @@ Email service for sending OTP codes.
 """
 
 import asyncio
+import html
 import logging
 import smtplib
 from email.message import EmailMessage
@@ -197,6 +198,7 @@ class EmailService:
             "แจ้งเตือนความปลอดภัย: บัญชีของคุณถูกล็อกชั่วคราว "
             "- CIS CWIE Hub"
         )
+        safe_email = html.escape(recipient_email)
 
         html_body = f"""
         <html dir="ltr">
@@ -261,7 +263,7 @@ class EmailService:
                         <p>สวัสดี,</p>
                         <p>
                             ระบบตรวจพบการป้อนรหัส OTP ผิด 5 ครั้งติดต่อกัน
-                            สำหรับบัญชี <strong>{recipient_email}</strong>
+                            สำหรับบัญชี <strong>{safe_email}</strong>
                         </p>
                         <div class="warning">
                             เพื่อความปลอดภัย บัญชีนี้ถูกล็อกชั่วคราว 15 นาที

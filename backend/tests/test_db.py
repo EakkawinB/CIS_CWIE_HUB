@@ -2,7 +2,18 @@
 """Test Supabase database connection"""
 
 import os
+import sys
+
 from dotenv import load_dotenv
+
+# Manual smoke test: skip under pytest unless explicitly requested.
+if "pytest" in sys.modules and os.environ.get("CWIE_RUN_SMOKE_TESTS") != "1":
+    import pytest
+
+    pytest.skip(
+        "manual smoke test; set CWIE_RUN_SMOKE_TESTS=1 to run",
+        allow_module_level=True,
+    )
 
 # Load environment variables
 load_dotenv()

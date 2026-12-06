@@ -1,4 +1,3 @@
-import os
 from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config
@@ -6,7 +5,7 @@ from sqlalchemy import pool
 
 from alembic import context
 
-from app.config import settings
+from app.core.db_url import get_database_url
 from app.database import Base 
 from app import models
 
@@ -15,21 +14,12 @@ from app import models
 config = context.config
 
 
-def _database_url() -> str:
-    """Resolve the URL from the environment, then app settings.
-
-    Credentials must never be committed to alembic.ini.
-    """
-    url = os.environ.get("DATABASE_URL") or settings.DATABASE_URL
-    if not url:
-        raise RuntimeError("DATABASE_URL is not configured")
-    return url
-
-
+# Read DATABASE_URL without importing app.config: Alembic must work in CI
+# with only DATABASE_URL set, without a SECRET_KEY.
 # ConfigParser treats '%' as interpolation; escape it so URLs with encoded
 # characters survive the round trip through engine_from_config.
 config.set_main_option(
-    "sqlalchemy.url", _database_url().replace("%", "%%")
+    "sqlalchemy.url", get_database_url().replace("%", "%%")
 )
 
 # Interpret the config file for Python logging.

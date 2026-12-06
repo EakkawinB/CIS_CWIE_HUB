@@ -45,16 +45,18 @@ router = APIRouter(
 
 
 # Shared Redis counters: every worker/host sees the same budget.
-# request-otp: 60 per IP per 15 min (university NAT) + 3 per email per hour.
-# verify-otp: 30 per IP per 15 min + 10 per email per 15 min.
+# request-otp: 300 per IP per 15 min (campus NAT) + 3 per email per hour.
+# verify-otp: 150 per IP per 15 min + 10 per email per 15 min.
+# The per-email caps and lockout are the real guessing controls; the IP caps
+# are coarse anti-DoS. Monitor real 429 rates and tune these if needed.
 _REQUEST_OTP_IP_LIMITER = RedisFixedWindowLimiter(
-    limit=60, window_seconds=15 * 60, prefix="auth:request-otp:ip"
+    limit=300, window_seconds=15 * 60, prefix="auth:request-otp:ip"
 )
 _REQUEST_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
     limit=3, window_seconds=60 * 60, prefix="auth:request-otp:email"
 )
 _VERIFY_OTP_IP_LIMITER = RedisFixedWindowLimiter(
-    limit=30, window_seconds=15 * 60, prefix="auth:verify-otp:ip"
+    limit=150, window_seconds=15 * 60, prefix="auth:verify-otp:ip"
 )
 _VERIFY_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
     limit=10, window_seconds=15 * 60, prefix="auth:verify-otp:email"

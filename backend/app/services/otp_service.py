@@ -34,6 +34,19 @@ end
 return 0
 """
 
+# Atomic failure counter: INCR + TTL + EXPIRE in one script, matching the
+# rate limiter. The marker is also used by the test fake.
+_FAILURE_SCRIPT = """
+-- otp-failure-counter
+local current = redis.call('INCR', KEYS[1])
+local ttl = redis.call('TTL', KEYS[1])
+if ttl < 0 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+    ttl = tonumber(ARGV[1])
+end
+return {current, ttl}
+"""
+
 
 class EmailDeliveryError(Exception):
     """อีเมล OTP ส่งไม่สำเร็จผ่าน transport ที่ตั้งค่าไว้"""
@@ -105,24 +118,21 @@ async def _record_failure(redis, email: str) -> int:
     """Count one failed verification; return lock seconds when it locks.
 
     The counter is per email (not per role) so an attacker cannot reset it by
-    switching roles. A new OTP clears the counter, but an active lock stays
-    until its TTL expires; otherwise an attacker could bypass the lockout by
-    requesting a new OTP (request-otp is capped at 3 per email per hour).
+    switching roles. It is intentionally NOT cleared when a new OTP is issued:
+    otherwise an attacker could compare 400 vs 429 to learn whether an email
+    exists. Only a successful verification clears it. An active lock also
+    stays until its TTL expires.
     """
     lock_ttl = await _lock_ttl(redis, email)
     if lock_ttl:
         return lock_ttl
 
     fail_key = _fail_key(email)
-    count = await redis.incr(fail_key)
-    if count == 1:
-        await redis.expire(fail_key, OTP_FAIL_WINDOW)
-    else:
-        ttl = await redis.ttl(fail_key)
-        if ttl is None or ttl < 0:
-            await redis.expire(fail_key, OTP_FAIL_WINDOW)
+    count, _ttl = await redis.eval(
+        _FAILURE_SCRIPT, 1, fail_key, OTP_FAIL_WINDOW
+    )
 
-    if count >= OTP_FAIL_LIMIT:
+    if int(count) >= OTP_FAIL_LIMIT:
         await redis.set(_lock_key(email), 1, ex=OTP_LOCK_TTL)
         await redis.delete(fail_key)
         return OTP_LOCK_TTL
@@ -158,15 +168,16 @@ async def create_otp(email: str, role: str, db: Session) -> str:
     - เก็บใน Redis (primary) TTL 3 นาที
     - บันทึกใน DB (audit log) เป็น HMAC-SHA256 ไม่เก็บ plaintext
     - ส่ง OTP ผ่าน email
-    - ล้างตัวนับ failed verify ของอีเมลนี้ (lock ที่ยัง active ไม่ถูกล้าง)
+    - ไม่ล้างตัวนับ failed verify ที่นี่: การล้างเฉพาะบัญชีจริงจะทำให้
+      attacker เทียบ 400 กับ 429 แล้วแยกได้ว่าอีเมลมีอยู่จริงหรือไม่;
+      ตัวนับจะถูกล้างเมื่อ verify สำเร็จเท่านั้น
     """
     redis = await _redis_or_raise()
     otp = _generate_otp()
 
-    # เก็บใน Redis + รีเซ็ตตัวนับผิดของอีเมลนี้
+    # เก็บใน Redis (ไม่แตะ fail counter — ดู docstring)
     try:
         await redis.setex(_key(email, role), OTP_TTL, otp)
-        await redis.delete(_fail_key(email))
     except (RedisError, OSError) as exc:
         raise RedisUnavailableError(str(exc)) from exc
 

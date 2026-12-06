@@ -3,9 +3,21 @@ Test script for CIS CWIE Hub API endpoints
 This verifies that all endpoints are properly connected and responding
 """
 
+import os
+import sys
+
 import requests
 import json
 from typing import Dict, Any
+
+# Manual smoke test: skip under pytest unless explicitly requested.
+if "pytest" in sys.modules and os.environ.get("CWIE_RUN_SMOKE_TESTS") != "1":
+    import pytest
+
+    pytest.skip(
+        "manual smoke test; set CWIE_RUN_SMOKE_TESTS=1 to run",
+        allow_module_level=True,
+    )
 
 BASE_URL = "http://localhost:8000"
 

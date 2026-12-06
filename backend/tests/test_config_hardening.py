@@ -23,13 +23,18 @@ class AlembicConfigTests(unittest.TestCase):
         self.assertNotIn("postgresql://", text)
         self.assertNotIn("supabase.com", text)
 
-    def test_env_py_resolves_from_environment_or_settings(self):
+    def test_env_py_resolves_without_settings(self):
         source = (BACKEND_DIR / "alembic" / "env.py").read_text(
             encoding="utf-8"
         )
-        self.assertIn('os.environ.get("DATABASE_URL")', source)
-        self.assertIn("settings.DATABASE_URL", source)
+        self.assertIn("get_database_url", source)
+        self.assertNotIn("from app.config import settings", source)
         self.assertIn("config.set_main_option", source)
+
+        helper = (BACKEND_DIR / "app" / "core" / "db_url.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('os.environ.get("DATABASE_URL")', helper)
 
 
 class ForwardedIpsConfigTests(unittest.TestCase):
