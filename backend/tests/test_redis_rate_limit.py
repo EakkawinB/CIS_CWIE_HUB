@@ -45,6 +45,25 @@ class RedisLimiterTests(unittest.TestCase):
         self.assertIsNone(_run(limiter.retry_after("b", client=fake)))
         self.assertEqual(_run(limiter.retry_after("a", client=fake)), 60)
 
+    def test_concurrent_calls_share_the_limit(self):
+        fake = FakeRedis(clock=lambda: 1000.0)
+        limiter = RedisFixedWindowLimiter(10, 60, "test")
+
+        async def _run_all():
+            return await asyncio.gather(
+                *[
+                    limiter.retry_after("k", client=fake)
+                    for _ in range(20)
+                ]
+            )
+
+        results = _run(_run_all())
+        self.assertEqual(results.count(None), 10)
+        self.assertEqual(
+            len([result for result in results if result is not None]),
+            10,
+        )
+
     def test_missing_redis_fails_closed(self):
         limiter = RedisFixedWindowLimiter(1, 60, "test")
         with patch(

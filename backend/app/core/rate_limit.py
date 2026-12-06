@@ -5,9 +5,10 @@ for tests and for single-process fallback use; counters live in memory only
 and are not shared between workers or hosts.
 
 ``RedisFixedWindowLimiter`` is the production path: counters live in Redis, so
-every worker and host shares the same budget. It uses a fixed window
-(``SET NX EX`` for the first hit, then ``INCR`` + ``TTL``) and returns the
-remaining window as ``Retry-After`` seconds.
+every worker and host shares the same budget. A single Lua script performs
+``INCR`` + ``TTL`` + ``EXPIRE`` atomically, so concurrent workers cannot race
+the counter or its expiry. It returns the remaining window as ``Retry-After``
+seconds.
 
 Both limiters fail closed when the shared store is unavailable: callers turn
 ``RateLimitBackendUnavailable`` into HTTP 503 because OTP storage uses the same
@@ -26,6 +27,19 @@ from app.core.redis import get_redis
 
 
 WindowClock = Callable[[], float]
+
+# Atomic fixed-window counter: increment, read the remaining TTL, and repair a
+# missing expiry in one Redis script. The marker is also used by the test fake.
+_FIXED_WINDOW_SCRIPT = """
+-- rate-limit-fixed-window
+local current = redis.call('INCR', KEYS[1])
+local ttl = redis.call('TTL', KEYS[1])
+if ttl < 0 then
+    redis.call('EXPIRE', KEYS[1], ARGV[1])
+    ttl = tonumber(ARGV[1])
+end
+return {current, ttl}
+"""
 
 
 class RateLimitBackendUnavailable(RuntimeError):
@@ -74,10 +88,10 @@ class SlidingWindowLimiter:
 class RedisFixedWindowLimiter:
     """Fixed-window limiter whose counters are shared through Redis.
 
-    A window starts with ``SET key 1 EX window NX``. Later hits use ``INCR``
-    and read ``TTL`` for ``Retry-After``. The first hit is atomic; the expiry
-    repair below only runs when a key somehow lost its TTL, so concurrent
-    requests cannot extend an existing window.
+    One Lua script increments the counter, reads its TTL, and sets the expiry
+    when the key is new or lost its TTL. The whole check-and-increment is
+    atomic, so concurrent workers cannot overshoot the limit or extend the
+    window.
     """
 
     def __init__(self, limit: int, window_seconds: int, prefix: str) -> None:
@@ -100,22 +114,18 @@ class RedisFixedWindowLimiter:
 
         redis_key = self._key(key)
         try:
-            created = await redis.set(
-                redis_key, 1, ex=self.window_seconds, nx=True
+            count, ttl = await redis.eval(
+                _FIXED_WINDOW_SCRIPT,
+                1,
+                redis_key,
+                self.window_seconds,
             )
-            if created:
-                return None
-
-            count = await redis.incr(redis_key)
-            ttl = await redis.ttl(redis_key)
-            if ttl is None or ttl < 0:
-                # The key exists without an expiry (e.g. the process died
-                # between SET and EXPIRE in an older version). Repair it.
-                await redis.expire(redis_key, self.window_seconds)
-                ttl = self.window_seconds
         except (RedisError, OSError) as exc:
             raise RateLimitBackendUnavailable(str(exc)) from exc
 
-        if count > self.limit:
+        if ttl is None or int(ttl) < 0:
+            # Defensive: the Lua script already repairs a missing TTL.
+            ttl = self.window_seconds
+        if int(count) > self.limit:
             return max(1, int(ttl))
         return None

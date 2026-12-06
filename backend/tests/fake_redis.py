@@ -76,8 +76,20 @@ class FakeRedis:
         return None if entry is None else str(entry[0])
 
     async def eval(self, script, numkeys, *args):
-        """Compare-and-delete script used by the OTP verifier."""
+        """Run the two small Lua scripts used by the app."""
         self._check()
+        if "rate-limit-fixed-window" in script:
+            key = args[0]
+            window = int(args[1])
+            self._purge(key)
+            entry = self.data.setdefault(key, [0, None])
+            entry[0] += 1
+            if entry[1] is None or entry[1] <= self.clock():
+                entry[1] = self.clock() + window
+            ttl = max(0, math.ceil(entry[1] - self.clock()))
+            return [entry[0], ttl]
+
+        # OTP compare-and-delete.
         key, expected = args[0], args[1]
         self._purge(key)
         entry = self.data.get(key)
