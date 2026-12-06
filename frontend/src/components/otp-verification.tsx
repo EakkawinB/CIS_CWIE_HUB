@@ -15,6 +15,16 @@ interface OTPVerificationModalProps {
   onBackToLogin: () => void
 }
 
+const OTP_LOCKOUT_MESSAGES = {
+  en: 'Too many incorrect OTP attempts. This account is temporarily locked. Please try again later.',
+  th: 'คุณป้อนรหัส OTP ผิดหลายครั้ง บัญชีนี้ถูกล็อกชั่วคราว กรุณาลองอีกครั้งภายหลัง',
+} as const
+
+const OTP_RATE_LIMIT_MESSAGES = {
+  en: 'Too many requests. Please try again later.',
+  th: 'คำขอมากเกินไป กรุณาลองใหม่ภายหลัง',
+} as const
+
 export function OTPVerificationModal({
   isOpen,
   email,
@@ -216,6 +226,29 @@ export function OTPVerificationModal({
   // i18n key such as "login.errors.otpInvalid" (same scheme as login-card).
   const resolveErrorMessage = (error: unknown): string => {
     const t = getTranslation(language)
+
+    if (error instanceof ApiError) {
+      const detail = error.detail?.replace(/\s+/g, ' ').trim().toLowerCase() ?? ''
+
+      // Backend returns specific 429 details for account lockout and request
+      // throttling. Preserve that meaning instead of collapsing both cases into
+      // the generic unknown-error translation.
+      if (
+        detail.includes('ล็อกชั่วคราว') ||
+        detail.includes('temporarily locked') ||
+        detail.includes('too many incorrect otp attempts')
+      ) {
+        return OTP_LOCKOUT_MESSAGES[language]
+      }
+
+      if (
+        detail.includes('คำขอมากเกินไป') ||
+        detail.includes('มากเกินไป') ||
+        detail.includes('too many requests')
+      ) {
+        return OTP_RATE_LIMIT_MESSAGES[language]
+      }
+    }
 
     if (error instanceof ApiError && error.message.startsWith('login.errors.')) {
       let value: unknown = t
