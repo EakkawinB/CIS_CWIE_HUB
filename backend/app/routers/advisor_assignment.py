@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_role
@@ -12,6 +12,7 @@ from app.schemas.advisor_assignment import (
     StudentAdvisorResponse,
 )
 from app.services import advisor_assignment_service
+from app.services.audit_service import record_audit
 
 
 router = APIRouter(tags=["Advisor Assignments"])
@@ -57,15 +58,29 @@ def get_assignments(
 )
 def assign_advisor(
     payload: AdvisorAssignmentCreate,
+    http_request: Request,
     current_user: dict = Depends(require_role("staff")),
     db: Session = Depends(get_db),
 ):
-    return advisor_assignment_service.create_assignment(
+    result = advisor_assignment_service.create_assignment(
         db,
         current_user,
         payload.student_id,
         payload.advisor_id,
     )
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "assignment.create",
+        target_type="advisor_student_assignment",
+        target_id=result.assignment_id,
+        details={
+            "student_id": result.student_id,
+            "advisor_id": str(result.advisor_id),
+        },
+    )
+    return result
 
 
 @router.get(

@@ -38,6 +38,7 @@ from app import models  # noqa: E402,F401
 from app.core.rate_limit import RedisFixedWindowLimiter  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
+from app.models.audit_log import AuditLog  # noqa: E402
 from app.models.registration import RegistrationRequest  # noqa: E402
 from app.models.staff import Staff  # noqa: E402
 from app.models.student import Student  # noqa: E402
@@ -566,6 +567,14 @@ class RegistrationFlowTests(unittest.TestCase):
         user = db.get(User, request.user_id)
         self.assertEqual(user.role, "student")
         self.assertEqual(user.status, "active")
+        audit_logs = (
+            db.query(AuditLog)
+            .filter(AuditLog.action_code == "registration.approve")
+            .all()
+        )
+        self.assertEqual(len(audit_logs), 1)
+        self.assertEqual(audit_logs[0].target_id, request_id)
+        self.assertNotIn("otp", audit_logs[0].details or {})
         db.close()
 
     def test_approve_missing_request_is_404(self):

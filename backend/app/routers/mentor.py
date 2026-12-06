@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -18,6 +18,7 @@ from app.core.rbac import (
     PERM_MENTOR_TIMESHEETS_REVIEW,
 )
 from app.services import mentor_service
+from app.services.audit_service import record_audit
 
 
 router = APIRouter(
@@ -79,12 +80,26 @@ def get_my_timesheets(
 def review_timesheet(
     timesheet_id: UUID,
     data: TimesheetReview,
+    http_request: Request,
     current_user=Depends(require_permission(PERM_MENTOR_TIMESHEETS_REVIEW)),
     db: Session = Depends(get_db),
 ):
-    return mentor_service.review_timesheet(
+    result = mentor_service.review_timesheet(
         db, current_user, timesheet_id, data
     )
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "timesheet.review",
+        target_type="timesheet",
+        target_id=result.timesheet_id,
+        details={
+            "status": result.status,
+            "student_id": result.student_id,
+        },
+    )
+    return result
 
 
 @router.get(
@@ -105,7 +120,22 @@ def get_my_evaluations(
 )
 def create_evaluation(
     data: EvaluationCreate,
+    http_request: Request,
     current_user=Depends(require_permission(PERM_MENTOR_EVALUATION_SUBMIT)),
     db: Session = Depends(get_db),
 ):
-    return mentor_service.create_evaluation(db, current_user, data)
+    result = mentor_service.create_evaluation(db, current_user, data)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "evaluation.submit",
+        target_type="evaluation",
+        target_id=result.evaluation_id,
+        details={
+            "student_id": result.student_id,
+            "period": result.period,
+            "total_score": result.total_score,
+        },
+    )
+    return result

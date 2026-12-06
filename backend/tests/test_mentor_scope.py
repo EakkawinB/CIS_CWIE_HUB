@@ -31,6 +31,7 @@ from app.core.security import create_access_token  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.models.academic_year import AcademicYear  # noqa: E402
 from app.models.application import StudentApplication  # noqa: E402
+from app.models.audit_log import AuditLog  # noqa: E402
 from app.models.company import Company  # noqa: E402
 from app.models.internship import Internship  # noqa: E402
 from app.models.mentor import Mentor  # noqa: E402
@@ -624,6 +625,40 @@ class MentorScopeTests(unittest.TestCase):
                     headers=self._mentor_headers(),
                 )
                 self.assertEqual(response.status_code, 422, response.text)
+
+    def test_review_and_evaluation_write_audit_logs(self):
+        submitted = self._submit()
+        reviewed = self.client.patch(
+            f"/mentors/me/timesheets/{submitted.json()['timesheet_id']}",
+            json={"status": "approved", "review_note": "ok"},
+            headers=self._mentor_headers(),
+        )
+        self.assertEqual(reviewed.status_code, 200, reviewed.text)
+
+        created = self.client.post(
+            "/mentors/me/evaluations",
+            json=self._evaluation_payload(period="final"),
+            headers=self._mentor_headers(),
+        )
+        self.assertEqual(created.status_code, 201, created.text)
+
+        db = self.SessionLocal()
+        review_logs = (
+            db.query(AuditLog)
+            .filter(AuditLog.action_code == "timesheet.review")
+            .all()
+        )
+        evaluation_logs = (
+            db.query(AuditLog)
+            .filter(AuditLog.action_code == "evaluation.submit")
+            .all()
+        )
+        self.assertEqual(len(review_logs), 1)
+        self.assertEqual(len(evaluation_logs), 1)
+        self.assertEqual(review_logs[0].actor_role, "mentor")
+        self.assertNotIn("otp", review_logs[0].details or {})
+        self.assertNotIn("otp", evaluation_logs[0].details or {})
+        db.close()
 
     def test_student_cannot_use_mentor_evaluation_endpoints(self):
         headers = self._student_headers()

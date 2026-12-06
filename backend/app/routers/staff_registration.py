@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_role
@@ -15,6 +15,7 @@ from app.services.registration_service import (
     list_registrations,
     reject_registration,
 )
+from app.services.audit_service import record_audit
 
 
 router = APIRouter(
@@ -55,10 +56,21 @@ def get_registrations(
 )
 def approve(
     request_id: UUID,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
 ):
-    return approve_registration(db, current_user, request_id)
+    result = approve_registration(db, current_user, request_id)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "registration.approve",
+        target_type="registration_request",
+        target_id=request_id,
+        details={"status": result.status},
+    )
+    return result
 
 
 @router.post(
@@ -68,7 +80,18 @@ def approve(
 def reject(
     request_id: UUID,
     data: RegistrationRejectRequest,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
 ):
-    return reject_registration(db, current_user, request_id, data.note)
+    result = reject_registration(db, current_user, request_id, data.note)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "registration.reject",
+        target_type="registration_request",
+        target_id=request_id,
+        details={"status": result.status},
+    )
+    return result

@@ -49,6 +49,7 @@ from app.database import Base, get_db  # noqa: E402
 from app.models.advisor import Advisor  # noqa: E402
 from app.models.advisor_assignment import AdvisorStudentAssignment  # noqa: E402
 from app.models.application import StudentApplication  # noqa: E402
+from app.models.audit_log import AuditLog  # noqa: E402
 from app.models.company import Company  # noqa: E402
 from app.models.internship import Internship  # noqa: E402
 from app.models.position import Position  # noqa: E402
@@ -457,6 +458,35 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # B2: capacity
     # ------------------------------------------------------------------
+    def test_accept_reject_write_audit_logs(self):
+        ids = self._seed(capacity=2)
+        accept_id = self._add_application(1, ids["position_id"])
+        reject_id = self._add_application(2, ids["position_id"])
+
+        accepted = self._accept(accept_id, "staff", STAFF_ID)
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        rejected = self._reject(reject_id, "staff", STAFF_ID)
+        self.assertEqual(rejected.status_code, 200, rejected.text)
+
+        db = self.SessionLocal()
+        accept_logs = (
+            db.query(AuditLog)
+            .filter(AuditLog.action_code == "application.accept")
+            .all()
+        )
+        reject_logs = (
+            db.query(AuditLog)
+            .filter(AuditLog.action_code == "application.reject")
+            .all()
+        )
+        self.assertEqual(len(accept_logs), 1)
+        self.assertEqual(len(reject_logs), 1)
+        self.assertEqual(accept_logs[0].target_id, str(accept_id))
+        self.assertEqual(reject_logs[0].target_id, str(reject_id))
+        self.assertIsNotNone(accept_logs[0].actor_user_id)
+        self.assertNotIn("otp", accept_logs[0].details or {})
+        db.close()
+
     def test_accept_closed_position_returns_409(self):
         ids = self._seed(capacity=2)
         application_id = self._add_application(1, ids["position_id"])

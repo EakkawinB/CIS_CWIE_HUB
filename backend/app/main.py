@@ -21,6 +21,7 @@ from app.routers import (
     staff_application,
     registration,
     staff_registration,
+    admin,
 )
 
 
@@ -126,3 +127,4 @@ app.include_router(document.router)
 app.include_router(advisor_assignment.router)
 app.include_router(registration.router)
 app.include_router(staff_registration.router)
+app.include_router(admin.router)

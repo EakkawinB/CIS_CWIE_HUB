@@ -20,5 +20,6 @@ from app.models.application import StudentApplication
 from app.models.registration import RegistrationRequest
 from app.models.timesheet import Timesheet
 from app.models.evaluation import Evaluation
+from app.models.audit_log import AuditLog
 
 __all__ = ["Student", "AdvisorStudentAssignment"]

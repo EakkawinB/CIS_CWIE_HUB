@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_permission, require_role
@@ -15,6 +15,7 @@ from app.schemas.application import (
     RejectionRequest,
     StaffApplicationListResponse,
 )
+from app.services.audit_service import record_audit
 from app.services.application_service import (
     accept_application,
     list_applications,
@@ -61,10 +62,21 @@ def get_applications(
 def set_interview(
     application_id: UUID,
     data: InterviewScheduleRequest,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
 ):
-    return schedule_interview(db, current_user, application_id, data)
+    result = schedule_interview(db, current_user, application_id, data)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "application.interview",
+        target_type="student_application",
+        target_id=application_id,
+        details={"status": result.status},
+    )
+    return result
 
 
 @router.patch(
@@ -74,10 +86,21 @@ def set_interview(
 def set_attendance(
     application_id: UUID,
     data: InterviewAttendanceRequest,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
 ):
-    return record_attendance(db, current_user, application_id, data)
+    result = record_attendance(db, current_user, application_id, data)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "application.attendance",
+        target_type="student_application",
+        target_id=application_id,
+        details={"status": result.status, "attended": data.attended},
+    )
+    return result
 
 
 @router.patch(
@@ -86,10 +109,21 @@ def set_attendance(
 )
 def set_waiting_result(
     application_id: UUID,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
 ):
-    return mark_waiting_result(db, current_user, application_id)
+    result = mark_waiting_result(db, current_user, application_id)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "application.waiting_result",
+        target_type="student_application",
+        target_id=application_id,
+        details={"status": result.status},
+    )
+    return result
 
 
 @router.patch(
@@ -99,10 +133,21 @@ def set_waiting_result(
 def set_rejected(
     application_id: UUID,
     data: RejectionRequest,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
 ):
-    return reject_application(db, current_user, application_id, data)
+    result = reject_application(db, current_user, application_id, data)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "application.reject",
+        target_type="student_application",
+        target_id=application_id,
+        details={"status": result.status},
+    )
+    return result
 
 
 @router.post(
@@ -111,7 +156,22 @@ def set_rejected(
 )
 def set_accepted(
     application_id: UUID,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
 ):
-    return accept_application(db, current_user, application_id)
+    result = accept_application(db, current_user, application_id)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "application.accept",
+        target_type="student_application",
+        target_id=application_id,
+        details={
+            "status": "accepted",
+            "internship_id": str(result.internship_id),
+            "student_id": result.student_id,
+        },
+    )
+    return result
