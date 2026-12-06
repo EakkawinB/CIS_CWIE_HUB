@@ -7,17 +7,17 @@ import { MentorDashboardView } from '@/src/views/dashboard/mentor-dashboard'
 import { StaffDashboardView } from '@/src/views/dashboard/staff-dashboard'
 import { StudentDashboardView } from '@/src/views/dashboard/student-dashboard'
 
-import { DashboardShell, type DashboardRole } from './dashboard-shell'
-
-const roleViews = {
-  student: StudentDashboardView,
-  advisor: AdvisorDashboardView,
-  mentor: MentorDashboardView,
-  staff: StaffDashboardView,
-  admin: AdminDashboardView,
-}
+import { type DashboardRole } from './dashboard-shell'
 
 export function RoleDashboard({ role }: { role: DashboardRole }) {
+  if (role === 'staff') {
+    return (
+      <ThemeProvider>
+        <StaffDashboardView />
+      </ThemeProvider>
+    )
+  }
+
   if (role === 'mentor') {
     return (
       <ThemeProvider>
@@ -50,13 +50,5 @@ export function RoleDashboard({ role }: { role: DashboardRole }) {
     )
   }
 
-  const View = roleViews[role]
-
-  return (
-    <ThemeProvider>
-      <DashboardShell role={role}>
-        <View />
-      </DashboardShell>
-    </ThemeProvider>
-  )
+  return null
 }

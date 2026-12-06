@@ -1,0 +1,38 @@
+import type {
+  ActiveAdvisorDto,
+  AdvisorAssignmentDto,
+  CompanyResponseDto,
+  EligibleAdvisorStudentDto,
+  PositionResponseDto,
+  RegistrationRequestDto,
+  StaffApplicationListResponseDto,
+  StaffProfileResponseDto,
+} from '@/src/services/api'
+
+export type StaffTab =
+  | 'dashboard'
+  | 'students'
+  | 'companies'
+  | 'mentors'
+  | 'advisors'
+  | 'documents'
+  | 'examination'
+  | 'evaluation'
+  | 'reports'
+  | 'user-management'
+  | 'settings'
+  | 'profile'
+
+export type StaffWorkspaceData = {
+  profile: StaffProfileResponseDto | null
+  assignments: AdvisorAssignmentDto[] | null
+  activeAdvisors: ActiveAdvisorDto[] | null
+  eligibleStudents: EligibleAdvisorStudentDto[] | null
+  applications: StaffApplicationListResponseDto | null
+  registrations: RegistrationRequestDto[] | null
+  companies: CompanyResponseDto[] | null
+  positions: PositionResponseDto[] | null
+  authEmail: string
+  permissions: string[]
+  errors: Partial<Record<string, string>>
+}
