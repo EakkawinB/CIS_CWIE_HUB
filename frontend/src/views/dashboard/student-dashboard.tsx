@@ -8,6 +8,7 @@ import {
   Clock,
   FileText,
   LayoutDashboard,
+  Megaphone,
   UserRound,
   UserRoundCheck,
   type LucideIcon,
@@ -41,6 +42,7 @@ import {
 } from '@/src/services/phase2b-api'
 import type { CompanyBrowse } from '@/src/types/company'
 
+import { StudentAnnouncementsModule } from './student/student-announcements-module'
 import { StudentCompaniesModule } from './student/student-companies-module'
 import { StudentDashboardOverview } from './student/student-dashboard-overview'
 import { StudentDiariesModule } from './student/student-diaries-module'
@@ -67,6 +69,12 @@ const studentNavigation: StudentNavigationItem[] = [
     tab: 'documents',
     label: { en: 'Documents', th: 'เอกสาร' },
     icon: FileText,
+  },
+  {
+    id: 'announcements',
+    tab: 'announcements',
+    label: { en: 'Announcements', th: 'ประกาศ' },
+    icon: Megaphone,
   },
   {
     id: 'matching',
@@ -237,6 +245,9 @@ export function StudentDashboardView() {
             onRefresh={loadDashboard}
           />
         )
+        break
+      case 'announcements':
+        content = <StudentAnnouncementsModule />
         break
       case 'matching':
         content = <StudentMatchingModule />

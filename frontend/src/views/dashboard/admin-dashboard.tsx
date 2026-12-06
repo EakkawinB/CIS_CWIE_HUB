@@ -27,6 +27,11 @@ import {
   getStatisticsOverview,
   type StatisticsOverviewDto,
 } from '@/src/services/api'
+import {
+  getAdminUsers,
+  getAnnouncements,
+  getAuditLogs,
+} from '@/src/services/phase2b-b5-api'
 
 import { AdminAcademicYearModule } from './admin/admin-academic-year-module'
 import { AdminAnnouncementsModule } from './admin/admin-announcements-module'
@@ -93,9 +98,29 @@ const adminNavigation: AdminNavigationItem[] = [
   },
 ]
 
+type AdminSummary = {
+  users: number
+  announcements: number
+  auditLogs: number
+  connected: {
+    users: boolean
+    announcements: boolean
+    auditLogs: boolean
+  }
+}
+
 type AdminDashboardData = {
   statistics: StatisticsOverviewDto
   authUser: AdminAuthUser
+  summary: AdminSummary
+}
+
+async function captureSummary<T>(promise: Promise<T>) {
+  try {
+    return { data: await promise, error: null }
+  } catch (error) {
+    return { data: null, error }
+  }
 }
 
 export function AdminDashboardView() {
@@ -110,10 +135,14 @@ export function AdminDashboardView() {
     setLoading(true)
     setError(null)
     try {
-      const [statistics, authMe] = await Promise.all([
-        getStatisticsOverview(),
-        getCurrentAuthMe(),
-      ])
+      const [statistics, authMe, usersResult, announcementsResult, auditLogsResult] =
+        await Promise.all([
+          getStatisticsOverview(),
+          getCurrentAuthMe(),
+          captureSummary(getAdminUsers({ pageSize: 1 })),
+          captureSummary(getAnnouncements({ pageSize: 1 })),
+          captureSummary(getAuditLogs({ pageSize: 1 })),
+        ])
       const user = authMe.user
       if (!user?.email || !user.role) {
         throw new Error('Admin identity is missing from /auth/me')
@@ -126,6 +155,16 @@ export function AdminDashboardView() {
           role: user.role,
           profile_id: user.profile_id ?? '—',
           permissions: Array.isArray(permissions) ? permissions : [],
+        },
+        summary: {
+          users: usersResult.data?.total ?? 0,
+          announcements: announcementsResult.data?.total ?? 0,
+          auditLogs: auditLogsResult.data?.total ?? 0,
+          connected: {
+            users: !usersResult.error,
+            announcements: !announcementsResult.error,
+            auditLogs: !auditLogsResult.error,
+          },
         },
       })
     } catch {
@@ -171,6 +210,7 @@ export function AdminDashboardView() {
           <AdminDashboardOverview
             statistics={data.statistics}
             authUser={data.authUser}
+            summary={data.summary}
             onNavigate={setActiveTab}
           />
         )

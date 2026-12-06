@@ -17,7 +17,6 @@ import { useLanguage } from '@/lib/language-context'
 import type { StatisticsOverviewDto } from '@/src/services/api'
 
 import {
-  AdminEmptyModule,
   AdminPanel,
   AdminPanelTitle,
 } from './admin-module-primitives'
@@ -26,14 +25,36 @@ import type { AdminAuthUser, AdminTab } from './admin-types'
 export function AdminDashboardOverview({
   statistics,
   authUser,
+  summary,
   onNavigate,
 }: {
   statistics: StatisticsOverviewDto
   authUser: AdminAuthUser
+  summary: {
+    users: number
+    announcements: number
+    auditLogs: number
+    connected: {
+      users: boolean
+      announcements: boolean
+      auditLogs: boolean
+    }
+  }
   onNavigate: (tab: AdminTab) => void
 }) {
   const { language } = useLanguage()
   const isThai = language === 'th'
+
+  const endpointRows: Array<[string, string, boolean]> = [
+    ['GET /statistics/overview', isThai ? 'ภาพรวมสถิติระบบ' : 'System statistics', true],
+    ['GET /auth/me', isThai ? 'ตัวตนและสิทธิ์ผู้ดูแล' : 'Identity and permissions', true],
+    ['GET /admin/users', isThai ? 'รายชื่อผู้ใช้' : 'User directory', summary.connected.users],
+    ['GET /admin/rbac-matrix', isThai ? 'ตารางสิทธิ์' : 'RBAC matrix', true],
+    ['GET /admin/audit-logs', isThai ? 'บันทึกประวัติ' : 'Audit logs', summary.connected.auditLogs],
+    ['GET /admin/announcements', isThai ? 'ประกาศระบบ' : 'Announcements', summary.connected.announcements],
+    ['GET /admin/settings', isThai ? 'การตั้งค่าระบบ' : 'System settings', true],
+    ['GET /admin/backups', isThai ? 'ชุดสำรองข้อมูล' : 'Backup snapshots', true],
+  ]
 
   const metrics = [
     {
@@ -157,10 +178,7 @@ export function AdminDashboardOverview({
               <span className="text-right">{isThai ? 'สถานะ' : 'Status'}</span>
             </div>
             <div className="divide-y divide-border">
-              {[
-                ['GET /statistics/overview', isThai ? 'ภาพรวมสถิติระบบ' : 'System statistics'],
-                ['GET /auth/me', isThai ? 'ตัวตนและสิทธิ์ผู้ดูแล' : 'Identity and permissions'],
-              ].map(([endpoint, label]) => (
+              {endpointRows.map(([endpoint, label, connected]) => (
                 <div
                   key={endpoint}
                   className="grid grid-cols-[minmax(0,1fr)_7rem] items-center px-4 py-4"
@@ -171,8 +189,14 @@ export function AdminDashboardOverview({
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">{label}</p>
                   </div>
-                  <span className="justify-self-end rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
-                    Connected
+                  <span
+                    className={
+                      connected
+                        ? 'justify-self-end rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300'
+                        : 'justify-self-end rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-bold text-destructive ring-1 ring-destructive/20'
+                    }
+                  >
+                    {connected ? 'Connected' : 'Unavailable'}
                   </span>
                 </div>
               ))}
@@ -211,14 +235,30 @@ export function AdminDashboardOverview({
         </AdminPanel>
       </section>
 
-      <AdminEmptyModule
-        title={isThai ? 'ยังไม่มี telemetry, audit feed และสถานะ service node' : 'Telemetry, audit feed, and service-node status are not available'}
-        description={
-          isThai
-            ? 'ต้นแบบมีส่วนนี้ แต่ backend ปัจจุบันยังไม่มี endpoint สำหรับผู้ดูแล จึงไม่แสดงค่าจำลองหรือสถานะประมาณการ'
-            : 'The reference design includes these panels, but the current backend has no administrator endpoint. No simulated status is shown.'
-        }
-      />
+      <AdminPanel>
+        <AdminPanelTitle
+          title={isThai ? 'คิวงานผู้ดูแลจากข้อมูลจริง' : 'Live administration queues'}
+          description={
+            isThai
+              ? 'จำนวนย่อยจาก endpoint ผู้ดูแล ไม่มีค่าจำลองหรือสถานะประมาณการ'
+              : 'Counts come from live admin endpoints; no simulated values are shown.'
+          }
+          action={<Database className="size-5 text-primary" />}
+        />
+        <div className="grid gap-4 sm:grid-cols-3">
+          {[
+            { label: isThai ? 'บัญชีผู้ใช้' : 'User accounts', value: summary.users, tab: 'users' as AdminTab },
+            { label: isThai ? 'ประกาศ' : 'Announcements', value: summary.announcements, tab: 'announcements' as AdminTab },
+            { label: isThai ? 'เหตุการณ์ตรวจสอบ' : 'Audit events', value: summary.auditLogs, tab: 'audit-logs' as AdminTab },
+          ].map((item) => (
+            <button key={item.label} type="button" onClick={() => onNavigate(item.tab)} className="rounded-2xl border border-border bg-background/70 p-5 text-left transition hover:border-primary/25 hover:bg-primary/5">
+              <p className="text-xs font-semibold text-muted-foreground">{item.label}</p>
+              <p className="mt-2 font-display text-3xl font-bold text-foreground">{item.value}</p>
+              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">{isThai ? 'เปิดโมดูล' : 'Open module'}<ArrowUpRight className="size-3.5" /></span>
+            </button>
+          ))}
+        </div>
+      </AdminPanel>
     </div>
   )
 }
