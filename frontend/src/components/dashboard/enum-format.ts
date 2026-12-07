@@ -107,6 +107,14 @@ export const enumFormatters: EnumRegistry = {
     },
     fallback: identityFallback,
   },
+  timesheetStatus: {
+    values: {
+      pending: { en: 'Pending review', th: 'รอตรวจ' },
+      approved: { en: 'Approved', th: 'อนุมัติแล้ว' },
+      rejected: { en: 'Revision requested', th: 'ส่งแก้ไข' },
+    },
+    fallback: identityFallback,
+  },
 }
 
 export function formatEnumValue(
