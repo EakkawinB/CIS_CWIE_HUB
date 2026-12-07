@@ -4,10 +4,8 @@ import {
   BadgeCheck,
   BriefcaseBusiness,
   Edit3,
-  KeyRound,
   Mail,
   Phone,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
@@ -25,11 +23,9 @@ import {
 export function MentorProfileModule({
   profile,
   authEmail,
-  permissions,
 }: {
   profile: MentorProfileResponseDto
   authEmail: string
-  permissions: string[]
 }) {
   const { language } = useLanguage()
   const isThai = language === 'th'
@@ -38,11 +34,11 @@ export function MentorProfileModule({
   return (
     <div id="mentor-profile-module" className="max-w-5xl space-y-6">
       <MentorModuleHeader
-        title={isThai ? 'ข้อมูลพี่เลี้ยงและความปลอดภัย' : 'Mentor Profile & Security'}
+        title={isThai ? 'ข้อมูลพี่เลี้ยง' : 'Mentor Profile'}
         description={
           isThai
-            ? 'ข้อมูลตัวตนและสิทธิ์จาก /mentors/me และ /auth/me'
-            : 'Identity and permissions verified through /mentors/me and /auth/me.'
+            ? 'ข้อมูลตัวตนและโปรไฟล์ที่ยืนยันจาก /mentors/me'
+            : 'Identity and profile information verified through /mentors/me.'
         }
         action={
           <MentorDisabledButton
@@ -128,52 +124,25 @@ export function MentorProfileModule({
         </div>
       </MentorPanel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <MentorPanel>
-          <MentorPanelTitle
-            title={isThai ? 'สิทธิ์ของบัญชี' : 'Account permissions'}
-            description={
-              isThai
-                ? 'รายการจาก /auth/me ของเซสชันจริง'
-                : 'Live grants returned by /auth/me.'
-            }
-            action={<ShieldCheck className="size-5 text-primary" />}
-          />
-          <div className="space-y-2">
-            {permissions.map((permission) => (
-              <div
-                key={permission}
-                className="flex items-center gap-2 rounded-xl bg-muted/45 px-3 py-2.5"
-              >
-                <KeyRound className="size-3.5 shrink-0 text-primary" />
-                <span className="min-w-0 break-all font-mono text-[11px] font-semibold text-foreground">
-                  {permission}
-                </span>
-              </div>
-            ))}
-          </div>
-        </MentorPanel>
-
-        <MentorPanel>
-          <MentorPanelTitle
-            title={isThai ? 'ข้อมูลบริษัทและหน่วยงาน' : 'Company and department data'}
-            description={
-              isThai
-                ? 'ยังไม่มี endpoint สำหรับบริษัท แผนก หรือที่อยู่ของพี่เลี้ยง'
-                : 'No endpoint currently exposes the mentor company, department, or workplace address.'
-            }
-          />
-          <MentorEmptyModule
-            compact
-            title={isThai ? 'รอข้อมูลสถานประกอบการ' : 'Enterprise data awaits Phase 2'}
-            description={
-              isThai
-                ? 'ไม่มีชื่อบริษัทหรือข้อมูลตัวอย่างจากต้นแบบถูกนำมาใช้'
-                : 'No prototype company identity or workplace data is copied into this workspace.'
-            }
-          />
-        </MentorPanel>
-      </div>
+      <MentorPanel>
+        <MentorPanelTitle
+          title={isThai ? 'ข้อมูลบริษัทและหน่วยงาน' : 'Company and department data'}
+          description={
+            isThai
+              ? 'ยังไม่มี endpoint สำหรับบริษัท แผนก หรือที่อยู่ของพี่เลี้ยง'
+              : 'No endpoint currently exposes the mentor company, department, or workplace address.'
+          }
+        />
+        <MentorEmptyModule
+          compact
+          title={isThai ? 'รอข้อมูลสถานประกอบการ' : 'Enterprise data awaits Phase 2'}
+          description={
+            isThai
+              ? 'ไม่มีชื่อบริษัทหรือข้อมูลตัวอย่างจากต้นแบบถูกนำมาใช้'
+              : 'No prototype company identity or workplace data is copied into this workspace.'
+          }
+        />
+      </MentorPanel>
     </div>
   )
 }

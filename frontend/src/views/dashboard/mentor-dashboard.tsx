@@ -216,7 +216,6 @@ export function MentorDashboardView() {
           <MentorDashboardOverview
             profile={data.profile}
             authEmail={data.authEmail}
-            permissions={data.permissions}
             studentsCount={moduleData.students.length}
             pendingTimesheetsCount={
               moduleData.timesheets.filter((item) => item.status === 'pending').length
@@ -263,7 +262,6 @@ export function MentorDashboardView() {
           <MentorProfileModule
             profile={data.profile}
             authEmail={data.authEmail}
-            permissions={data.permissions}
           />
         )
         break

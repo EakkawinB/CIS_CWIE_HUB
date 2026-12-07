@@ -23,11 +23,13 @@ The system supports the entire CWIE workflow, including company management, stud
 ```bash
 # Terminal 1: Mailpit (OTP Email Testing)
 .\run-mailpit.ps1
+# ...or let the script boot Docker Desktop for you:
+.\run-mailpit.ps1 -StartDockerDesktop
 
 # Terminal 2: Backend
 cd backend
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --reload-dir app --reload-delay 1 --forwarded-allow-ips ""
 
 # Terminal 3: Frontend
 cd frontend
@@ -41,19 +43,31 @@ redis-server
 Then visit: **http://localhost:3000**
 
 **✅ Test OTP Email:**
-- See [OTP_EMAIL_TEST.md](./OTP_EMAIL_TEST.md) for testing guide
-- See [MAILPIT_SETUP.md](./MAILPIT_SETUP.md) for Mailpit configuration
+- OTP mail is delivered through Mailpit when `backend/.env` has `EMAIL_TRANSPORT=smtp`
+- Start the local inbox with `.\run-mailpit.ps1` (SMTP `127.0.0.1:1025`, web UI **http://localhost:8025**)
+- Mailpit runs in Docker; if Docker Desktop is not running yet, use `.\run-mailpit.ps1 -StartDockerDesktop`
+- Need to send real mail instead? Set `EMAIL_TRANSPORT=resend` plus `RESEND_API_KEY` / `RESEND_FROM_EMAIL`
 
 ### Automated Startup (Windows)
 ```powershell
 .\run-dev.ps1
 ```
+`run-dev.ps1` starts Mailpit, Redis (local or Docker), the backend and the frontend.
 
-### Automated Startup (macOS/Linux)
-```bash
-chmod +x run-dev.sh
-./run-dev.sh
+### Mailpit Inbox
+```powershell
+.\run-mailpit.ps1            # start the container (Docker Desktop must be running)
+.\run-mailpit.ps1 -Status    # report only, change nothing
+.\run-mailpit.ps1 -StartDockerDesktop
 ```
+
+### Production notes
+- Set `DOCS_ENABLED=false` to disable `/docs`, `/redoc`, and `/openapi.json`.
+- Set `FORWARDED_ALLOW_IPS` to the reverse proxy IPs/CIDRs that may set
+  `X-Forwarded-For` (empty = trust none). Never use `*` unless the proxy
+  overwrites client-supplied headers.
+- Use a strong `SECRET_KEY` (32+ characters, not a placeholder) and
+  `EMAIL_TRANSPORT=resend`.
 
 ---
 

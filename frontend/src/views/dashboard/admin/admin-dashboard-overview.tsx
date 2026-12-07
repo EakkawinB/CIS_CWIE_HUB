@@ -23,18 +23,16 @@ import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
 import type { StatisticsOverviewDto } from '@/src/services/api'
 
-import type { AdminAuthUser, AdminTab } from './admin-types'
+import type { AdminTab } from './admin-types'
 
 const formatConnection = createEnumFormatter('apiConnection')
 
 export function AdminDashboardOverview({
   statistics,
-  authUser,
   summary,
   onNavigate,
 }: {
   statistics: StatisticsOverviewDto
-  authUser: AdminAuthUser
   summary: {
     users: number
     announcements: number
@@ -52,7 +50,7 @@ export function AdminDashboardOverview({
 
   const endpointRows: Array<[string, string, boolean]> = [
     ['GET /statistics/overview', isThai ? 'ภาพรวมสถิติระบบ' : 'System statistics', true],
-    ['GET /auth/me', isThai ? 'ตัวตนและสิทธิ์ผู้ดูแล' : 'Identity and permissions', true],
+    ['GET /auth/me', isThai ? 'ตัวตนผู้ดูแล' : 'Administrator identity', true],
     ['GET /admin/users', isThai ? 'รายชื่อผู้ใช้' : 'User directory', summary.connected.users],
     ['GET /admin/rbac-matrix', isThai ? 'ตารางสิทธิ์' : 'RBAC matrix', true],
     ['GET /admin/audit-logs', isThai ? 'บันทึกเหตุการณ์' : 'Audit logs', summary.connected.auditLogs],
@@ -105,8 +103,8 @@ export function AdminDashboardOverview({
             </h2>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">
               {isThai
-                ? 'ภาพรวมสำหรับผู้ดูแลระบบ โดยแสดงเฉพาะสถิติและสิทธิ์ที่ยืนยันได้จาก API จริง'
-                : 'Administration overview restricted to metrics and permissions verified by live APIs.'}
+                ? 'ภาพรวมสำหรับผู้ดูแลระบบ โดยแสดงเฉพาะสถิติที่ยืนยันได้จาก API จริง'
+                : 'Administration overview restricted to metrics verified by live APIs.'}
             </p>
           </div>
 
@@ -203,24 +201,6 @@ export function AdminDashboardOverview({
           </div>
         </div>
       </details>
-
-      <DashboardPanel>
-        <DashboardPanelTitle
-          title={isThai ? 'สิทธิ์ของผู้ดูแลปัจจุบัน' : 'Current administrator permissions'}
-          description={
-            isThai
-              ? 'รายการจาก /auth/me ของเซสชันจริง'
-              : 'Returned by /auth/me for the current session.'
-          }
-        />
-        <div className="grid gap-2 sm:grid-cols-2">
-          {authUser.permissions.map((permission) => (
-            <span key={permission} className="break-all rounded-lg bg-muted/50 px-3 py-2 font-mono text-xs text-muted-foreground">
-              {permission}
-            </span>
-          ))}
-        </div>
-      </DashboardPanel>
 
       <DashboardPanel>
         <DashboardPanelTitle

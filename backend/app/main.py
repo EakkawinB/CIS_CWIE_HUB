@@ -28,6 +28,7 @@ from app.routers import (
     announcement,
     system,
     backup,
+    sso,
 )
 
 
@@ -120,6 +121,7 @@ async def health_check():
 
 # Include routers
 app.include_router(auth.router)
+app.include_router(sso.router)
 app.include_router(statistics.router)
 app.include_router(student.router)
 app.include_router(advisor.router)

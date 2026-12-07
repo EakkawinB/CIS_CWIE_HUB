@@ -20,6 +20,7 @@ COMPLETED_FEATURES.md
 # ============================
 run-dev.ps1
 run-dev.sh
+run-mailpit.ps1
 git-workflow.ps1
 
 # ============================
@@ -197,3 +198,6 @@ desktop.ini
 *.stackdump
 .fuse_hidden*
 .nfs*
+
+# migration safety backups contain live data dumps - never commit
+backend/backups/

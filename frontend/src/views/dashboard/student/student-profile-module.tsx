@@ -6,7 +6,6 @@ import {
   FileText,
   Mail,
   Phone,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
@@ -28,12 +27,10 @@ export function StudentProfileModule({
   profile,
   resume,
   authEmail,
-  permissions,
 }: {
   profile: StudentProfileResponseDto
   resume: ResumeResponseDto | null
   authEmail: string
-  permissions: string[]
 }) {
   const { language } = useLanguage()
   const isThai = language === 'th'
@@ -58,13 +55,11 @@ export function StudentProfileModule({
   return (
     <div id="student-profile-module" className="max-w-5xl space-y-6">
       <StudentModuleHeader
-        title={
-          isThai ? 'ข้อมูลส่วนตัวนักศึกษา' : 'Student Profile & Security'
-        }
+        title={isThai ? 'ข้อมูลส่วนตัวนักศึกษา' : 'Student Profile'}
         description={
           isThai
-            ? 'ข้อมูลบัญชีและสิทธิ์ที่ยืนยันจาก /students/me และ /auth/me'
-            : 'Account identity and permissions verified through /students/me and /auth/me.'
+            ? 'ข้อมูลบัญชีและโปรไฟล์ที่ยืนยันจาก /students/me'
+            : 'Account and profile information verified through /students/me.'
         }
         action={
           <StudentDisabledButton
@@ -147,79 +142,53 @@ export function StudentProfileModule({
             )
           })}
         </div>
+
+        <div className="mt-4 border-t border-border pt-4">
+          <p className="text-xs text-muted-foreground">
+            {isThai ? 'ความครบถ้วนข้อมูลโปรไฟล์:' : 'Profile completeness:'}{' '}
+            <span className="font-display text-lg font-bold text-primary">
+              {completion}%
+            </span>
+          </p>
+        </div>
       </StudentPanel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <StudentPanel>
-          <StudentPanelTitle
-            title={isThai ? 'Resume' : 'Resume'}
-            description={
-              isThai
-                ? 'สถานะจาก /documents/resume/me'
-                : 'Status from /documents/resume/me.'
-            }
-            action={<FileText className="size-5 text-primary" />}
-          />
-          {resume ? (
-            <div className="rounded-xl border border-border bg-muted/35 p-4">
-              <p className="text-sm font-semibold text-foreground">
-                {resume.document_type || 'resume'}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {resume.status} ·{' '}
-                {resume.uploaded_at
-                  ? new Date(resume.uploaded_at).toLocaleDateString(
-                      isThai ? 'th-TH' : 'en-GB'
-                    )
-                  : '—'}
-              </p>
-            </div>
-          ) : (
-            <StudentEmptyModule
-              compact
-              title={isThai ? 'ยังไม่มี Resume' : 'No resume found'}
-              description={
-                isThai
-                  ? 'สามารถเพิ่ม Resume ได้ในโมดูลเอกสาร'
-                  : 'A resume can be added from the Documents module.'
-              }
-            />
-          )}
-        </StudentPanel>
-
-        <StudentPanel>
-          <StudentPanelTitle
-            title={isThai ? 'สิทธิ์ของบัญชี' : 'Account permissions'}
-            description={
-              isThai
-                ? 'รายการจาก /auth/me ของเซสชันจริง'
-                : 'Live grants returned by /auth/me.'
-            }
-            action={<ShieldCheck className="size-5 text-primary" />}
-          />
-          <div className="space-y-2">
-            {permissions.map((permission) => (
-              <div
-                key={permission}
-                className="flex items-center gap-2 rounded-xl bg-muted/45 px-3 py-2.5"
-              >
-                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                <span className="min-w-0 break-all font-mono text-[11px] font-semibold text-foreground">
-                  {permission}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-4 border-t border-border pt-4">
-            <p className="text-xs text-muted-foreground">
-              {isThai ? 'ความครบถ้วนข้อมูลโปรไฟล์:' : 'Profile completeness:'}{' '}
-              <span className="font-display text-lg font-bold text-primary">
-                {completion}%
-              </span>
+      <StudentPanel>
+        <StudentPanelTitle
+          title={isThai ? 'Resume' : 'Resume'}
+          description={
+            isThai
+              ? 'สถานะจาก /documents/resume/me'
+              : 'Status from /documents/resume/me.'
+          }
+          action={<FileText className="size-5 text-primary" />}
+        />
+        {resume ? (
+          <div className="rounded-xl border border-border bg-muted/35 p-4">
+            <p className="text-sm font-semibold text-foreground">
+              {resume.document_type || 'resume'}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {resume.status} ·{' '}
+              {resume.uploaded_at
+                ? new Date(resume.uploaded_at).toLocaleDateString(
+                    isThai ? 'th-TH' : 'en-GB'
+                  )
+                : '—'}
             </p>
           </div>
-        </StudentPanel>
-      </div>
+        ) : (
+          <StudentEmptyModule
+            compact
+            title={isThai ? 'ยังไม่มี Resume' : 'No resume found'}
+            description={
+              isThai
+                ? 'สามารถเพิ่ม Resume ได้ในโมดูลเอกสาร'
+                : 'A resume can be added from the Documents module.'
+            }
+          />
+        )}
+      </StudentPanel>
     </div>
   )
 }

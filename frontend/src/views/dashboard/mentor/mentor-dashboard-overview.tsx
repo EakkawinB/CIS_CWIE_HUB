@@ -6,7 +6,6 @@ import {
   BriefcaseBusiness,
   Clock,
   Database,
-  KeyRound,
   Sparkles,
   Users,
 } from 'lucide-react'
@@ -20,7 +19,6 @@ import type { MentorTab } from './mentor-types'
 export function MentorDashboardOverview({
   profile,
   authEmail,
-  permissions,
   studentsCount,
   pendingTimesheetsCount,
   evaluationsCount,
@@ -29,7 +27,6 @@ export function MentorDashboardOverview({
 }: {
   profile: MentorProfileResponseDto
   authEmail: string
-  permissions: string[]
   studentsCount: number
   pendingTimesheetsCount: number
   evaluationsCount: number
@@ -50,12 +47,6 @@ export function MentorDashboardOverview({
       label: isThai ? 'สถานะโปรไฟล์' : 'Profile status',
       value: isThai ? 'พร้อมใช้งาน' : 'Live',
       detail: isThai ? 'จาก /mentors/me' : 'From /mentors/me',
-    },
-    {
-      icon: KeyRound,
-      label: isThai ? 'สิทธิ์ที่ยืนยันแล้ว' : 'Verified permissions',
-      value: permissions.length,
-      detail: isThai ? 'จาก /auth/me' : 'From /auth/me',
     },
     {
       icon: Clock,
@@ -204,7 +195,7 @@ export function MentorDashboardOverview({
           <div className="overflow-hidden rounded-xl border border-border">
             {[
               ['GET /mentors/me', isThai ? 'โปรไฟล์พี่เลี้ยง' : 'Mentor profile'],
-              ['GET /auth/me', isThai ? 'ตัวตนและสิทธิ์' : 'Identity and permissions'],
+              ['GET /auth/me', isThai ? 'ตัวตนผู้ใช้' : 'User identity'],
               ['GET /mentors/me/students', isThai ? 'รายชื่อนักศึกษาในความดูแล' : 'Supervised student roster', moduleErrors.students],
               ['GET /mentors/me/timesheets', isThai ? 'คิวใบลงเวลา' : 'Timesheet review queue', moduleErrors.timesheets],
               ['GET /mentors/me/evaluations', isThai ? 'ผลการประเมิน' : 'Evaluation history', moduleErrors.evaluations],

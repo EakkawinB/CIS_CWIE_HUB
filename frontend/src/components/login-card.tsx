@@ -16,7 +16,7 @@ import {
 import Link from 'next/link'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
-import { authApi, ApiError } from '@/lib/api'
+import { authApi, ssoApi, ApiError } from '@/lib/api'
 import { homeRouteForRole } from '@/lib/rbac'
 import { OTPVerificationModal } from './otp-verification'
 import { RegisterCard } from './register-card'
@@ -252,14 +252,19 @@ export function LoginCard() {
 
   const handleSSOLogin = async () => {
     setLoadingButton('sso')
+    setError(null)
+    setSuccess(false)
+
     try {
-      // TODO: Implement actual ICIT SSO flow
-      await new Promise((resolve) => setTimeout(resolve, 1500))
-      console.log('SSO login initiated')
-    } catch (error) {
-      console.error('SSO login error:', error)
-      setError(t.login.errors.unknownError)
-    } finally {
+      // The client secret lives on the backend, so the browser asks for the
+      // authorization URL instead of building it.
+      const authorizationUrl = await ssoApi.getAuthorizationUrl()
+
+      // Full-page navigation: the ICIT SSO login form cannot run in an iframe.
+      window.location.assign(authorizationUrl)
+    } catch (err) {
+      // Never leave the button spinning forever - explain what went wrong.
+      setError(translateError(err, language))
       setLoadingButton(null)
     }
   }

@@ -277,7 +277,6 @@ export function StudentDashboardView() {
             profile={data.profile}
             resume={data.resume}
             authEmail={data.authEmail}
-            permissions={data.permissions}
           />
         )
         break

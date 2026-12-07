@@ -200,6 +200,27 @@ export const translations = {
       connecting: 'Connecting...',
       accessRestricted:
         'Access is restricted to authorized KMUTNB users only. Only approved university email domains are accepted.',
+
+      // KMUTNB ICIT SSO handoff page (/login/sso)
+      sso: {
+        completing: 'Completing ICIT SSO sign in...',
+        wait: 'Verifying your KMUTNB account, please wait.',
+        failedTitle: 'ICIT SSO sign in failed',
+        backToLogin: 'Back to sign in',
+        errors: {
+          noAccount:
+            'This KMUTNB account is not registered in CIS CWIE Hub yet. Please contact the department staff.',
+          accessDenied: 'The sign in was cancelled or ICIT SSO denied the request.',
+          notConfigured:
+            'ICIT SSO is not configured yet. Please contact the system administrator.',
+          unavailable: 'ICIT SSO is unavailable right now. Please try again later.',
+          invalidState:
+            'The sign in session expired or could not be verified. Please start again.',
+          invalidResponse:
+            'ICIT SSO returned an incomplete response. Please try again.',
+          unknown: 'An unexpected error occurred during ICIT SSO sign in.',
+        },
+      },
       
       // Error Messages
       errors: {
@@ -219,6 +240,9 @@ export const translations = {
         emailRequired: 'Email address is required',
         otpRequired: 'OTP code is required',
         requestTimeout: 'Request timed out. Please try again.',
+        ssoNotConfigured:
+          'ICIT SSO is not configured yet. Please contact the system administrator.',
+        ssoUnavailable: 'ICIT SSO is unavailable right now. Please try again later.',
       },
 
       // Success Messages
@@ -567,6 +591,27 @@ export const translations = {
       connecting: 'กำลังเชื่อมต่อ...',
       accessRestricted:
         'การเข้าถึงถูก จำกัดสำหรับผู้ใช้ KMUTNB ที่ได้รับอนุญาตเท่านั้น เฉพาะโดเมนอีเมลมหาวิทยาลัยที่ได้รับอนุญาตเท่านั้น',
+
+      // หน้าเชื่อมต่อ KMUTNB ICIT SSO (/login/sso)
+      sso: {
+        completing: 'กำลังเข้าสู่ระบบด้วย ICIT SSO...',
+        wait: 'กำลังตรวจสอบบัญชี KMUTNB ของคุณ กรุณารอสักครู่',
+        failedTitle: 'เข้าสู่ระบบด้วย ICIT SSO ไม่สำเร็จ',
+        backToLogin: 'กลับไปเข้าสู่ระบบ',
+        errors: {
+          noAccount:
+            'บัญชี KMUTNB นี้ยังไม่ลงทะเบียนใน CIS CWIE Hub กรุณาติดต่อเจ้าหน้าที่ภาควิชา',
+          accessDenied: 'การเข้าสู่ระบบถูกยกเลิก หรือ ICIT SSO ไม่อนุมัติคำขอ',
+          notConfigured:
+            'ยังไม่ได้ตั้งค่า ICIT SSO กรุณาติดต่อผู้ดูแลระบบ',
+          unavailable: 'ICIT SSO ไม่พร้อมใช้งานในขณะนี้ กรุณาลองใหม่ภายหลัง',
+          invalidState:
+            'เซสชันการเข้าสู่ระบบหมดอายุหรือตรวจสอบไม่ผ่าน กรุณาเริ่มต้นใหม่',
+          invalidResponse:
+            'ICIT SSO ส่งข้อมูลกลับมาไม่ครบถ้วน กรุณาลองใหม่อีกครั้ง',
+          unknown: 'เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างเข้าสู่ระบบด้วย ICIT SSO',
+        },
+      },
       
       // Error Messages
       errors: {
@@ -586,6 +631,9 @@ export const translations = {
         emailRequired: 'จำเป็นต้องระบุที่อยู่อีเมล',
         otpRequired: 'จำเป็นต้องระบุรหัส OTP',
         requestTimeout: 'หมดเวลาการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง',
+        ssoNotConfigured:
+          'ยังไม่ได้ตั้งค่า ICIT SSO กรุณาติดต่อผู้ดูแลระบบ',
+        ssoUnavailable: 'ICIT SSO ไม่พร้อมใช้งานในขณะนี้ กรุณาลองใหม่ภายหลัง',
       },
 
       // Success Messages

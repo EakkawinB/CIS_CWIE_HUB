@@ -6,7 +6,6 @@ import {
   GraduationCap,
   Mail,
   Phone,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
@@ -24,11 +23,9 @@ import {
 export function AdvisorProfileModule({
   profile,
   authEmail,
-  permissions,
 }: {
   profile: AdvisorProfileResponseDto
   authEmail: string
-  permissions: string[]
 }) {
   const { language } = useLanguage()
   const isThai = language === 'th'
@@ -37,11 +34,11 @@ export function AdvisorProfileModule({
   return (
     <div id="advisor-profile-module" className="max-w-5xl space-y-6">
       <AdvisorModuleHeader
-        title={isThai ? 'ข้อมูลอาจารย์ที่ปรึกษา' : 'Advisor Profile & Security'}
+        title={isThai ? 'ข้อมูลอาจารย์ที่ปรึกษา' : 'Advisor Profile'}
         description={
           isThai
-            ? 'ข้อมูลตัวตนและสิทธิ์จาก /advisors/me และ /auth/me'
-            : 'Identity and permissions verified through /advisors/me and /auth/me.'
+            ? 'ข้อมูลตัวตนและโปรไฟล์ที่ยืนยันจาก /advisors/me'
+            : 'Identity and profile information verified through /advisors/me.'
         }
         action={
           <AdvisorDisabledButton
@@ -122,52 +119,25 @@ export function AdvisorProfileModule({
         </div>
       </AdvisorPanel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <AdvisorPanel>
-          <AdvisorPanelTitle
-            title={isThai ? 'สิทธิ์ของบัญชี' : 'Account permissions'}
-            description={
-              isThai
-                ? 'รายการจาก /auth/me ของเซสชันจริง'
-                : 'Live grants returned by /auth/me.'
-            }
-            action={<ShieldCheck className="size-5 text-primary" />}
-          />
-          <div className="space-y-2">
-            {permissions.map((permission) => (
-              <div
-                key={permission}
-                className="flex items-center gap-2 rounded-xl bg-muted/45 px-3 py-2.5"
-              >
-                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                <span className="min-w-0 break-all font-mono text-[11px] font-semibold text-foreground">
-                  {permission}
-                </span>
-              </div>
-            ))}
-          </div>
-        </AdvisorPanel>
-
-        <AdvisorPanel>
-          <AdvisorPanelTitle
-            title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional advisor data'}
-            description={
-              isThai
-                ? 'ยังไม่มี endpoint สำหรับห้องทำงาน ความเชี่ยวชาญ และประวัติการเข้าสู่ระบบ'
-                : 'No endpoint currently exposes office room, research specialties, or login history.'
-            }
-          />
-          <AdvisorEmptyModule
-            compact
-            title={isThai ? 'รอข้อมูลอาจารย์เพิ่มเติม' : 'Additional advisor data awaits Phase 2'}
-            description={
-              isThai
-                ? 'ไม่มีข้อมูลส่วนตัวจำลองจากต้นแบบแสดงในหน้านี้'
-                : 'No reference identity or specialty data is copied into this workspace.'
-            }
-          />
-        </AdvisorPanel>
-      </div>
+      <AdvisorPanel>
+        <AdvisorPanelTitle
+          title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional advisor data'}
+          description={
+            isThai
+              ? 'ยังไม่มี endpoint สำหรับห้องทำงาน ความเชี่ยวชาญ และประวัติการเข้าสู่ระบบ'
+              : 'No endpoint currently exposes office room, research specialties, or login history.'
+          }
+        />
+        <AdvisorEmptyModule
+          compact
+          title={isThai ? 'รอข้อมูลอาจารย์เพิ่มเติม' : 'Additional advisor data awaits Phase 2'}
+          description={
+            isThai
+              ? 'ไม่มีข้อมูลส่วนตัวจำลองจากต้นแบบแสดงในหน้านี้'
+              : 'No reference identity or specialty data is copied into this workspace.'
+          }
+        />
+      </AdvisorPanel>
     </div>
   )
 }

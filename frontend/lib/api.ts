@@ -170,6 +170,59 @@ export const authApi = {
   // googleLogin: async (token: string) => { ... }
 }
 
+/**
+ * KMUTNB ICIT SSO (OAuth 2.0 authorization-code flow).
+ *
+ * The browser only asks for the authorization URL and later receives the app
+ * JWT; the client secret is used exclusively by the backend.
+ */
+export const ssoApi = {
+  getAuthorizationUrl: async (): Promise<string> => {
+    const controller = new AbortController()
+    const timeoutId = setTimeout(() => controller.abort(), 15000)
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/sso/authorize`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: controller.signal,
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}))
+        const detail =
+          typeof errorData?.detail === 'string' ? errorData.detail : undefined
+
+        if (response.status === 503) {
+          throw new ApiError(503, 'login.errors.ssoNotConfigured', detail)
+        }
+        throw new ApiError(response.status, 'login.errors.ssoUnavailable', detail)
+      }
+
+      const data = await response.json().catch(() => ({}))
+      if (!data?.authorization_url) {
+        throw new ApiError(502, 'login.errors.ssoUnavailable')
+      }
+
+      return data.authorization_url as string
+    } catch (error) {
+      if (error instanceof ApiError) throw error
+
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw new ApiError(408, 'login.errors.requestTimeout')
+      }
+
+      throw new ApiError(
+        0,
+        'login.errors.networkError',
+        error instanceof Error ? error.message : undefined
+      )
+    } finally {
+      clearTimeout(timeoutId)
+    }
+  },
+}
+
 export interface RegistrationSubmitResult {
   request_id?: string
   status?: string

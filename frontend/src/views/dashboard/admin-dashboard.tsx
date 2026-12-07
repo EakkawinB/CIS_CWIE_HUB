@@ -209,7 +209,6 @@ export function AdminDashboardView() {
         content = (
           <AdminDashboardOverview
             statistics={data.statistics}
-            authUser={data.authUser}
             summary={data.summary}
             onNavigate={setActiveTab}
           />

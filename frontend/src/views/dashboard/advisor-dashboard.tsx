@@ -192,7 +192,6 @@ export function AdvisorDashboardView() {
           <AdvisorProfileModule
             profile={data.profile}
             authEmail={data.authEmail}
-            permissions={data.permissions}
           />
         )
         break

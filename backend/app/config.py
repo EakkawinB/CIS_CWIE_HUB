@@ -31,6 +31,18 @@ class Settings(BaseSettings):
 
     FRONTEND_URL: str | None = None
 
+    # KMUTNB ICIT SSO (OAuth 2.0 authorization-code flow).
+    # The client secret stays on the server; the browser only ever sees the
+    # authorization URL and the short-lived app JWT handed back by /auth/sso/callback.
+    KMUTNB_SSO_LOGIN_ENABLED: bool = True
+    KMUTNB_SSO_BASE_URL: str = "https://sso.kmutnb.ac.th"
+    KMUTNB_SSO_CLIENT_ID: str | None = None
+    KMUTNB_SSO_CLIENT_SECRET: str | None = None
+    # Must be registered with ICIT and match exactly what they have on file,
+    # e.g. http://localhost:8000/auth/sso/callback
+    KMUTNB_SSO_REDIRECT_URI: str | None = None
+    KMUTNB_SSO_SCOPES: str = "openid profile email student_info personnel_info"
+    KMUTNB_SSO_ACCESS_TYPE: str = "offline"
 
     # Email transport: "resend" (production) or "smtp" (local dev / Mailpit).
     EMAIL_TRANSPORT: str = "resend"

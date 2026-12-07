@@ -3,7 +3,6 @@
 import {
   BadgeCheck,
   Edit3,
-  KeyRound,
   Mail,
   Phone,
   ShieldCheck,
@@ -33,11 +32,11 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
   return (
     <div id="staff-profile-module" className="max-w-5xl space-y-6">
       <StaffModuleHeader
-        title={isThai ? 'ข้อมูลเจ้าหน้าที่และความปลอดภัย' : 'Staff Profile & Security'}
+        title={isThai ? 'ข้อมูลเจ้าหน้าที่' : 'Staff Profile'}
         description={
           isThai
-            ? 'ข้อมูลบัญชีและสิทธิ์จาก /staffs/me และ /auth/me'
-            : 'Identity and permissions verified through /staffs/me and /auth/me.'
+            ? 'ข้อมูลบัญชีและโปรไฟล์ที่ยืนยันจาก /staffs/me'
+            : 'Account and profile information verified through /staffs/me.'
         }
         action={
           <StaffDisabledButton
@@ -118,52 +117,25 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
         </div>
       </StaffPanel>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <StaffPanel>
-          <StaffPanelTitle
-            title={isThai ? 'สิทธิ์ของบัญชี' : 'Account permissions'}
-            description={
-              isThai
-                ? 'รายการจาก /auth/me ของเซสชันจริง'
-                : 'Live grants returned by /auth/me.'
-            }
-            action={<KeyRound className="size-5 text-primary" />}
-          />
-          <div className="space-y-2">
-            {data.permissions.map((permission) => (
-              <div
-                key={permission}
-                className="flex items-center gap-2 rounded-xl bg-muted/45 px-3 py-2.5"
-              >
-                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                <span className="min-w-0 break-all font-mono text-[11px] font-semibold text-foreground">
-                  {permission}
-                </span>
-              </div>
-            ))}
-          </div>
-        </StaffPanel>
-
-        <StaffPanel>
-          <StaffPanelTitle
-            title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional staff data'}
-            description={
-              isThai
-                ? 'ยังไม่มี endpoint สำหรับรูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ'
-                : 'No endpoint currently exposes avatar, office, or sign-in history.'
-            }
-          />
-          <StaffEmptyModule
-            compact
-            title={isThai ? 'รอข้อมูลเจ้าหน้าที่เพิ่มเติม' : 'Additional staff data awaits Phase 2'}
-            description={
-              isThai
-                ? 'ไม่มีข้อมูลตัวอย่างจากต้นแบบถูกนำมาใช้'
-                : 'No prototype identity or employment data is copied into this workspace.'
-            }
-          />
-        </StaffPanel>
-      </div>
+      <StaffPanel>
+        <StaffPanelTitle
+          title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional staff data'}
+          description={
+            isThai
+              ? 'ยังไม่มี endpoint สำหรับรูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ'
+              : 'No endpoint currently exposes avatar, office, or sign-in history.'
+          }
+        />
+        <StaffEmptyModule
+          compact
+          title={isThai ? 'รอข้อมูลเจ้าหน้าที่เพิ่มเติม' : 'Additional staff data awaits Phase 2'}
+          description={
+            isThai
+              ? 'ไม่มีข้อมูลตัวอย่างจากต้นแบบถูกนำมาใช้'
+              : 'No prototype identity or employment data is copied into this workspace.'
+          }
+        />
+      </StaffPanel>
     </div>
   )
 }
