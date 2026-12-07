@@ -77,6 +77,36 @@ export const enumFormatters: EnumRegistry = {
     },
     fallback: identityFallback,
   },
+  positionStatus: {
+    values: {
+      all: { en: 'All statuses', th: 'ทุกสถานะ' },
+      open: { en: 'Open', th: 'เปิดรับ' },
+      closed: { en: 'Closed', th: 'ปิดรับ' },
+    },
+    fallback: identityFallback,
+  },
+  internshipStatus: {
+    values: {
+      pending: { en: 'Pending', th: 'รอดำเนินการ' },
+      applied: { en: 'Applied', th: 'ยื่นใบสมัคร' },
+      interview_scheduled: { en: 'Interview scheduled', th: 'นัดสัมภาษณ์แล้ว' },
+      waiting_result: { en: 'Waiting for result', th: 'รอผล' },
+      accepted: { en: 'Accepted', th: 'ตอบรับแล้ว' },
+      placed: { en: 'Placed', th: 'เข้าฝึกงานแล้ว' },
+      closed: { en: 'Closed', th: 'ปิด' },
+    },
+    fallback: identityFallback,
+  },
+  applicationStatus: {
+    values: {
+      applied: { en: 'Applied', th: 'ยื่นใบสมัคร' },
+      interview_scheduled: { en: 'Interview scheduled', th: 'นัดสัมภาษณ์แล้ว' },
+      waiting_result: { en: 'Waiting for result', th: 'รอผล' },
+      accepted: { en: 'Accepted', th: 'ตอบรับแล้ว' },
+      rejected: { en: 'Rejected', th: 'ปฏิเสธแล้ว' },
+    },
+    fallback: identityFallback,
+  },
 }
 
 export function formatEnumValue(

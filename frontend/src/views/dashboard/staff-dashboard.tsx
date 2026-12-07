@@ -136,7 +136,8 @@ const staffNavigation: StaffNavigationItem[] = [
 
 async function capture<T>(
   key: string,
-  promise: Promise<T>
+  promise: Promise<T>,
+  language: 'en' | 'th'
 ): Promise<{ value: T | null; error?: string }> {
   try {
     return { value: await promise }
@@ -151,7 +152,9 @@ async function capture<T>(
       error:
         typeof detail === 'string'
           ? detail
-          : `Unable to load ${key} from the current backend.`,
+          : language === 'th'
+            ? `ไม่สามารถโหลด${key}จากระบบปัจจุบันได้`
+            : `Unable to load ${key} from the current backend.`,
     }
   }
 }
@@ -178,15 +181,15 @@ export function StaffDashboardView() {
       positions,
       authMe,
     ] = await Promise.all([
-      capture('staff profile', getMyStaffProfile()),
-      capture('advisor assignments', getAdvisorAssignments()),
-      capture('active advisors', getActiveAdvisors()),
-      capture('eligible students', getEligibleAdvisorStudents()),
-      capture('applications', getStaffApplications(1, 100)),
-      capture('registration requests', getRegistrationRequests('pending')),
-      capture('companies', getAllCompanies()),
-      capture('positions', getAllPositions()),
-      capture('identity', getCurrentAuthMe()),
+      capture('staff profile', getMyStaffProfile(), language),
+      capture('advisor assignments', getAdvisorAssignments(), language),
+      capture('active advisors', getActiveAdvisors(), language),
+      capture('eligible students', getEligibleAdvisorStudents(), language),
+      capture('applications', getStaffApplications(1, 100), language),
+      capture('registration requests', getRegistrationRequests('pending'), language),
+      capture('companies', getAllCompanies(), language),
+      capture('positions', getAllPositions(), language),
+      capture('identity', getCurrentAuthMe(), language),
     ])
 
     const errors: StaffWorkspaceData['errors'] = {}
@@ -216,7 +219,7 @@ export function StaffDashboardView() {
       errors,
     })
     setLoading(false)
-  }, [])
+  }, [language])
 
   useEffect(() => {
     void loadDashboard()
