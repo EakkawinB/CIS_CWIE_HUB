@@ -13,7 +13,6 @@ import { useLanguage } from '@/lib/language-context'
 import type { StaffProfileResponseDto } from '@/src/services/api'
 
 import {
-  StaffEmptyModule,
   StaffModuleHeader,
   StaffPanel,
   StaffPanelTitle,
@@ -143,15 +142,11 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
                 : 'No endpoint currently exposes avatar, office, or sign-in history.'
             }
           />
-          <StaffEmptyModule
-            compact
-            title={isThai ? 'รอข้อมูลเจ้าหน้าที่เพิ่มเติม' : 'Additional staff data awaits Phase 2'}
-            description={
-              isThai
-                ? 'ไม่มีข้อมูลตัวอย่างจากต้นแบบถูกนำมาใช้'
-                : 'No prototype identity or employment data is copied into this workspace.'
-            }
-          />
+          <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
+            {isThai
+              ? 'ข้อมูลเพิ่มเติม เช่น รูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมี endpoint ที่ตรวจสอบข้อมูลได้ และจะไม่ใช้ข้อมูลตัวอย่างจากต้นแบบ'
+              : 'Additional data such as avatar, office, or sign-in history will appear only when a verified endpoint is available; prototype identity data is not copied.'}
+          </div>
         </StaffPanel>
       </div>
     </div>
