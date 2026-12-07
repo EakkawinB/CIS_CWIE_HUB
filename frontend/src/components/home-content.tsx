@@ -18,7 +18,7 @@ import {
 export function HomeContent() {
   return (
     <ThemeProvider>
-      <main className="overflow-hidden">
+      <main className="overflow-hidden bg-background">
         <SiteHeader />
         <Hero />
         <Announcements />

@@ -42,10 +42,8 @@ export function SiteHeader() {
 
   return (
     <header
-      className={`fixed inset-x-0 top-0 z-50 transition-all ${
-        scrolled || menuOpen
-          ? 'border-b bg-background/90 shadow-sm backdrop-blur-xl'
-          : 'bg-transparent'
+      className={`fixed inset-x-0 top-0 z-50 transition-colors ${
+        scrolled || menuOpen ? 'border-b bg-background/95' : 'bg-transparent'
       }`}
     >
       <nav
@@ -76,7 +74,7 @@ export function SiteHeader() {
             <a
               key={link.href}
               href={link.href}
-              className="whitespace-nowrap transition hover:text-primary"
+              className="whitespace-nowrap transition-colors hover:text-primary"
             >
               {link.label}
             </a>
@@ -92,7 +90,7 @@ export function SiteHeader() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="rounded-full p-2 transition hover:bg-accent"
+            className="rounded-lg p-2 transition-colors hover:bg-accent"
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
             {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
@@ -100,7 +98,7 @@ export function SiteHeader() {
 
           {/* Notifications */}
           <button
-            className="rounded-full p-2 hover:bg-accent"
+            className="rounded-lg p-2 transition-colors hover:bg-accent"
             aria-label="Notifications"
           >
             <Bell className="size-4" />
@@ -114,20 +112,20 @@ export function SiteHeader() {
           {/* Register + Login */}
           <Link
             href="/login?mode=register"
-            className="hidden rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-surface sm:inline-flex"
+            className="hidden rounded-lg border border-border px-4 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-surface sm:inline-flex"
           >
             {t.nav.register}
           </Link>
           <Link
             href="/login"
-            className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
+            className="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:opacity-90"
           >
             {t.nav.login}
           </Link>
 
           {/* Mobile Menu */}
           <button
-            className="p-2 lg:hidden"
+            className="rounded-lg p-2 transition-colors hover:bg-accent lg:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((open) => !open)}
@@ -139,14 +137,14 @@ export function SiteHeader() {
 
       {/* Mobile drawer */}
       {menuOpen && (
-        <div className="border-t bg-background/95 backdrop-blur-xl lg:hidden">
+        <div className="border-t bg-background/95 lg:hidden">
           <div className="mx-auto flex max-w-7xl flex-col gap-1 px-5 py-4">
             {links.map((link) => (
               <a
                 key={link.href}
                 href={link.href}
                 onClick={() => setMenuOpen(false)}
-                className="rounded-lg px-3 py-2.5 text-sm font-medium transition hover:bg-surface"
+                className="rounded-lg px-3 py-2.5 text-sm font-medium transition-colors hover:bg-surface"
               >
                 {link.label}
               </a>

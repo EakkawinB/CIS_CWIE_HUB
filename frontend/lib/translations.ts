@@ -2,6 +2,19 @@ export type Language = 'en' | 'th'
 
 export const translations = {
   en: {
+    authBoundary: {
+      loading: 'Checking your access…',
+      redirecting: 'Redirecting to login…',
+      accessDenied: 'You do not have permission to open this area.',
+      unauthorizedTitle: 'Access denied',
+      unauthorizedDescription: 'Your current role does not have access to this resource.',
+      backToDashboard: 'Back to dashboard',
+      backToHome: 'Back to home',
+      administratorHelp: 'If you believe this is an error, contact your administrator.',
+      loadingExperience: 'Loading your CWIE workspace…',
+      cooperativeEducationPlatform: 'Cooperative Education Platform',
+    },
+
     // Navigation
     nav: {
       announcements: 'Announcements',
@@ -369,6 +382,19 @@ export const translations = {
   },
 
   th: {
+    authBoundary: {
+      loading: 'กำลังตรวจสอบสิทธิ์การเข้าใช้งาน…',
+      redirecting: 'กำลังพาไปยังหน้าเข้าสู่ระบบ…',
+      accessDenied: 'บทบาทปัจจุบันของคุณไม่มีสิทธิ์เข้าใช้งานส่วนนี้',
+      unauthorizedTitle: 'ไม่มีสิทธิ์เข้าใช้งาน',
+      unauthorizedDescription: 'บทบาทปัจจุบันของคุณไม่มีสิทธิ์เข้าถึงทรัพยากรนี้',
+      backToDashboard: 'กลับไปหน้าควบคุม',
+      backToHome: 'กลับไปหน้าแรก',
+      administratorHelp: 'หากคุณเชื่อว่าเป็นข้อผิดพลาด โปรดติดต่อผู้ดูแลระบบ',
+      loadingExperience: 'กำลังโหลดพื้นที่ทำงาน CWIE…',
+      cooperativeEducationPlatform: 'ระบบการศึกษาร่วมหลักสูตร',
+    },
+
     // Navigation
     nav: {
       announcements: 'ประกาศ',

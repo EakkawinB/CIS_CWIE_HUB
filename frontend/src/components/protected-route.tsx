@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { useAuth } from '../../lib/auth-context'
 import { normalizeRole, type AppRole } from '../../lib/rbac'
-import { motion } from 'motion/react'
+import { useLanguage } from '../../lib/language-context'
+import { getTranslation } from '../../lib/translations'
 import { LoadingScreen } from '../components/loading-screen'
 
 interface ProtectedRouteProps {
@@ -22,11 +23,9 @@ function resolveRequiredRoles(
   if (requiredRoles && requiredRoles.length > 0) {
     return requiredRoles
   }
-
   if (!requiredRole) {
     return null
   }
-
   return Array.isArray(requiredRole) ? requiredRole : [requiredRole]
 }
 
@@ -38,6 +37,8 @@ export function ProtectedRoute({
   const router = useRouter()
   const pathname = usePathname()
   const { user, isLoading, isAuthenticated } = useAuth()
+  const { language } = useLanguage()
+  const t = getTranslation(language)
 
   const allowedRoles = resolveRequiredRoles(requiredRole, requiredRoles)
   const role = normalizeRole(user?.role)
@@ -49,48 +50,36 @@ export function ProtectedRoute({
   useEffect(() => {
     if (isLoading) return
 
-    // Redirect to login if not authenticated
     if (!isAuthenticated) {
       router.push(`/login?redirect=${pathname}`)
       return
     }
 
-    // Check role-based access
     if (!allowed) {
       router.push('/unauthorized')
     }
   }, [isLoading, isAuthenticated, allowed, router, pathname])
 
   if (isLoading) {
-    return <LoadingScreen onComplete={function (): void {
-      throw new Error('Function not implemented.')
-    } } />
+    return <LoadingScreen label={t.authBoundary.loading} />
   }
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-center"
-        >
-          <p className="text-muted-foreground">Redirecting to login...</p>
-        </motion.div>
+      <div className="min-h-screen bg-surface text-foreground" role="status" aria-live="polite">
+        <div className="flex min-h-screen items-center justify-center px-5 text-center">
+          <p className="text-sm text-muted-foreground">{t.authBoundary.redirecting}</p>
+        </div>
       </div>
     )
   }
 
   if (!allowed) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="text-center"
-        >
-          <p className="text-destructive">Access denied</p>
-        </motion.div>
+      <div className="min-h-screen bg-surface text-foreground" role="status" aria-live="polite">
+        <div className="flex min-h-screen items-center justify-center px-5 text-center">
+          <p className="text-sm text-destructive">{t.authBoundary.accessDenied}</p>
+        </div>
       </div>
     )
   }

@@ -285,7 +285,7 @@ export function LoginCard() {
         initial={{ opacity: 0, y: 20, filter: 'blur(6px)' }}
         animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
         transition={{ duration: 0.6 }}
-        className="w-full max-w-md rounded-3xl border border-border bg-background p-7 shadow-2xl shadow-primary/10 md:p-9"
+        className="w-full max-w-md rounded-2xl border border-border bg-card p-7 shadow-lg md:p-9"
       >
         {/* Back to Home Link */}
         <Link
@@ -369,7 +369,7 @@ export function LoginCard() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="mt-4 flex items-start gap-3 rounded-xl bg-green-500/10 p-3 text-sm text-green-600"
+              className="mt-4 flex items-start gap-3 rounded-xl bg-success/10 p-3 text-sm text-success"
             >
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
               <p>{successMessage}</p>
@@ -395,7 +395,7 @@ export function LoginCard() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={t.login.emailPlaceholder}
-                  className="h-12 w-full rounded-xl border border-input bg-background pr-4 pl-11 font-normal outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                  className="h-10 w-full rounded-lg border border-input bg-card pr-4 pl-11 font-normal outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
                   disabled={isSendingOtp || isOTPModalOpen}
                 />
               </div>
@@ -403,7 +403,7 @@ export function LoginCard() {
             <button
               type="submit"
               disabled={isSendingOtp || isOTPModalOpen}
-              className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+              className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
             >
               {isSendingOtp ? (
                 <>
@@ -433,7 +433,7 @@ export function LoginCard() {
           <button
             onClick={handleSSOLogin}
             disabled={loadingButton !== null || isSendingOtp}
-            className="flex h-12 items-center justify-center gap-2 rounded-xl border border-border text-sm font-semibold transition hover:bg-surface disabled:opacity-50"
+            className="flex h-10 items-center justify-center gap-2 rounded-lg border border-border text-sm font-semibold transition hover:bg-surface disabled:opacity-50"
           >
             {loadingButton === 'sso' ? (
               <>
