@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   CheckCircle2,
   FileUp,
-  Loader2,
   ShieldCheck,
 } from 'lucide-react'
 import {
@@ -38,6 +37,7 @@ export function RegisterCard({ onBackToLogin }: RegisterCardProps) {
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+  const [timedOut, setTimedOut] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const handleFileChange = (selected: File | null) => {
@@ -109,12 +109,28 @@ export function RegisterCard({ onBackToLogin }: RegisterCardProps) {
     form.append('transcript', file)
 
     setSubmitting(true)
+    setTimedOut(false)
+    const abortController = new AbortController()
+    const timeoutId = window.setTimeout(() => {
+      setTimedOut(true)
+      abortController.abort()
+    }, 15_000)
+
     try {
-      await registrationApi.submit(form)
+      await registrationApi.submit(form, { signal: abortController.signal })
       setSubmitted(true)
     } catch (err) {
-      setError(mapError(err))
+      if (timedOut) {
+        setError(
+          language === 'th'
+            ? 'ส่งคำขอใช้เวลานานเกินกำหนด กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่'
+            : 'The request took too long. Check your connection and try again.'
+        )
+      } else {
+        setError(mapError(err))
+      }
     } finally {
+      window.clearTimeout(timeoutId)
       setSubmitting(false)
     }
   }
@@ -170,11 +186,30 @@ export function RegisterCard({ onBackToLogin }: RegisterCardProps) {
           className="mt-4 flex items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
         >
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
-          <p>{error}</p>
+          <div className="min-w-0 flex-1">
+            <p>{error}</p>
+            {timedOut ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setError(null)
+                  setTimedOut(false)
+                  document
+                    .getElementById('registration-form')
+                    ?.dispatchEvent(
+                      new Event('submit', { bubbles: true, cancelable: true })
+                    )
+                }}
+                className="mt-2 rounded-lg border border-destructive/25 px-3 py-1.5 text-xs font-semibold text-destructive transition hover:bg-destructive/10"
+              >
+                {language === 'th' ? 'ลองอีกครั้ง' : 'Try again'}
+              </button>
+            ) : null}
+          </div>
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="mt-5 grid gap-4" noValidate>
+      <form id="registration-form" onSubmit={handleSubmit} className="mt-5 grid gap-4" noValidate>
         <DashboardInput
           required
           type="text"
@@ -258,16 +293,10 @@ export function RegisterCard({ onBackToLogin }: RegisterCardProps) {
           type="submit"
           size="lg"
           disabled={submitting}
+          loading={submitting}
           className="mt-1 w-full"
         >
-          {submitting ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              {t.register.submitting}
-            </>
-          ) : (
-            t.register.submit
-          )}
+          {submitting ? t.register.submitting : t.register.submit}
         </DashboardButton>
       </form>
     </div>

@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
-import { X, Loader2, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react'
+import { X, AlertCircle, CheckCircle2, Eye, EyeOff } from 'lucide-react'
+import { LoadingIndicator } from '@/components/loading-state'
 import { authApi, ApiError } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
@@ -398,7 +399,9 @@ export function OTPVerificationModal({
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
-                      className="mb-6 flex items-start gap-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+                      role="alert"
+                      aria-live="assertive"
+                      className="mb-6 flex items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
                     >
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <p>{errorMessage}</p>
@@ -413,7 +416,9 @@ export function OTPVerificationModal({
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
-                      className="mb-6 flex items-start gap-3 rounded-xl bg-success/10 p-3 text-sm text-success"
+                      role="status"
+                      aria-live="polite"
+                      className="mb-6 flex items-start gap-3 rounded-xl border border-success/20 bg-success/10 p-3 text-sm text-success"
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                       <p>{successMessage}</p>
@@ -456,11 +461,12 @@ export function OTPVerificationModal({
                 <button
                   onClick={handleVerify}
                   disabled={!isComplete || isVerifying || isResending}
+                  aria-busy={isVerifying || undefined}
                   className="mb-4 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-all duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isVerifying ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <LoadingIndicator size="sm" tone="primary" />
                       {tModal.verifying}
                     </>
                   ) : (
@@ -474,6 +480,7 @@ export function OTPVerificationModal({
                     <button
                       onClick={handleResend}
                       disabled={isResending || isResendDisabledByRequest || isVerifying}
+                      aria-busy={isResending || undefined}
                       className="text-primary hover:text-primary/80 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isResending ? tModal.sending : tModal.resendCode}

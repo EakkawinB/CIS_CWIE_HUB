@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, ArrowLeft, Loader2, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ArrowLeft, ShieldCheck } from 'lucide-react'
+import { LoadingIndicator } from '@/components/loading-state'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 import { homeRouteForRole } from '@/lib/rbac'
@@ -106,9 +107,9 @@ export default function SsoCallbackPage() {
             <h1 className="mt-5 font-display text-2xl font-bold">
               {t.login.sso.failedTitle}
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            <div role="alert" aria-live="assertive" className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {errorMessage}
-            </p>
+            </div>
             <Link
               href="/login"
               className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
@@ -122,10 +123,12 @@ export default function SsoCallbackPage() {
             <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
               <ShieldCheck className="size-5" />
             </div>
-            <h1 className="mt-5 flex items-center gap-2 font-display text-2xl font-bold">
-              <Loader2 className="size-5 animate-spin text-primary" />
-              {t.login.sso.completing}
-            </h1>
+            <div role="status" aria-live="polite" aria-busy="true" className="mt-5">
+              <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
+                <LoadingIndicator size="md" tone="primary" />
+                {t.login.sso.completing}
+              </h1>
+            </div>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               {t.login.sso.wait}
             </p>

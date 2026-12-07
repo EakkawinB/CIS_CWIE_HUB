@@ -9,7 +9,6 @@ import {
   LockKeyhole,
   Mail,
   ShieldCheck,
-  Loader2,
   AlertCircle,
   CheckCircle2,
 } from 'lucide-react'
@@ -18,6 +17,7 @@ import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 import { authApi, ssoApi, ApiError } from '@/lib/api'
 import { homeRouteForRole } from '@/lib/rbac'
+import { LoadingIndicator } from '@/components/loading-state'
 import { OTPVerificationModal } from './otp-verification'
 import { RegisterCard } from './register-card'
 
@@ -76,6 +76,7 @@ export function LoginCard() {
   const [email, setEmail] = useState('')
   const [otp, setOtp] = useState('')
   const [loadingButton, setLoadingButton] = useState<'sso' | null>(null)
+  const [retryAction, setRetryAction] = useState<'otp' | 'sso' | null>(null)
   const [isSendingOtp, setIsSendingOtp] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
@@ -104,6 +105,7 @@ export function LoginCard() {
     setMode(next)
     setError(null)
     setSuccess(false)
+    setRetryAction(null)
   }
 
   // Handle countdown timer for resend
@@ -147,6 +149,11 @@ export function LoginCard() {
     } catch (err) {
       // timeout (AbortError) ถูกแปลงเป็น ApiError 'requestTimeout' ใน api.ts แล้ว
       setError(translateError(err, language))
+      setRetryAction(
+        err instanceof ApiError && err.message === 'login.errors.requestTimeout'
+          ? 'otp'
+          : null
+      )
     } finally {
       clearTimeout(timeoutId)
       setIsSendingOtp(false)
@@ -268,6 +275,11 @@ export function LoginCard() {
     } catch (err) {
       // Never leave the button spinning forever - explain what went wrong.
       setError(translateError(err, language))
+      setRetryAction(
+        err instanceof ApiError && err.message === 'login.errors.requestTimeout'
+          ? 'sso'
+          : null
+      )
       setLoadingButton(null)
     }
   }
@@ -362,10 +374,32 @@ export function LoginCard() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="mt-4 flex items-start gap-3 rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+              role="alert"
+              aria-live="assertive"
+              className="mt-4 flex items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
             >
               <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <p>{error}</p>
+              <div className="min-w-0 flex-1">
+                <p>{error}</p>
+                {retryAction ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setError(null)
+                      setRetryAction(null)
+                      if (retryAction === 'otp') {
+                        const form = document.querySelector<HTMLFormElement>('form[data-login-form]')
+                        form?.requestSubmit()
+                      } else {
+                        void handleSSOLogin()
+                      }
+                    }}
+                    className="mt-2 rounded-lg border border-destructive/25 px-3 py-1.5 text-xs font-semibold text-destructive transition hover:bg-destructive/10"
+                  >
+                    {language === 'th' ? 'ลองอีกครั้ง' : 'Try again'}
+                  </button>
+                ) : null}
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
@@ -377,7 +411,9 @@ export function LoginCard() {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
-              className="mt-4 flex items-start gap-3 rounded-xl bg-success/10 p-3 text-sm text-success"
+              role="status"
+              aria-live="polite"
+              className="mt-4 flex items-start gap-3 rounded-xl border border-success/20 bg-success/10 p-3 text-sm text-success"
             >
               <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
               <p>{successMessage}</p>
@@ -392,6 +428,7 @@ export function LoginCard() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.3 }}
             onSubmit={handleSendOTP}
+            data-login-form
           >
             <label className="flex flex-col gap-2 text-sm font-semibold">
               {t.login.universityEmail}
@@ -411,11 +448,12 @@ export function LoginCard() {
             <button
               type="submit"
               disabled={isSendingOtp || isOTPModalOpen}
+              aria-busy={isSendingOtp || undefined}
               className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
             >
               {isSendingOtp ? (
                 <>
-                  <Loader2 className="size-4 animate-spin" />
+                  <LoadingIndicator size="sm" tone="primary" />
                   {t.login.connecting}
                 </>
               ) : (
@@ -441,11 +479,12 @@ export function LoginCard() {
           <button
             onClick={handleSSOLogin}
             disabled={loadingButton !== null || isSendingOtp}
+            aria-busy={loadingButton === 'sso' || undefined}
             className="flex h-10 items-center justify-center gap-2 rounded-lg border border-border text-sm font-semibold transition hover:bg-surface disabled:opacity-50"
           >
             {loadingButton === 'sso' ? (
               <>
-                <Loader2 className="size-4 animate-spin" />
+                <LoadingIndicator size="sm" tone="primary" />
                 {t.login.connecting}
               </>
             ) : (
