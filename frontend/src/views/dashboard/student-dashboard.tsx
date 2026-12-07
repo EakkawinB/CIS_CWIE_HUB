@@ -220,6 +220,7 @@ export function StudentDashboardView() {
       <DashboardError
         title={isThai ? 'เชื่อมต่อข้อมูลไม่สำเร็จ' : 'Data connection failed'}
         description={error}
+        retryLabel={isThai ? 'ลองใหม่' : 'Retry'}
         onRetry={loadDashboard}
       />
     )

@@ -115,6 +115,17 @@ export const enumFormatters: EnumRegistry = {
     },
     fallback: identityFallback,
   },
+  documentStatus: {
+    values: {
+      pending: { en: 'Pending', th: 'รอตรวจ' },
+      approved: { en: 'Approved', th: 'อนุมัติแล้ว' },
+      rejected: { en: 'Rejected', th: 'ไม่ผ่าน' },
+      uploaded: { en: 'Uploaded', th: 'อัปโหลดแล้ว' },
+      verified: { en: 'Verified', th: 'ยืนยันแล้ว' },
+      active: { en: 'Active', th: 'ใช้งานอยู่' },
+    },
+    fallback: identityFallback,
+  },
 }
 
 export function formatEnumValue(
