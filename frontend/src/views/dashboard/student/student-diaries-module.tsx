@@ -150,8 +150,8 @@ export function StudentDiariesModule() {
       {loadError ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{loadError}</div> : null}
       {feedback ? <div role={feedback.tone === 'error' ? 'alert' : 'status'} aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'} className={`rounded-xl border px-4 py-3 text-sm ${feedback.tone === 'error' ? 'border-destructive/20 bg-destructive/10 text-destructive' : 'border-success/20 bg-success/10 text-success'}`}>{feedback.message}</div> : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
-        <StudentPanel>
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
+        <StudentPanel className="min-w-0">
           <StudentPanelTitle title={isThai ? 'บันทึกของฉัน' : 'My diaries'} description={isThai ? 'ข้อมูลจาก /students/me/diaries พร้อมผลตรวจและคำอธิบาย' : 'Loaded from /students/me/diaries with review details.'} action={<BookOpen className="size-5 text-primary" />} />
           {loading ? <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>{[0, 1].map((item) => <div key={item} className="h-32 animate-pulse rounded-xl bg-muted/60" />)}</div> : diaries.length === 0 && !loadError ? <StudentEmptyModule compact title={isThai ? 'ยังไม่มีบันทึกประจำสัปดาห์' : 'No weekly diaries yet'} description={isThai ? 'ส่งบันทึกสัปดาห์แรกจากแบบฟอร์มด้านข้าง' : 'Submit the first diary using the form beside this list.'} /> : (
             <DataTable caption={isThai ? 'บันทึกประจำสัปดาห์ของฉัน' : 'My weekly diaries'}>

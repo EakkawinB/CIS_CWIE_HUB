@@ -70,7 +70,7 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
         description={isThai ? 'เปิด Resume ของนักศึกษาแบบ GET เท่านั้น โดยไม่มีการแก้ไขไฟล์' : 'Open student resumes with GET-only access and no document mutation.'}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)]">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)]">
         <StaffPanel>
           <StaffPanelTitle
             title={isThai ? 'ค้นหา Resume ตามรหัสนักศึกษา' : 'Find a resume by student code'}
@@ -125,7 +125,7 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
           </div>
         </StaffPanel>
 
-        <StaffPanel>
+        <StaffPanel className="min-w-0">
           <StaffPanelTitle title={isThai ? 'ขอบเขตการเข้าถึง' : 'Access scope'} action={<FileText className="size-5 text-primary" />} />
           <div className="space-y-3 text-sm leading-6 text-muted-foreground">
             <p>{isThai ? 'เจ้าหน้าที่ดู Resume ได้ แต่ไม่สามารถแก้เนื้อหาหรืออัปโหลดแทนนักศึกษาได้' : 'Staff can review resumes but cannot edit contents or upload on behalf of students.'}</p>

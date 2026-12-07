@@ -199,8 +199,8 @@ export function StudentTimesheetsModule({
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
-        <StudentPanel>
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
+        <StudentPanel className="min-w-0">
           <StudentPanelTitle
             title={isThai ? 'ประวัติใบลงเวลาของฉัน' : 'My submitted timesheets'}
             description={

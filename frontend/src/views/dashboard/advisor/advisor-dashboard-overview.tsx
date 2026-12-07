@@ -66,14 +66,14 @@ export function AdvisorDashboardOverview({
         })}
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
         <DashboardPanel>
           <DashboardPanelTitle title={isThai ? 'นักศึกษาในความดูแล' : 'Supervised student snapshot'} description={isThai ? 'รายชื่อและสถานะจากความสัมพันธ์ที่ปรึกษาจริง' : 'Names and placement status from the live advisor assignment.'} action={<DashboardButton type="button" variant="ghost" size="md" onClick={() => onNavigate('students')}>{isThai ? 'ดูทั้งหมด' : 'View all'}<ArrowRight className="size-4" /></DashboardButton>} />
           <div className="space-y-3">
             {students.slice(0, 5).map((student) => <div key={student.student_id} className="flex flex-col gap-3 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate text-sm font-semibold text-foreground">{student.student_name}</p><p className="mt-1 truncate text-xs text-muted-foreground">{student.company_name} · {student.position_name}</p></div><DashboardBadge tone="neutral" label={formatInternshipStatus(student.internship_status, language)} /></div>)}
           </div>
         </DashboardPanel>
-        <DashboardPanel>
+        <DashboardPanel className="min-w-0">
           <DashboardPanelTitle title={isThai ? 'คิวงานที่ต้องดำเนินการ' : 'Actionable queues'} description={isThai ? 'เฉพาะคิวที่มี endpoint และข้อมูลจริงเท่านั้น' : 'Only queues backed by a live endpoint and records are shown.'} />
           <div className="rounded-2xl border border-dashed border-border bg-muted/25 p-5 text-center"><p className="text-sm font-semibold text-foreground">{isThai ? 'ยังไม่มีคิวตรวจบันทึก นิเทศ หรือการสอบ' : 'No diary, visit, or examination queues'}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{isThai ? 'โมดูลเหล่านี้ยังไม่มี endpoint ที่ใช้งานได้' : 'These modules do not yet have a usable endpoint.'}</p></div>
         </DashboardPanel>
