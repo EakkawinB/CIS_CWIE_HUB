@@ -46,23 +46,23 @@ const roleNavigation: Record<DashboardRole, DashboardNavigationItem[]> = {
   advisor: [
     { id: 'overview', label: { en: 'Overview', th: 'ภาพรวม' }, icon: LayoutDashboard },
     { id: 'students', label: { en: 'Assigned students', th: 'นักศึกษาที่ดูแล' }, icon: Users },
-    { id: 'availability', label: { en: 'Data availability', th: 'สถานะข้อมูล' }, icon: Database },
+    { id: 'availability', label: { en: 'Information', th: 'สถานะข้อมูล' }, icon: Database },
   ],
   mentor: [
     { id: 'overview', label: { en: 'Overview', th: 'ภาพรวม' }, icon: LayoutDashboard },
     { id: 'profile', label: { en: 'Mentor profile', th: 'ข้อมูลพี่เลี้ยง' }, icon: UserRound },
-    { id: 'availability', label: { en: 'Data availability', th: 'สถานะข้อมูล' }, icon: Database },
+    { id: 'availability', label: { en: 'Information', th: 'สถานะข้อมูล' }, icon: Database },
   ],
   staff: [
     { id: 'overview', label: { en: 'Overview', th: 'ภาพรวม' }, icon: LayoutDashboard },
     { id: 'assignments', label: { en: 'Advisor assignments', th: 'การมอบหมายที่ปรึกษา' }, icon: GraduationCap },
     { id: 'directory', label: { en: 'Company & positions', th: 'บริษัทและตำแหน่ง' }, icon: Building2 },
-    { id: 'availability', label: { en: 'Data availability', th: 'สถานะข้อมูล' }, icon: Database },
+    { id: 'availability', label: { en: 'Information', th: 'สถานะข้อมูล' }, icon: Database },
   ],
   admin: [
     { id: 'overview', label: { en: 'Overview', th: 'ภาพรวม' }, icon: LayoutDashboard },
     { id: 'metrics', label: { en: 'System metrics', th: 'ตัวชี้วัดระบบ' }, icon: BarChart3 },
-    { id: 'availability', label: { en: 'Data availability', th: 'สถานะข้อมูล' }, icon: Database },
+    { id: 'availability', label: { en: 'Information', th: 'สถานะข้อมูล' }, icon: Database },
   ],
 }
 
@@ -240,21 +240,6 @@ export function DashboardShell({
           })}
         </nav>
 
-        <div className="border-t border-border p-4">
-          <div className="rounded-2xl bg-muted/55 p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-              <span className="relative flex size-2">
-                <span className="relative inline-flex size-2 rounded-full bg-success" />
-              </span>
-              {isThai ? 'เชื่อมต่อ API พร้อมใช้งาน' : 'API connection ready'}
-            </div>
-            <p className="mt-2 text-xs leading-5 text-muted-foreground">
-              {isThai
-                ? 'ตัวเลขและรายการทั้งหมดมาจากฐานข้อมูลจริง'
-                : 'Every metric and record is loaded from the live database.'}
-            </p>
-          </div>
-        </div>
       </aside>
 
       <div className="lg:pl-[17rem]">

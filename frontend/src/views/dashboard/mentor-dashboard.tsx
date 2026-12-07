@@ -135,10 +135,10 @@ export function MentorDashboardView() {
     ])
 
     const describeError = (requestError: unknown) => {
-      const detail = getPhase2BErrorDetail(requestError)
-      return detail ?? (isThai
-        ? 'ไม่สามารถโหลดข้อมูลโมดูลนี้ได้'
-        : 'This module data could not be loaded.')
+      console.error('Mentor module data could not be loaded', requestError)
+      return isThai
+        ? 'ไม่สามารถโหลดข้อมูลโมดูลนี้ได้ กรุณาลองใหม่'
+        : 'This module data could not be loaded. Please try again.'
     }
 
     setModuleData({
@@ -175,8 +175,8 @@ export function MentorDashboardView() {
     } catch {
       setError(
         isThai
-          ? 'ไม่สามารถโหลดพื้นที่พี่เลี้ยงได้ กรุณาตรวจสอบ API แล้วลองใหม่'
-          : 'The mentor workspace could not be loaded. Check the API connection and try again.'
+          ? 'ไม่สามารถโหลดพื้นที่พี่เลี้ยงได้ กรุณาลองใหม่'
+          : 'The mentor workspace could not be loaded. Please try again.'
       )
     } finally {
       setLoading(false)

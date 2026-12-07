@@ -38,8 +38,8 @@ export function MentorProfileModule({
         title={isThai ? 'ข้อมูลพี่เลี้ยงและความปลอดภัย' : 'Mentor Profile & Security'}
         description={
           isThai
-            ? 'ข้อมูลตัวตนและสิทธิ์จาก /mentors/me และ /auth/me'
-            : 'Identity and permissions verified through /mentors/me and /auth/me.'
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
         }
       />
 
@@ -123,8 +123,8 @@ export function MentorProfileModule({
             title={isThai ? 'สิทธิ์ของบัญชี' : 'Account permissions'}
             description={
               isThai
-                ? 'รายการจาก /auth/me ของเซสชันจริง'
-                : 'Live grants returned by /auth/me.'
+                ? 'สิทธิ์ที่ใช้งานอยู่ในบัญชีนี้'
+                : 'Permissions available to this account.'
             }
             action={<ShieldCheck className="size-5 text-primary" />}
           />
@@ -148,14 +148,14 @@ export function MentorProfileModule({
             title={isThai ? 'ข้อมูลบริษัทและหน่วยงาน' : 'Company and department data'}
             description={
               isThai
-                ? 'ยังไม่มี endpoint สำหรับบริษัท แผนก หรือที่อยู่ของพี่เลี้ยง'
-                : 'No endpoint currently exposes the mentor company, department, or workplace address.'
+                ? 'ยังไม่มีข้อมูลบริษัท แผนก หรือที่อยู่ของพี่เลี้ยง'
+                : 'Mentor company, department, and workplace details are not available.'
             }
           />
           <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
             {isThai
-              ? 'ข้อมูลบริษัท แผนก และที่อยู่ของพี่เลี้ยง จะแสดงเมื่อมี endpoint ที่ตรวจสอบข้อมูลได้ และจะไม่ใช้ชื่อบริษัทหรือข้อมูลตัวอย่างจากต้นแบบ'
-              : 'Company, department, and workplace data will appear only when a verified endpoint is available; prototype company identity is not copied.'}
+              ? 'ข้อมูลบริษัท แผนก และที่อยู่ของพี่เลี้ยง จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ และจะไม่ใช้ชื่อบริษัทหรือข้อมูลตัวอย่างจากต้นแบบ'
+              : 'Company, department, and workplace details will appear when available; prototype company identity is not copied.'}
           </div>
         </MentorPanel>
       </div>

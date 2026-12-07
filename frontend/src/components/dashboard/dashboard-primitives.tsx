@@ -675,13 +675,11 @@ export function DashboardDisabledInput({
 }
 
 export function DashboardEndpointError({
-  endpoint,
   message,
   onRetry,
   title,
   retryLabel,
 }: {
-  endpoint: string
   message?: string | null
   onRetry?: () => void
   title: string
@@ -697,7 +695,7 @@ export function DashboardEndpointError({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold text-foreground">
-          {title} · <span className="font-mono text-xs">{endpoint}</span>
+          {title}
         </p>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">{message}</p>
       </div>

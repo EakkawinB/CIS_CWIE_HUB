@@ -256,18 +256,22 @@ export function OTPVerificationModal({
         if (value && typeof value === 'object' && key in (value as Record<string, unknown>)) {
           value = (value as Record<string, unknown>)[key]
         } else {
-          return error.detail || t.login.errors.unknownError
+          console.error('OTP verification failed', error)
+          return t.login.errors.unknownError
         }
       }
       if (typeof value === 'string') return value
-      return error.detail || t.login.errors.unknownError
+      console.error('OTP verification failed', error)
+      return t.login.errors.unknownError
     }
 
     if (error instanceof ApiError) {
-      return error.detail || t.login.errors.unknownError
+      console.error('OTP verification failed', error)
+      return t.login.errors.unknownError
     }
     if (error instanceof Error) {
-      return error.message
+      console.error('OTP verification failed', error)
+      return t.login.errors.unknownError
     }
     return t.login.errors.unknownError
   }

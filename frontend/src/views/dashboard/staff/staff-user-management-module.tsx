@@ -26,7 +26,6 @@ import { useLanguage } from '@/lib/language-context'
 import {
   acceptApplication,
   approveRegistrationRequest,
-  getApiErrorDetail,
   moveApplicationToWaitingResult,
   recordApplicationAttendance,
   rejectApplication,
@@ -77,7 +76,8 @@ export function StaffUserManagementModule({
       await onRefresh()
       return true
     } catch (error) {
-      setActionError(getApiErrorDetail(error) || (isThai ? 'การดำเนินการไม่สำเร็จ กรุณาตรวจสอบข้อมูลและลองใหม่' : 'The action could not be completed. Review the data and try again.'))
+      console.error('Staff action could not be completed', error)
+      setActionError(isThai ? 'การดำเนินการไม่สำเร็จ กรุณาลองใหม่' : 'The action could not be completed. Please try again.')
       return false
     } finally {
       setBusyKey(null)
@@ -159,7 +159,7 @@ export function StaffUserManagementModule({
     <div id="staff-user-management-module" className="space-y-6">
       <StaffModuleHeader
         title={isThai ? 'การจัดการผู้ใช้และคำขอ' : 'User & Request Management'}
-        description={isThai ? 'เชื่อมคิวใบสมัครและคำขอสมัครใช้งานจาก API จริง โดย write action ใช้ contract ที่มีอยู่และไม่ทดสอบ mutate ข้อมูลผู้ใช้' : 'Live application and registration request queues. Write actions use real contracts but were not exercised against user data.'}
+        description={isThai ? 'เชื่อมคิวใบสมัครและคำขอสมัครใช้งาน โดยการแก้ไขใช้ขั้นตอนที่มีอยู่' : 'Application and registration request queues with the available action steps.'}
         action={<DashboardButton type="button" variant="outline" size="md" onClick={() => void onRefresh()}><RefreshCw className="size-4" />{isThai ? 'รีเฟรช' : 'Refresh'}</DashboardButton>}
       />
 
@@ -183,10 +183,10 @@ export function StaffUserManagementModule({
 
       {subTab === 'applications' ? (
         data.errors.applications ? (
-          <StaffEndpointError endpoint="/staffs/applications" message={data.errors.applications} onRetry={() => void onRefresh()} />
+          <StaffEndpointError message={data.errors.applications} onRetry={() => void onRefresh()} />
         ) : (
           <StaffPanel>
-            <StaffPanelTitle title={isThai ? 'คิวใบสมัครและการจับคู่' : 'Application & matching queue'} description={isThai ? 'ใช้ GET /staffs/applications; action ตามสถานะและ endpoint ที่มีจริง' : 'Uses GET /staffs/applications; actions follow the live status-specific contracts.'} action={<DashboardBadge tone="neutral" label={String(data.applications?.total ?? 0)} />} />
+            <StaffPanelTitle title={isThai ? 'คิวใบสมัครและการจับคู่' : 'Application & matching queue'} description={isThai ? 'ดำเนินการตามสถานะของแต่ละคำขอ' : 'Actions follow each request’s current status.'} action={<DashboardBadge tone="neutral" label={String(data.applications?.total ?? 0)} />} />
             <div className="hidden md:block">
               <DataTable caption={isThai ? 'คิวใบสมัคร' : 'Application queue'}>
                 <thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'นักศึกษา' : 'Student'}</th><th className="px-4 py-3">{isThai ? 'บริษัท / ตำแหน่ง' : 'Company / position'}</th><th className="px-4 py-3">{isThai ? 'สถานะ' : 'Status'}</th><th className="px-4 py-3 text-right">{isThai ? 'การดำเนินการ' : 'Actions'}</th></tr></thead>
@@ -198,10 +198,10 @@ export function StaffUserManagementModule({
         )
       ) : subTab === 'registrations' ? (
         data.errors.registrations ? (
-          <StaffEndpointError endpoint="/staffs/registrations" message={data.errors.registrations} onRetry={() => void onRefresh()} />
+          <StaffEndpointError message={data.errors.registrations} onRetry={() => void onRefresh()} />
         ) : (
           <StaffPanel>
-            <StaffPanelTitle title={isThai ? 'คำขอสมัครใช้งาน' : 'Registration requests'} description={isThai ? 'ใช้ GET /staffs/registrations?status=pending และ approve/reject ตาม contract จริง' : 'Uses GET /staffs/registrations?status=pending and the real approve/reject contracts.'} action={<DashboardBadge tone="neutral" label={String(registrations.length)} />} />
+            <StaffPanelTitle title={isThai ? 'คำขอสมัครใช้งาน' : 'Registration requests'} description={isThai ? 'อนุมัติหรือปฏิเสธคำขอตามสถานะปัจจุบัน' : 'Approve or reject requests according to their current status.'} action={<DashboardBadge tone="neutral" label={String(registrations.length)} />} />
             <div className="hidden md:block">
               <DataTable caption={isThai ? 'คำขอสมัครใช้งาน' : 'Registration requests'}>
                 <thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'นักศึกษา' : 'Student'}</th><th className="px-4 py-3">GPAX</th><th className="px-4 py-3">{isThai ? 'วันที่ส่ง' : 'Submitted'}</th><th className="px-4 py-3 text-right">{isThai ? 'การดำเนินการ' : 'Actions'}</th></tr></thead>
@@ -212,7 +212,7 @@ export function StaffUserManagementModule({
           </StaffPanel>
         )
       ) : data.errors.assignments ? (
-        <StaffEndpointError endpoint="/staffs/advisor-assignments" message={data.errors.assignments} onRetry={() => void onRefresh()} />
+        <StaffEndpointError message={data.errors.assignments} onRetry={() => void onRefresh()} />
       ) : (
         <StaffPanel>
           <StaffPanelTitle title={isThai ? 'การมอบหมายอาจารย์ที่ปรึกษา' : 'Advisor assignments'} description={isThai ? 'ดูอย่างเดียวตามขอบเขต Wave E' : 'Read-only in this wave as requested.'} />

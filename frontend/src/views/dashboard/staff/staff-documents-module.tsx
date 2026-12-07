@@ -74,7 +74,7 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
         <StaffPanel>
           <StaffPanelTitle
             title={isThai ? 'ค้นหา Resume ตามรหัสนักศึกษา' : 'Find a resume by student code'}
-            description={isThai ? 'ใช้ GET /documents/resume/students/{student_code}' : 'Uses GET /documents/resume/students/{student_code}.'}
+            description={isThai ? 'ค้นหา Resume จากรหัสนักศึกษา' : 'Search resumes by student code.'}
           />
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -119,7 +119,7 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
               </div>
             ) : (
               <div className="rounded-xl border border-dashed border-border bg-muted/30 p-5 text-sm text-muted-foreground">
-                {isThai ? 'เลือกรหัสนักศึกษาแล้วกดโหลด Resume เพื่ออ่านข้อมูลจากฐานข้อมูลจริง' : 'Choose a student code and select Load resume to read a live record.'}
+                {isThai ? 'เลือกรหัสนักศึกษาแล้วกดโหลด Resume เพื่อดูข้อมูล' : 'Choose a student code and select Load resume to view the record.'}
               </div>
             )}
           </div>
@@ -129,7 +129,7 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
           <StaffPanelTitle title={isThai ? 'ขอบเขตการเข้าถึง' : 'Access scope'} action={<FileText className="size-5 text-primary" />} />
           <div className="space-y-3 text-sm leading-6 text-muted-foreground">
             <p>{isThai ? 'เจ้าหน้าที่ดู Resume ได้ แต่ไม่สามารถแก้เนื้อหาหรืออัปโหลดแทนนักศึกษาได้' : 'Staff can review resumes but cannot edit contents or upload on behalf of students.'}</p>
-            <div className="rounded-xl bg-muted/40 px-3 py-2 font-mono text-xs text-foreground">GET /documents/resume/students/{selectedCode || '{student_code}'}</div>
+            <div className="rounded-xl bg-muted/40 px-3 py-2 text-xs text-foreground">{selectedCode ? (isThai ? `กำลังดู Resume ของรหัส ${selectedCode}` : `Viewing resume for ${selectedCode}`) : (isThai ? 'เลือกรหัสนักศึกษาเพื่อดู Resume' : 'Select a student code to view a resume')}</div>
           </div>
         </StaffPanel>
       </div>
@@ -138,8 +138,8 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
         <DashboardBadge tone="warning" label={isThai ? 'ข้อจำกัดขอบเขต' : 'Scope limitation'} />
         <p className="mt-3">
           {isThai
-            ? 'ยังไม่มี endpoint สำหรับเจ้าหน้าที่อ่านบันทึกประจำสัปดาห์ของอาจารย์หรือใบลงเวลาพี่เลี้ยง จึงไม่แสดงแท็บจำลอง'
-            : 'There is no staff-scoped endpoint for adviser diaries or mentor timesheets, so no placeholder tabs are shown.'}
+            ? 'ยังไม่มีบันทึกประจำสัปดาห์หรือใบลงเวลาให้เจ้าหน้าที่ตรวจสอบ'
+            : 'Weekly diary and timesheet details are not available for staff review.'}
         </p>
       </div>
     </div>

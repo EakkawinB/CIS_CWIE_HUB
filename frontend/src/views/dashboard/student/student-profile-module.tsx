@@ -68,8 +68,8 @@ export function StudentProfileModule({
         }
         description={
           isThai
-            ? 'ข้อมูลบัญชีและสิทธิ์ที่ยืนยันจาก /students/me และ /auth/me'
-            : 'Account identity and permissions verified through /students/me and /auth/me.'
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
         }
       />
 
@@ -152,8 +152,8 @@ export function StudentProfileModule({
             title={isThai ? 'Resume' : 'Resume'}
             description={
               isThai
-                ? 'สถานะจาก /documents/resume/me'
-                : 'Status from /documents/resume/me.'
+                ? 'สถานะ Resume ปัจจุบัน'
+                : 'Current resume status.'
             }
             action={<FileText className="size-5 text-primary" />}
           />
@@ -189,8 +189,8 @@ export function StudentProfileModule({
             title={isThai ? 'สิทธิ์ของบัญชี' : 'Account permissions'}
             description={
               isThai
-                ? 'รายการจาก /auth/me ของเซสชันจริง'
-                : 'Live grants returned by /auth/me.'
+                ? 'สิทธิ์ที่ใช้งานอยู่ในบัญชีนี้'
+                : 'Permissions available to this account.'
             }
             action={<ShieldCheck className="size-5 text-primary" />}
           />
@@ -216,8 +216,8 @@ export function StudentProfileModule({
             </p>
             <p className="mt-3 rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
               {isThai
-                ? 'การแก้ไขโปรไฟล์และข้อมูลประวัติการเข้าสู่ระบบจะแสดงเมื่อมี endpoint ที่ตรวจสอบข้อมูลได้'
-                : 'Profile editing and sign-in history will appear when a verified endpoint is available.'}
+                ? 'การแก้ไขโปรไฟล์และข้อมูลประวัติการเข้าสู่ระบบจะแสดงเมื่อมีข้อมูลให้ตรวจสอบ'
+                : 'Profile editing and sign-in history will appear when available.'}
             </p>
           </div>
         </StudentPanel>

@@ -35,14 +35,17 @@ const translateError = (error: unknown, language: 'en' | 'th'): string => {
         }
         return typeof value === 'string' ? value : error.message
       } catch {
-        return error.detail || error.message || t.login.errors.unknownError
+        console.error('Login request failed', error)
+        return t.login.errors.unknownError
       }
     }
-    return error.detail || error.message
+    console.error('Login request failed', error)
+    return t.login.errors.unknownError
   }
 
   if (error instanceof Error) {
-    return error.message
+    console.error('Login request failed', error)
+    return t.login.errors.unknownError
   }
 
   return t.login.errors.unknownError

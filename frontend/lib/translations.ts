@@ -98,7 +98,7 @@ export const translations = {
       gap: 'Gap',
       missing: 'Missing',
       keepWorking: 'Keep working hard. You will be ready soon.',
-      demoOnly: 'This checker is for demonstration only and does not connect to the university database.',
+      demoOnly: 'This checker is for demonstration only and does not create an application.',
       officialTitle: 'Official criteria',
       officialNote:
         'Registration requires GPAX 2.25 or higher and a transcript (PDF, JPG or PNG, up to 5 MB). Staff review every request before the account is activated.',

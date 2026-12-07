@@ -25,7 +25,7 @@ export function AdminAcademicYearModule() {
       <AdminPanel>
         <AdminPanelTitle
           title={isThai ? 'ข้อมูลปีการศึกษา' : 'Academic-session data'}
-          description={isThai ? 'โมดูลนี้ยังไม่มี endpoint ที่เชื่อมต่อข้อมูลได้' : 'This module has no connected data endpoint yet.'}
+          description={isThai ? 'ข้อมูลปีการศึกษาจะแสดงเมื่อมีข้อมูลให้ตรวจสอบ' : 'Academic-year information will appear when available.'}
           action={<Calendar className="size-5 text-primary" />}
         />
         <div className="flex flex-col gap-4 rounded-2xl border border-dashed border-primary/25 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -35,7 +35,7 @@ export function AdminAcademicYearModule() {
             </span>
             <div>
               <p className="text-xs font-semibold text-muted-foreground">
-                {isThai ? 'ความพร้อมของข้อมูล' : 'Data availability'}
+                {isThai ? 'ข้อมูลที่มี' : 'Information'}
               </p>
               <p className="mt-1 font-display text-xl font-bold text-foreground">
                 {isThai ? 'รอข้อมูลปีการศึกษา' : 'Awaiting academic-session data'}
@@ -46,7 +46,7 @@ export function AdminAcademicYearModule() {
         </div>
         <p className="mt-4 text-sm leading-6 text-muted-foreground">
           {isThai
-            ? 'ชื่อปีการศึกษา รอบการส่งข้อมูล สถานะล็อก และข้อมูลหลักสูตรจะปรากฏที่นี่เมื่อมี API จริงที่ผ่านการตรวจสอบ'
+            ? 'ชื่อปีการศึกษา รอบการส่งข้อมูล สถานะล็อก และข้อมูลหลักสูตรจะปรากฏที่นี่เมื่อมีข้อมูลให้ตรวจสอบ'
             : 'Academic-session names, submission gates, lock states, and curriculum records will appear here when a verified API is available.'}
         </p>
       </AdminPanel>

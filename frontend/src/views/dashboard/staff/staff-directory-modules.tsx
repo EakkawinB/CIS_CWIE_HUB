@@ -49,7 +49,7 @@ export function StaffStudentsModule({ data }: { data: StaffWorkspaceData }) {
       />
 
       {data.errors.eligibleStudents ? (
-        <StaffEndpointError endpoint="/staffs/advisor-assignments/eligible-students" message={data.errors.eligibleStudents} />
+        <StaffEndpointError message={data.errors.eligibleStudents} />
       ) : students.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-primary/25 bg-primary/5 p-5 text-sm text-muted-foreground">
           {isThai ? 'ยังไม่มีนักศึกษาที่พร้อมรับการมอบหมายที่ปรึกษา' : 'No students are currently eligible for advisor assignment.'}
@@ -58,7 +58,7 @@ export function StaffStudentsModule({ data }: { data: StaffWorkspaceData }) {
         <StaffPanel>
           <StaffPanelTitle
             title={isThai ? 'รายชื่อพร้อมรับการมอบหมาย' : 'Eligible advisor-assignment students'}
-            description={isThai ? 'ข้อมูลจาก /staffs/advisor-assignments/eligible-students' : 'Data from /staffs/advisor-assignments/eligible-students.'}
+            description={isThai ? 'รายชื่อนักศึกษาที่พร้อมรับการมอบหมาย' : 'Students eligible for advisor assignment.'}
             action={<DashboardBadge tone="neutral" label={`${students.length} ${isThai ? 'คน' : 'students'}`} />}
           />
           <div className="hidden md:block">
@@ -119,7 +119,7 @@ export function StaffCompaniesModule({ data }: { data: StaffWorkspaceData }) {
 
   return (
     <div id="staff-companies-module" className="space-y-6">
-      <StaffModuleHeader title={isThai ? 'บริษัทและตำแหน่งฝึกงาน' : 'Companies & Internship Positions'} description={isThai ? 'ดูบริษัทและตำแหน่งจาก API จริง โดยโมดูลนี้เป็นแบบอ่านอย่างเดียว' : 'Read-only company and position directory from live APIs.'} />
+      <StaffModuleHeader title={isThai ? 'บริษัทและตำแหน่งฝึกงาน' : 'Companies & Internship Positions'} description={isThai ? 'ดูบริษัทและตำแหน่งฝึกงานแบบอ่านอย่างเดียว' : 'Read-only company and position directory.'} />
       <div className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 md:flex-row md:items-end">
         <DashboardInput label={isThai ? 'ค้นหา' : 'Search'} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isThai ? 'ค้นหาบริษัท ตำแหน่ง จังหวัด' : 'Search company, position, province'} size="lg" className="flex-1" />
         <div className="flex flex-wrap items-center gap-2">
@@ -167,7 +167,7 @@ export function StaffMentorsModule() {
   const isThai = language === 'th'
   return (
     <div id="staff-mentors-module" className="space-y-6">
-      <StaffModuleHeader title={isThai ? 'พี่เลี้ยงสถานประกอบการ' : 'Enterprise Mentors'} description={isThai ? 'รายชื่อพี่เลี้ยงจะแสดงเมื่อมี endpoint ที่เข้าถึงได้สำหรับเจ้าหน้าที่' : 'The mentor roster will appear when a staff-scoped endpoint is available.'} />
+      <StaffModuleHeader title={isThai ? 'พี่เลี้ยงสถานประกอบการ' : 'Enterprise Mentors'} description={isThai ? 'รายชื่อพี่เลี้ยงจะแสดงเมื่อมีข้อมูลให้ตรวจสอบ' : 'The mentor roster will appear when available.'} />
       <div className="rounded-2xl border border-dashed border-primary/25 bg-primary/5 p-5 text-sm leading-6 text-muted-foreground">
         {isThai ? 'GET /mentors ใช้ได้เฉพาะบัญชีบทบาทพี่เลี้ยง จึงยังไม่สามารถใช้เป็นรายชื่อสำหรับเจ้าหน้าที่ได้' : 'GET /mentors is restricted to mentor accounts and cannot currently provide a staff-wide roster.'}
       </div>
@@ -183,18 +183,18 @@ export function StaffAdvisorsModule({ data }: { data: StaffWorkspaceData }) {
 
   return (
     <div id="staff-advisors-module" className="space-y-6">
-      <StaffModuleHeader title={isThai ? 'อาจารย์ที่ปรึกษา' : 'Advisors & Assignments'} description={isThai ? 'ดูอาจารย์ที่ใช้งานและการมอบหมายจาก API จริง โดยไม่สร้างหรือแก้ไขข้อมูลในโมดูลนี้' : 'Read-only active advisors and assignments from live APIs.'} />
-      {data.errors.activeAdvisors ? <StaffEndpointError endpoint="/staffs/advisor-assignments/active-advisors" message={data.errors.activeAdvisors} /> : (
+      <StaffModuleHeader title={isThai ? 'อาจารย์ที่ปรึกษา' : 'Advisors & Assignments'} description={isThai ? 'ดูอาจารย์ที่ใช้งานและการมอบหมายแบบอ่านอย่างเดียว' : 'Read-only active advisors and assignments.'} />
+      {data.errors.activeAdvisors ? <StaffEndpointError message={data.errors.activeAdvisors} /> : (
         <StaffPanel>
-          <StaffPanelTitle title={isThai ? 'อาจารย์ที่ปรึกษาที่ใช้งาน' : 'Active advisors'} description={isThai ? 'จาก /staffs/advisor-assignments/active-advisors' : 'From /staffs/advisor-assignments/active-advisors.'} action={<DashboardBadge tone="neutral" label={String(activeAdvisors.length)} />} />
+          <StaffPanelTitle title={isThai ? 'อาจารย์ที่ปรึกษาที่ใช้งาน' : 'Active advisors'} description={isThai ? 'อาจารย์ที่ปรึกษาที่ใช้งานอยู่' : 'Advisors currently available.'} action={<DashboardBadge tone="neutral" label={String(activeAdvisors.length)} />} />
           <div className="grid gap-3 md:grid-cols-2">
             {activeAdvisors.map((advisor) => <div key={advisor.advisor_id} className="rounded-xl border border-border bg-muted/30 p-4"><p className="font-semibold text-foreground">{advisor.advisor_name}</p><p className="mt-1 text-xs text-muted-foreground">{advisor.department || (isThai ? 'ไม่ระบุภาควิชา' : 'Department not specified')}</p></div>)}
           </div>
         </StaffPanel>
       )}
-      {data.errors.assignments ? <StaffEndpointError endpoint="/staffs/advisor-assignments" message={data.errors.assignments} /> : (
+      {data.errors.assignments ? <StaffEndpointError message={data.errors.assignments} /> : (
         <StaffPanel>
-          <StaffPanelTitle title={isThai ? 'การมอบหมายนักศึกษา' : 'Advisor assignments'} description={isThai ? 'ข้อมูลแบบอ่านอย่างเดียวจาก /staffs/advisor-assignments' : 'Read-only data from /staffs/advisor-assignments.'} />
+          <StaffPanelTitle title={isThai ? 'การมอบหมายนักศึกษา' : 'Advisor assignments'} description={isThai ? 'ข้อมูลการมอบหมายนักศึกษาแบบอ่านอย่างเดียว' : 'Read-only advisor assignment details.'} />
           <div className="hidden md:block">
             <DataTable caption={isThai ? 'การมอบหมายอาจารย์' : 'Advisor assignments'}>
               <thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'นักศึกษา' : 'Student'}</th><th className="px-4 py-3">{isThai ? 'อาจารย์' : 'Advisor'}</th><th className="px-4 py-3">{isThai ? 'บริษัท / ตำแหน่ง' : 'Company / position'}</th><th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th></tr></thead>

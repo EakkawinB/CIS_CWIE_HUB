@@ -30,8 +30,8 @@ export function AdminProfileModule({ authUser }: { authUser: AdminAuthUser }) {
         }
         description={
           isThai
-            ? 'ข้อมูลบัญชีและสิทธิ์ที่ยืนยันแล้วจาก /auth/me'
-            : 'Account identity and permissions verified through /auth/me.'
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
         }
       />
 
@@ -86,8 +86,8 @@ export function AdminProfileModule({ authUser }: { authUser: AdminAuthUser }) {
           title={isThai ? 'สิทธิ์การเข้าถึงของเซสชัน' : 'Session access grants'}
           description={
             isThai
-              ? 'รายการสิทธิ์จริงจาก /auth/me'
-              : 'Live permission strings returned by /auth/me.'
+              ? 'สิทธิ์ที่ใช้งานอยู่ในบัญชีนี้'
+              : 'Permissions available to this account.'
           }
           action={<Key className="size-5 text-primary" />}
         />
@@ -110,8 +110,8 @@ export function AdminProfileModule({ authUser }: { authUser: AdminAuthUser }) {
         <UserRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <p className="text-sm leading-6 text-muted-foreground">
           {isThai
-            ? 'ข้อมูลความปลอดภัยเพิ่มเติม เช่น ประวัติการเข้าสู่ระบบและข้อมูลติดต่อ จะแสดงเมื่อมี endpoint ที่ตรวจสอบข้อมูลได้'
-            : 'Additional security details, including login history and contact information, will appear when a verified endpoint is available.'}
+            ? 'ข้อมูลความปลอดภัยเพิ่มเติม เช่น ประวัติการเข้าสู่ระบบและข้อมูลติดต่อ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ'
+            : 'Additional security details, including login history and contact information, will appear when available.'}
         </p>
       </div>
     </div>

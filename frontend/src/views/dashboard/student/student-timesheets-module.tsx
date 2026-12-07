@@ -205,8 +205,8 @@ export function StudentTimesheetsModule({
             title={isThai ? 'ประวัติใบลงเวลาของฉัน' : 'My submitted timesheets'}
             description={
               isThai
-                ? 'ข้อมูลจาก /students/me/timesheets พร้อมผลตรวจและคำอธิบายจากพี่เลี้ยง'
-                : 'Loaded from /students/me/timesheets with mentor review details.'
+                ? 'ใบลงเวลาของคุณพร้อมผลตรวจและคำอธิบายจากพี่เลี้ยง'
+                : 'Your submissions and mentor review details.'
             }
             action={<Clock className="size-5 text-primary" />}
           />
@@ -267,8 +267,8 @@ export function StudentTimesheetsModule({
             title={isThai ? 'ส่งใบลงเวลา' : 'Submit a timesheet'}
             description={
               isThai
-                ? 'POST /students/me/timesheets สำหรับ internship ที่กำลัง placed'
-                : 'POST /students/me/timesheets for the current placed internship.'
+                ? 'สำหรับการฝึกงานที่กำลังดำเนินอยู่'
+                : 'For your current internship.'
             }
             action={<Send className="size-5 text-primary" />}
           />

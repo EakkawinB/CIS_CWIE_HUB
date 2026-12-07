@@ -36,13 +36,13 @@ export function AdvisorStudentsModule({ students }: { students: AdvisorStudentDt
 
   return (
     <div id="advisor-students-module" className="space-y-6">
-      <AdvisorModuleHeader title={isThai ? 'นักศึกษาในความดูแล' : 'Assigned Students Roster'} description={isThai ? 'รายชื่อ บริษัท ตำแหน่ง และช่วงฝึกงานจาก /advisors/me/students' : 'Names, companies, positions, and internship periods from /advisors/me/students.'} />
+      <AdvisorModuleHeader title={isThai ? 'นักศึกษาในความดูแล' : 'Assigned Students Roster'} description={isThai ? 'รายชื่อ บริษัท ตำแหน่ง และช่วงฝึกงานของนักศึกษาที่อยู่ในความดูแล' : 'Names, companies, positions, and internship periods for assigned students.'} />
       {students.length === 0 ? (
-        <AdvisorEmptyModule title={isThai ? 'ยังไม่มีนักศึกษาในความดูแล' : 'No students in the current assignment'} description={isThai ? 'รายการจะปรากฏเมื่อมีการมอบหมายนักศึกษาให้อาจารย์ที่ปรึกษาคนนี้ในฐานข้อมูล' : 'Students will appear when they are assigned to this advisor in the database.'} />
+        <AdvisorEmptyModule title={isThai ? 'ยังไม่มีนักศึกษาในความดูแล' : 'No students in the current assignment'} description={isThai ? 'นักศึกษาจะปรากฏหลังได้รับการมอบหมายให้คุณ' : 'Students appear after they are assigned to you.'} />
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.65fr)]">
           <AdvisorPanel>
-            <AdvisorPanelTitle title={isThai ? 'รายชื่อนักศึกษา' : 'Student directory'} description={isThai ? 'เลือกนักศึกษาเพื่อดูรายละเอียดจากข้อมูลจริง' : 'Select a student to inspect the live placement details.'} action={<DashboardBadge tone="neutral" label={`${students.length} ${isThai ? 'คน' : 'students'}`} />} />
+            <AdvisorPanelTitle title={isThai ? 'รายชื่อนักศึกษา' : 'Student directory'} description={isThai ? 'เลือกนักศึกษาเพื่อดูรายละเอียดการฝึกงาน' : 'Select a student to view placement details.'} action={<DashboardBadge tone="neutral" label={`${students.length} ${isThai ? 'คน' : 'students'}`} />} />
             <div className="hidden md:block">
               <DataTable caption={isThai ? 'รายชื่อนักศึกษาในความดูแล' : 'Supervised student roster'}>
                 <thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'นักศึกษา' : 'Student'}</th><th className="px-4 py-3">{isThai ? 'บริษัท / ตำแหน่ง' : 'Company / position'}</th><th className="px-4 py-3">{isThai ? 'ช่วงฝึกงาน' : 'Internship period'}</th><th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th></tr></thead>

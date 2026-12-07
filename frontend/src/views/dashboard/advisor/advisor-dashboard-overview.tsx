@@ -40,7 +40,7 @@ export function AdvisorDashboardOverview({
   const companies = new Set(students.map((student) => student.company_name).filter(Boolean)).size
 
   const metrics = [
-    { icon: Users, label: isThai ? 'นักศึกษาในความดูแล' : 'Assigned students', value: students.length, detail: isThai ? 'จาก /advisors/me/students' : 'From /advisors/me/students' },
+    { icon: Users, label: isThai ? 'นักศึกษาในความดูแล' : 'Assigned students', value: students.length, detail: isThai ? 'ของนักศึกษาที่อยู่ในความดูแล' : 'for assigned students' },
     { icon: UserRoundCheck, label: isThai ? 'สถานะ placed' : 'Placed status', value: placed, detail: isThai ? 'จากรายการที่ดูแลจริง' : 'From live supervised records' },
     { icon: CheckCircle2, label: isThai ? 'สถานะ closed' : 'Closed status', value: closed, detail: isThai ? 'จากรายการที่ดูแลจริง' : 'From live supervised records' },
     { icon: BriefcaseBusiness, label: isThai ? 'บริษัทในความดูแล' : 'Partner companies', value: companies, detail: isThai ? 'นับจากข้อมูลการฝึกงาน' : 'Counted from placement records' },
@@ -51,9 +51,9 @@ export function AdvisorDashboardOverview({
       <section className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <div className="relative flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <DashboardBadge tone="primary" label={isThai ? 'พื้นที่อาจารย์ที่ปรึกษา • ข้อมูลสด' : 'Advisor workspace • Live data'} />
+            <DashboardBadge tone="primary" label={isThai ? 'พื้นที่อาจารย์ที่ปรึกษา' : 'Advisor workspace'} />
             <h2 className="mt-5 max-w-3xl font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">{displayName || (isThai ? 'สวัสดีอาจารย์' : 'Welcome, advisor')}</h2>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">{isThai ? 'ติดตามนักศึกษาในความดูแล บริษัท ตำแหน่ง และช่วงการฝึกงานจากข้อมูลจริง' : 'Track supervised students, partner companies, positions, and internship periods from live records.'}</p>
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">{isThai ? 'ติดตามนักศึกษาในความดูแล บริษัท ตำแหน่ง และช่วงการฝึกงาน' : 'Track supervised students, partner companies, positions, and internship periods.'}</p>
             {profile.department ? <span className="mt-6 inline-flex items-center gap-2 rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-muted-foreground"><GraduationCap className="size-3.5" />{profile.department}</span> : null}
           </div>
         </div>
@@ -74,8 +74,8 @@ export function AdvisorDashboardOverview({
           </div>
         </DashboardPanel>
         <DashboardPanel className="min-w-0">
-          <DashboardPanelTitle title={isThai ? 'คิวงานที่ต้องดำเนินการ' : 'Actionable queues'} description={isThai ? 'เฉพาะคิวที่มี endpoint และข้อมูลจริงเท่านั้น' : 'Only queues backed by a live endpoint and records are shown.'} />
-          <div className="rounded-2xl border border-dashed border-border bg-muted/25 p-5 text-center"><p className="text-sm font-semibold text-foreground">{isThai ? 'ยังไม่มีคิวตรวจบันทึก นิเทศ หรือการสอบ' : 'No diary, visit, or examination queues'}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{isThai ? 'โมดูลเหล่านี้ยังไม่มี endpoint ที่ใช้งานได้' : 'These modules do not yet have a usable endpoint.'}</p></div>
+          <DashboardPanelTitle title={isThai ? 'คิวงานที่ต้องดำเนินการ' : 'Actionable queues'} description={isThai ? 'เฉพาะงานที่มีข้อมูลให้ดำเนินการ' : 'Only actionable work with available records is shown.'} />
+          <div className="rounded-2xl border border-dashed border-border bg-muted/25 p-5 text-center"><p className="text-sm font-semibold text-foreground">{isThai ? 'ยังไม่มีคิวตรวจบันทึก นิเทศ หรือการสอบ' : 'No diary, visit, or examination queues'}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{isThai ? 'ยังไม่มีงานที่ต้องดำเนินการในขณะนี้' : 'There is no actionable work at the moment.'}</p></div>
         </DashboardPanel>
       </div>
     </div>

@@ -131,7 +131,7 @@ export function AdminSystemConfigModule() {
       {feedback ? <div role="status" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">{feedback}</div> : null}
 
       <AdminPanel>
-        <AdminPanelTitle title={isThai ? 'ค่าระบบที่จัดเก็บ' : 'Stored system values'} description={settings?.updated_at ? `${isThai ? 'อัปเดตเมื่อ' : 'Updated at'} ${new Date(settings.updated_at).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}` : (isThai ? 'รอข้อมูลจาก API' : 'Awaiting live API data')} action={<ServerCog className="size-5 text-primary" />} />
+        <AdminPanelTitle title={isThai ? 'ค่าระบบที่จัดเก็บ' : 'Stored system values'} description={settings?.updated_at ? `${isThai ? 'อัปเดตเมื่อ' : 'Updated at'} ${new Date(settings.updated_at).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}` : (isThai ? 'รอข้อมูลเพิ่มเติม' : 'Awaiting information')} action={<ServerCog className="size-5 text-primary" />} />
         {loading ? (
           <div className="h-48 animate-pulse rounded-xl bg-muted/60" aria-label={isThai ? 'กำลังโหลด' : 'Loading'} />
         ) : (

@@ -153,8 +153,8 @@ async function capture<T>(
         typeof detail === 'string'
           ? detail
           : language === 'th'
-            ? `ไม่สามารถโหลด${key}จากระบบปัจจุบันได้`
-            : `Unable to load ${key} from the current backend.`,
+            ? `ไม่สามารถโหลด${key}ได้ กรุณาลองใหม่`
+            : `Unable to load ${key}. Please try again.`,
     }
   }
 }

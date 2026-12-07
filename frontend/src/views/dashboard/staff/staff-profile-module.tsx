@@ -33,8 +33,8 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
         title={isThai ? 'ข้อมูลเจ้าหน้าที่และความปลอดภัย' : 'Staff Profile & Security'}
         description={
           isThai
-            ? 'ข้อมูลบัญชีและสิทธิ์จาก /staffs/me และ /auth/me'
-            : 'Identity and permissions verified through /staffs/me and /auth/me.'
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
         }
       />
 
@@ -113,8 +113,8 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
             title={isThai ? 'สิทธิ์ของบัญชี' : 'Account permissions'}
             description={
               isThai
-                ? 'รายการจาก /auth/me ของเซสชันจริง'
-                : 'Live grants returned by /auth/me.'
+                ? 'สิทธิ์ที่ใช้งานอยู่ในบัญชีนี้'
+                : 'Permissions available to this account.'
             }
             action={<KeyRound className="size-5 text-primary" />}
           />
@@ -138,14 +138,14 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
             title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional staff data'}
             description={
               isThai
-                ? 'ยังไม่มี endpoint สำหรับรูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ'
-                : 'No endpoint currently exposes avatar, office, or sign-in history.'
+                ? 'ยังไม่มีข้อมูลรูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ'
+                : 'Avatar, office, and sign-in history details are not available.'
             }
           />
           <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
             {isThai
-              ? 'ข้อมูลเพิ่มเติม เช่น รูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมี endpoint ที่ตรวจสอบข้อมูลได้ และจะไม่ใช้ข้อมูลตัวอย่างจากต้นแบบ'
-              : 'Additional data such as avatar, office, or sign-in history will appear only when a verified endpoint is available; prototype identity data is not copied.'}
+              ? 'ข้อมูลเพิ่มเติม เช่น รูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ และจะไม่ใช้ข้อมูลตัวอย่างจากต้นแบบ'
+              : 'Additional data such as avatar, office, or sign-in history details will appear when available; prototype identity data is not copied.'}
           </div>
         </StaffPanel>
       </div>

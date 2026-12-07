@@ -152,7 +152,7 @@ export function StudentDiariesModule() {
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
         <StudentPanel className="min-w-0">
-          <StudentPanelTitle title={isThai ? 'บันทึกของฉัน' : 'My diaries'} description={isThai ? 'ข้อมูลจาก /students/me/diaries พร้อมผลตรวจและคำอธิบาย' : 'Loaded from /students/me/diaries with review details.'} action={<BookOpen className="size-5 text-primary" />} />
+          <StudentPanelTitle title={isThai ? 'บันทึกของฉัน' : 'My diaries'} description={isThai ? 'บันทึกของคุณพร้อมผลตรวจและคำอธิบายจากอาจารย์' : 'Your weekly submissions and advisor review details.'} action={<BookOpen className="size-5 text-primary" />} />
           {loading ? <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>{[0, 1].map((item) => <div key={item} className="h-32 animate-pulse rounded-xl bg-muted/60" />)}</div> : diaries.length === 0 && !loadError ? <StudentEmptyModule compact title={isThai ? 'ยังไม่มีบันทึกประจำสัปดาห์' : 'No weekly diaries yet'} description={isThai ? 'ส่งบันทึกสัปดาห์แรกจากแบบฟอร์มด้านข้าง' : 'Submit the first diary using the form beside this list.'} /> : (
             <DataTable caption={isThai ? 'บันทึกประจำสัปดาห์ของฉัน' : 'My weekly diaries'}>
               <thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'ช่วงวันที่' : 'Week'}</th><th className="px-4 py-3">{isThai ? 'งานที่ทำ' : 'Work'}</th><th className="px-4 py-3">{isThai ? 'ชั่วโมง' : 'Hours'}</th><th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th></tr></thead>

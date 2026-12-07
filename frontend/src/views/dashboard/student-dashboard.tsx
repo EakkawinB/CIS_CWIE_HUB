@@ -36,7 +36,6 @@ import {
   type StudentProfileResponseDto,
 } from '@/src/services/api'
 import {
-  getPhase2BErrorDetail,
   getStudentTimesheets,
   type TimesheetDto,
 } from '@/src/services/phase2b-api'
@@ -141,12 +140,12 @@ export function StudentDashboardView() {
     try {
       setTimesheets(await getStudentTimesheets())
     } catch (requestError) {
+      console.error('Student timesheets could not be loaded', requestError)
       setTimesheets([])
       setTimesheetsError(
-        getPhase2BErrorDetail(requestError) ??
-          (isThai
-            ? 'ไม่สามารถโหลดใบลงเวลาของนักศึกษาได้'
-            : 'Student timesheets could not be loaded.')
+        isThai
+          ? 'ไม่สามารถโหลดใบลงเวลาของนักศึกษาได้ กรุณาลองใหม่'
+          : 'Student timesheets could not be loaded. Please try again.'
       )
     } finally {
       setTimesheetsLoading(false)
@@ -189,8 +188,8 @@ export function StudentDashboardView() {
     } catch {
       setError(
         isThai
-          ? 'ไม่สามารถโหลดพื้นที่นักศึกษาได้ กรุณาตรวจสอบ API แล้วลองใหม่'
-          : 'The student workspace could not be loaded. Check the API connection and try again.'
+          ? 'ไม่สามารถโหลดพื้นที่นักศึกษาได้ กรุณาลองใหม่'
+          : 'The student workspace could not be loaded. Please try again.'
       )
     } finally {
       setLoading(false)
