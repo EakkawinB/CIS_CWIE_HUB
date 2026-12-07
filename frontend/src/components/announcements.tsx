@@ -9,6 +9,7 @@ export function Announcements() {
   const { language } = useLanguage()
   const t = getTranslation(language)
   const items = t.announcementsList
+  const loop = [...items, ...items]
 
   return (
     <section id="announcements" className="border-y border-border bg-surface py-20">
@@ -25,12 +26,12 @@ export function Announcements() {
           {t.announcements.viewAll} <ArrowUpRight className="size-4" />
         </a>
       </div>
-      <div className="mt-10 px-5">
-        <div className="mx-auto grid max-w-7xl gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((a, i) => (
+      <div className="group relative mt-10 overflow-hidden">
+        <div className="flex w-max gap-5 px-5 animate-marquee">
+          {loop.map((a, i) => (
             <article
               key={`${a.title}-${i}`}
-              className="rounded-2xl border border-border bg-background p-6"
+              className="w-80 shrink-0 rounded-2xl border border-border bg-background p-6"
             >
               <div className="flex items-center justify-between">
                 <span className="rounded-lg bg-primary/10 px-3 py-1 text-xs font-semibold text-primary">

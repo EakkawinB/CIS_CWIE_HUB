@@ -161,8 +161,17 @@
   75%  { color: #F0B4CC; }
   100% { color: #E7A8C2; }
 }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes marquee-reverse { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+.animate-marquee { animation: marquee 48s linear infinite; }
+.animate-marquee-reverse { animation: marquee-reverse 50s linear infinite; }
+.animate-marquee:hover, .animate-marquee-reverse:hover { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .animate-marquee, .animate-marquee-reverse {
+    animation: none !important;
+    transform: none !important;
+  }
   .dashboard-motion, .dashboard-motion * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
