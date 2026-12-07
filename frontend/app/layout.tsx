@@ -21,6 +21,20 @@ export const viewport: Viewport = {
   themeColor: '#7B1145',
 }
 
+const themeBootstrap = `
+(function () {
+  try {
+    var stored = localStorage.getItem('cwie_theme');
+    var theme = stored === 'light' || stored === 'dark'
+      ? stored
+      : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.colorScheme = theme;
+  } catch (error) {}
+})();
+`
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -31,7 +45,11 @@ export default function RootLayout({
       lang="en"
       className={`${_display.variable} ${_sans.variable} ${_thai.variable} bg-background`}
       data-scroll-behavior="smooth"
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
+      </head>
       <body className="font-sans antialiased">
         <LanguageProvider>
           <AuthProvider>

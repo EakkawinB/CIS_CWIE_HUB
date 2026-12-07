@@ -21,13 +21,13 @@ export function UpcomingEvents() {
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {events.map((e, i) => (
             <Reveal key={e.title} delay={i * 0.08}>
-              <article className="group h-full rounded-2xl border border-border bg-card p-6 transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/5">
+              <article className="group h-full rounded-2xl border border-border bg-card p-6 transition-colors hover:border-primary/40">
                 <div className="flex items-start justify-between">
-                  <div className="rounded-xl bg-primary px-3 py-2 text-center text-primary-foreground">
+                  <div className="rounded-lg bg-primary px-3 py-2 text-center text-primary-foreground">
                     <strong className="block text-2xl leading-none">{e.day}</strong>
-                    <span className="text-[10px] font-bold tracking-wide">{e.month}</span>
+                    <span className="text-xs font-bold tracking-wide">{e.month}</span>
                   </div>
-                  <span className="rounded-full bg-surface px-3 py-1 text-xs font-medium text-primary">
+                  <span className="rounded-lg bg-surface px-3 py-1 text-xs font-medium text-primary">
                     {e.label}
                   </span>
                 </div>
@@ -40,7 +40,7 @@ export function UpcomingEvents() {
                     <MapPin className="size-4" /> {e.place}
                   </p>
                 </div>
-                <button className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold transition group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
+                <button className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border px-4 py-2.5 text-sm font-semibold transition-colors group-hover:border-primary group-hover:bg-primary group-hover:text-primary-foreground">
                   {t.events.register} <ArrowRight className="size-4" />
                 </button>
               </article>

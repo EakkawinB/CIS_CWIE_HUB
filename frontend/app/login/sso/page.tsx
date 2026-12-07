@@ -97,7 +97,7 @@ export default function SsoCallbackPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface px-5 py-10">
-      <div className="w-full max-w-md rounded-3xl border border-border bg-background p-7 shadow-2xl shadow-primary/10 md:p-9">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-7 shadow-lg md:p-9">
         {errorMessage ? (
           <>
             <div className="flex size-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
@@ -111,7 +111,7 @@ export default function SsoCallbackPage() {
             </p>
             <Link
               href="/login"
-              className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+              className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
             >
               <ArrowLeft className="size-4" />
               {t.login.sso.backToLogin}

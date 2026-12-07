@@ -102,11 +102,6 @@ type AdminSummary = {
   users: number
   announcements: number
   auditLogs: number
-  connected: {
-    users: boolean
-    announcements: boolean
-    auditLogs: boolean
-  }
 }
 
 type AdminDashboardData = {
@@ -160,18 +155,13 @@ export function AdminDashboardView() {
           users: usersResult.data?.total ?? 0,
           announcements: announcementsResult.data?.total ?? 0,
           auditLogs: auditLogsResult.data?.total ?? 0,
-          connected: {
-            users: !usersResult.error,
-            announcements: !announcementsResult.error,
-            auditLogs: !auditLogsResult.error,
-          },
         },
       })
     } catch {
       setError(
         isThai
-          ? 'ไม่สามารถโหลดข้อมูลผู้ดูแลระบบได้ กรุณาตรวจสอบ API แล้วลองใหม่'
-          : 'The administration workspace could not be loaded. Check the API connection and try again.'
+          ? 'ไม่สามารถโหลดข้อมูลผู้ดูแลระบบได้ กรุณาลองใหม่'
+          : 'The administration workspace could not be loaded. Please try again.'
       )
     } finally {
       setLoading(false)

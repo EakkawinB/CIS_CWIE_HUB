@@ -503,10 +503,10 @@ export function DataTable({
   className?: string
 }) {
   return (
-    <div className={cn('overflow-x-auto rounded-xl border border-border', className)}>
+    <div className={cn('min-w-0 max-w-full overflow-x-auto rounded-xl border border-border', className)}>
       <table
         className={cn(
-          'w-full text-left text-xs',
+          'w-full min-w-max text-left text-xs',
           stickyHeader
             ? '[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-muted/95'
             : ''
@@ -531,7 +531,7 @@ export function DashboardPanel({
   return (
     <Element
       className={cn(
-        'dashboard-motion rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6',
+        'dashboard-motion min-w-0 max-w-full rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6',
         className
       )}
     >
@@ -675,13 +675,11 @@ export function DashboardDisabledInput({
 }
 
 export function DashboardEndpointError({
-  endpoint,
   message,
   onRetry,
   title,
   retryLabel,
 }: {
-  endpoint: string
   message?: string | null
   onRetry?: () => void
   title: string
@@ -697,7 +695,7 @@ export function DashboardEndpointError({
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold text-foreground">
-          {title} · <span className="font-mono text-xs">{endpoint}</span>
+          {title}
         </p>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">{message}</p>
       </div>

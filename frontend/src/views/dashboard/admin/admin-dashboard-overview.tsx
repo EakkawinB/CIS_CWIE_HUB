@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Bell,
   Building2,
-  Database,
   FileCheck2,
   GraduationCap,
   Megaphone,
@@ -19,13 +18,10 @@ import {
   DashboardPanelTitle,
   formatNumber,
 } from '@/components/dashboard/dashboard-primitives'
-import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
 import type { StatisticsOverviewDto } from '@/src/services/api'
 
 import type { AdminTab } from './admin-types'
-
-const formatConnection = createEnumFormatter('apiConnection')
 
 export function AdminDashboardOverview({
   statistics,
@@ -37,34 +33,18 @@ export function AdminDashboardOverview({
     users: number
     announcements: number
     auditLogs: number
-    connected: {
-      users: boolean
-      announcements: boolean
-      auditLogs: boolean
-    }
   }
   onNavigate: (tab: AdminTab) => void
 }) {
   const { language } = useLanguage()
   const isThai = language === 'th'
 
-  const endpointRows: Array<[string, string, boolean]> = [
-    ['GET /statistics/overview', isThai ? 'ภาพรวมสถิติระบบ' : 'System statistics', true],
-    ['GET /auth/me', isThai ? 'ตัวตนผู้ดูแล' : 'Administrator identity', true],
-    ['GET /admin/users', isThai ? 'รายชื่อผู้ใช้' : 'User directory', summary.connected.users],
-    ['GET /admin/rbac-matrix', isThai ? 'ตารางสิทธิ์' : 'RBAC matrix', true],
-    ['GET /admin/audit-logs', isThai ? 'บันทึกเหตุการณ์' : 'Audit logs', summary.connected.auditLogs],
-    ['GET /admin/announcements', isThai ? 'ประกาศระบบ' : 'Announcements', summary.connected.announcements],
-    ['GET /admin/settings', isThai ? 'การตั้งค่าระบบ' : 'System settings', true],
-    ['GET /admin/backups', isThai ? 'ชุดสำรองข้อมูล' : 'Backup snapshots', true],
-  ]
-
   const metrics = [
     {
       icon: Users,
       label: isThai ? 'นักศึกษาปีการศึกษาปัจจุบัน' : 'Current-year students',
       value: formatNumber(statistics.total_students, isThai ? 'th' : 'en'),
-      detail: isThai ? 'จาก /statistics/overview' : 'From /statistics/overview',
+      detail: isThai ? 'นักศึกษาในปีการศึกษาปัจจุบัน' : 'Students in the current academic year',
       tab: 'users' as AdminTab,
     },
     {
@@ -95,7 +75,7 @@ export function AdminDashboardOverview({
       <section className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <div className="relative flex flex-col gap-7 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-3xl">
-            <DashboardBadge tone="primary" label={isThai ? 'ศูนย์ควบคุมระบบ • ข้อมูลสด' : 'Control plane • Live data'} />
+            <DashboardBadge tone="primary" label={isThai ? 'พื้นที่ผู้ดูแลระบบ' : 'Administration workspace'} />
             <h2 className="mt-5 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {isThai
                 ? 'ระบบบริหารโครงสร้างพื้นฐาน CWIE Hub'
@@ -103,8 +83,8 @@ export function AdminDashboardOverview({
             </h2>
             <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">
               {isThai
-                ? 'ภาพรวมสำหรับผู้ดูแลระบบ โดยแสดงเฉพาะสถิติที่ยืนยันได้จาก API จริง'
-                : 'Administration overview restricted to metrics verified by live APIs.'}
+                ? 'ภาพรวมสำหรับผู้ดูแลระบบ โดยแสดงสถิติและงานที่ต้องดำเนินการ'
+                : 'Administration overview with key metrics and actionable work.'}
             </p>
           </div>
 
@@ -162,55 +142,15 @@ export function AdminDashboardOverview({
         })}
       </section>
 
-      <details className="group rounded-2xl border border-border bg-card">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-sm font-semibold text-foreground">
-          <span className="flex items-center gap-2">
-            <Database className="size-4 text-primary" />
-            {isThai ? 'รายละเอียดแหล่งข้อมูลผู้ดูแล' : 'Administrator data-source details'}
-          </span>
-          <span className="text-xs text-muted-foreground group-open:hidden">
-            {isThai ? 'แสดง' : 'Show'}
-          </span>
-          <span className="hidden text-xs text-muted-foreground group-open:inline">
-            {isThai ? 'ซ่อน' : 'Hide'}
-          </span>
-        </summary>
-        <div className="border-t border-border p-5">
-          <div className="overflow-hidden rounded-xl border border-border">
-            <div className="grid grid-cols-[minmax(0,1fr)_8rem] bg-muted/40 px-4 py-3 text-xs font-bold text-muted-foreground">
-              <span>Endpoint</span>
-              <span className="text-right">{isThai ? 'สถานะ' : 'Status'}</span>
-            </div>
-            <div className="divide-y divide-border">
-              {endpointRows.map(([endpoint, label, connected]) => (
-                <div
-                  key={endpoint}
-                  className="grid grid-cols-[minmax(0,1fr)_8rem] items-center px-4 py-4"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate font-mono text-xs font-semibold text-foreground">
-                      {endpoint}
-                    </p>
-                    <p className="mt-1 text-xs text-muted-foreground">{label}</p>
-                  </div>
-                  <DashboardBadge tone={connected ? 'success' : 'destructive'}
-                    className="justify-self-end" label={formatConnection(connected ? 'connected' : 'unavailable', language)} />
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </details>
-
       <DashboardPanel>
         <DashboardPanelTitle
-          title={isThai ? 'คิวงานผู้ดูแลจากข้อมูลจริง' : 'Live administration queues'}
+          title={isThai ? 'คิวงานผู้ดูแลระบบ' : 'Administration queues'}
           description={
             isThai
-              ? 'จำนวนย่อยจาก endpoint ผู้ดูแล ไม่มีค่าจำลองหรือสถานะประมาณการ'
-              : 'Counts come from live admin endpoints; no simulated values are shown.'
+              ? 'จำนวนงานในแต่ละหมวดของผู้ดูแลระบบ'
+              : 'Number of items in each administration queue.'
           }
-          action={<Database className="size-5 text-primary" />}
+          action={<ArrowUpRight className="size-5 text-primary" />}
         />
         <div className="grid gap-4 sm:grid-cols-3">
           {[

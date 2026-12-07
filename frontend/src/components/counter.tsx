@@ -1,6 +1,6 @@
 'use client'
 
-import { useInView } from 'motion/react'
+import { useInView, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState } from 'react'
 
 interface CounterProps {
@@ -13,12 +13,17 @@ export function Counter({ end, duration = 2.5, start = 0 }: CounterProps) {
   const ref = useRef<HTMLSpanElement>(null)
   const [count, setCount] = useState(start)
   const isInView = useInView(ref, { once: true, margin: '-100px' })
+  const shouldReduceMotion = useReducedMotion()
   const hasStarted = useRef(false)
 
   useEffect(() => {
     if (!isInView || hasStarted.current) return
 
     hasStarted.current = true
+    if (shouldReduceMotion) {
+      setCount(end)
+      return
+    }
     let animationFrameId: number
 
     const animate = (progress: number) => {
@@ -41,7 +46,7 @@ export function Counter({ end, duration = 2.5, start = 0 }: CounterProps) {
         cancelAnimationFrame(animationFrameId)
       }
     }
-  }, [isInView, end, duration, start])
+  }, [isInView, end, duration, start, shouldReduceMotion])
 
   return <span ref={ref}>{count}</span>
 }

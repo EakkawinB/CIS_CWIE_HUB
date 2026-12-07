@@ -128,8 +128,8 @@ export function AdvisorDashboardView() {
     } catch {
       setError(
         isThai
-          ? 'ไม่สามารถโหลดพื้นที่อาจารย์ที่ปรึกษาได้ กรุณาตรวจสอบ API แล้วลองใหม่'
-          : 'The advisor workspace could not be loaded. Check the API connection and try again.'
+          ? 'ไม่สามารถโหลดพื้นที่อาจารย์ที่ปรึกษาได้ กรุณาลองใหม่'
+          : 'The advisor workspace could not be loaded. Please try again.'
       )
     } finally {
       setLoading(false)

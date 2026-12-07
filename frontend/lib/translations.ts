@@ -2,6 +2,34 @@ export type Language = 'en' | 'th'
 
 export const translations = {
   en: {
+    authBoundary: {
+      loading: 'Checking your access…',
+      redirecting: 'Redirecting to login…',
+      accessDenied: 'You do not have permission to open this area.',
+      unauthorizedTitle: 'Access denied',
+      unauthorizedDescription: 'Your current role does not have access to this resource.',
+      backToDashboard: 'Back to dashboard',
+      backToHome: 'Back to home',
+      administratorHelp: 'If you believe this is an error, contact your administrator.',
+      loadingExperience: 'Loading your CWIE workspace…',
+      cooperativeEducationPlatform: 'Cooperative Education Platform',
+      sso: {
+        completing: 'Completing ICIT SSO sign in...',
+        wait: 'Verifying your KMUTNB account, please wait.',
+        failedTitle: 'ICIT SSO sign in failed',
+        backToLogin: 'Back to sign in',
+        errors: {
+          noAccount: 'This KMUTNB account is not registered in CIS CWIE Hub yet. Please contact the department staff.',
+          accessDenied: 'The sign in was cancelled or ICIT SSO denied the request.',
+          notConfigured: 'ICIT SSO is not configured yet. Please contact the system administrator.',
+          unavailable: 'ICIT SSO is unavailable right now. Please try again later.',
+          invalidState: 'The sign in session expired or could not be verified. Please start again.',
+          invalidResponse: 'ICIT SSO returned an incomplete response. Please try again.',
+          unknown: 'An unexpected error occurred during ICIT SSO sign in.',
+        },
+      },
+    },
+
     // Navigation
     nav: {
       announcements: 'Announcements',
@@ -70,7 +98,7 @@ export const translations = {
       gap: 'Gap',
       missing: 'Missing',
       keepWorking: 'Keep working hard. You will be ready soon.',
-      demoOnly: 'This checker is for demonstration only and does not connect to the university database.',
+      demoOnly: 'This checker is for demonstration only and does not create an application.',
       officialTitle: 'Official criteria',
       officialNote:
         'Registration requires GPAX 2.25 or higher and a transcript (PDF, JPG or PNG, up to 5 MB). Staff review every request before the account is activated.',
@@ -221,7 +249,7 @@ export const translations = {
           unknown: 'An unexpected error occurred during ICIT SSO sign in.',
         },
       },
-      
+
       // Error Messages
       errors: {
         fetchFailed: 'Failed to fetch',
@@ -393,6 +421,34 @@ export const translations = {
   },
 
   th: {
+    authBoundary: {
+      loading: 'กำลังตรวจสอบสิทธิ์การเข้าใช้งาน…',
+      redirecting: 'กำลังพาไปยังหน้าเข้าสู่ระบบ…',
+      accessDenied: 'บทบาทปัจจุบันของคุณไม่มีสิทธิ์เข้าใช้งานส่วนนี้',
+      unauthorizedTitle: 'ไม่มีสิทธิ์เข้าใช้งาน',
+      unauthorizedDescription: 'บทบาทปัจจุบันของคุณไม่มีสิทธิ์เข้าถึงทรัพยากรนี้',
+      backToDashboard: 'กลับไปหน้าควบคุม',
+      backToHome: 'กลับไปหน้าแรก',
+      administratorHelp: 'หากคุณเชื่อว่าเป็นข้อผิดพลาด โปรดติดต่อผู้ดูแลระบบ',
+      loadingExperience: 'กำลังโหลดพื้นที่ทำงาน CWIE…',
+      cooperativeEducationPlatform: 'ระบบการศึกษาร่วมหลักสูตร',
+      sso: {
+        completing: 'กำลังเข้าสู่ระบบด้วย ICIT SSO...',
+        wait: 'กำลังตรวจสอบบัญชี KMUTNB ของคุณ กรุณารอสักครู่',
+        failedTitle: 'เข้าสู่ระบบด้วย ICIT SSO ไม่สำเร็จ',
+        backToLogin: 'กลับไปเข้าสู่ระบบ',
+        errors: {
+          noAccount: 'บัญชี KMUTNB นี้ยังไม่ลงทะเบียนใน CIS CWIE Hub กรุณาติดต่อเจ้าหน้าที่ภาควิชา',
+          accessDenied: 'การเข้าถึงถูกยกเลิก หรือ ICIT SSO ไม่อนุมัติคำขอ',
+          notConfigured: 'ยังไม่ได้ตั้งค่า ICIT SSO กรุณาติดต่อผู้ดูแลระบบ',
+          unavailable: 'ICIT SSO ไม่พร้อมใช้งานในขณะนี้ กรุณาลองใหม่ภายหลัง',
+          invalidState: 'เซสชันการเข้าสู่ระบบหมดอายุหรือตรวจสอบไม่ผ่าน กรุณาเริ่มต้นใหม่',
+          invalidResponse: 'ICIT SSO ส่งข้อมูลกลับมาไม่ครบ กรุณาลองใหม่อีกครั้ง',
+          unknown: 'เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างเข้าสู่ระบบด้วย ICIT SSO',
+        },
+      },
+    },
+
     // Navigation
     nav: {
       announcements: 'ประกาศ',
@@ -612,7 +668,7 @@ export const translations = {
           unknown: 'เกิดข้อผิดพลาดที่ไม่คาดคิดระหว่างเข้าสู่ระบบด้วย ICIT SSO',
         },
       },
-      
+
       // Error Messages
       errors: {
         fetchFailed: 'ไม่สามารถเชื่อมต่อได้',

@@ -92,7 +92,7 @@ export function AdminAuditLogsModule() {
     <div id="admin-audit-logs-module" className="space-y-6">
       <AdminModuleHeader
         title={isThai ? 'บันทึกประวัติความปลอดภัยและการใช้งาน' : 'Security Audit Trail & Telemetry'}
-        description={isThai ? 'ค้นหา กรอง และส่งออก CSV จาก /admin/audit-logs' : 'Search, filter, and export live audit records from /admin/audit-logs.'}
+        description={isThai ? 'ค้นหา กรอง และส่งออก CSV จากบันทึกการใช้งานจริง' : 'Search, filter, and export live usage records.'}
         action={
           <div className="flex flex-wrap gap-2">
             <DashboardButton type="button" variant="outline" size="md" onClick={() => setFiltersOpen((open) => !open)} aria-expanded={filtersOpen}>
@@ -167,7 +167,7 @@ export function AdminAuditLogsModule() {
       {feedback ? <div role="status" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">{feedback}</div> : null}
 
       <AdminPanel>
-        <AdminPanelTitle title={isThai ? 'รายการเหตุการณ์' : 'Event records'} description={`${items.length} ${isThai ? 'รายการจาก /admin/audit-logs' : 'records from /admin/audit-logs'}`} action={<ShieldAlert className="size-5 text-primary" />} />
+        <AdminPanelTitle title={isThai ? 'รายการเหตุการณ์' : 'Event records'} description={`${items.length} ${isThai ? 'รายการเหตุการณ์จากบันทึกการใช้งานจริง' : 'live usage events'}`} action={<ShieldAlert className="size-5 text-primary" />} />
         {loading ? (
           <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
             {[0, 1, 2].map((item) => (
@@ -177,7 +177,12 @@ export function AdminAuditLogsModule() {
         ) : items.length === 0 && !error ? (
           <AdminEmptyModule compact title={isThai ? 'ไม่มี audit record' : 'No audit records'} description={isThai ? 'ปรับตัวกรองหรือรอเหตุการณ์จากระบบ' : 'Adjust the filters or wait for new system activity.'} />
         ) : (
-          <DataTable caption={isThai ? 'รายการเหตุการณ์' : 'Audit events'} stickyHeader>
+          <>
+            <p className="mb-3 text-xs text-muted-foreground md:hidden">
+              {isThai ? 'เลื่อนตารางแนวนอนเพื่อดูข้อมูลทั้งหมด' : 'Scroll the table horizontally to view all fields.'}
+            </p>
+            <div className="hidden md:block">
+              <DataTable caption={isThai ? 'รายการเหตุการณ์' : 'Audit events'} stickyHeader>
             <thead className="bg-muted/40 text-xs font-bold text-muted-foreground">
               <tr>
                 <th className="px-4 py-3">{isThai ? 'เวลา' : 'Time'}</th>
@@ -212,7 +217,28 @@ export function AdminAuditLogsModule() {
                 </tr>
               ))}
             </tbody>
-          </DataTable>
+              </DataTable>
+            </div>
+            <div className="grid gap-3 md:hidden">
+              {items.map((item) => (
+                <article key={item.audit_id} className="rounded-xl border border-border bg-card p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">{item.action_code}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{new Date(item.created_at).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}</p>
+                    </div>
+                    <DashboardBadge tone={item.status === 'success' ? 'success' : 'destructive'} label={formatAuditStatus(item.status, language)} />
+                  </div>
+                  <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
+                    <div><dt className="font-semibold text-muted-foreground">{isThai ? 'ผู้ใช้ / บทบาท' : 'Actor / role'}</dt><dd className="mt-1 break-words text-foreground">{item.actor_user_id ?? '—'}{item.actor_role ? ` · ${item.actor_role}` : ''}</dd></div>
+                    <div><dt className="font-semibold text-muted-foreground">{isThai ? 'เป้าหมาย' : 'Target'}</dt><dd className="mt-1 break-words text-foreground">{item.target_type ?? '—'}{item.target_id ? ` · ${item.target_id}` : ''}</dd></div>
+                    <div><dt className="font-semibold text-muted-foreground">IP</dt><dd className="mt-1 break-words text-foreground">{item.ip ?? '—'}</dd></div>
+                    <div className="sm:col-span-2"><dt className="font-semibold text-muted-foreground">{isThai ? 'รายละเอียด' : 'Details'}</dt><dd className="mt-1 break-words text-foreground">{item.details ? JSON.stringify(item.details) : '—'}</dd></div>
+                  </dl>
+                </article>
+              ))}
+            </div>
+          </>
         )}
       </AdminPanel>
     </div>

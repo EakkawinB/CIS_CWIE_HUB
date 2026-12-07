@@ -2,10 +2,10 @@
 
 import {
   BadgeCheck,
-  Edit3,
   GraduationCap,
   Mail,
   Phone,
+  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
@@ -13,8 +13,6 @@ import { useLanguage } from '@/lib/language-context'
 import type { AdvisorProfileResponseDto } from '@/src/services/api'
 
 import {
-  AdvisorDisabledButton,
-  AdvisorEmptyModule,
   AdvisorModuleHeader,
   AdvisorPanel,
   AdvisorPanelTitle,
@@ -34,19 +32,11 @@ export function AdvisorProfileModule({
   return (
     <div id="advisor-profile-module" className="max-w-5xl space-y-6">
       <AdvisorModuleHeader
-        title={isThai ? 'ข้อมูลอาจารย์ที่ปรึกษา' : 'Advisor Profile'}
+        title={isThai ? 'ข้อมูลอาจารย์ที่ปรึกษา' : 'Advisor Profile & Security'}
         description={
           isThai
-            ? 'ข้อมูลตัวตนและโปรไฟล์ที่ยืนยันจาก /advisors/me'
-            : 'Identity and profile information verified through /advisors/me.'
-        }
-        action={
-          <AdvisorDisabledButton
-            title={isThai ? 'ยังไม่มี endpoint อัปเดตโปรไฟล์อาจารย์' : 'No advisor profile update endpoint'}
-          >
-            <Edit3 className="size-4" />
-            {isThai ? 'แก้ไขโปรไฟล์' : 'Edit profile'}
-          </AdvisorDisabledButton>
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
         }
       />
 
@@ -57,10 +47,10 @@ export function AdvisorProfileModule({
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
                 {isThai ? 'อาจารย์ที่ปรึกษา' : 'Advisor'}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
                 <BadgeCheck className="size-3.5" />
                 {isThai ? 'ข้อมูลยืนยันแล้ว' : 'Verified record'}
               </span>
@@ -106,7 +96,7 @@ export function AdvisorProfileModule({
               >
                 <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
                     {field.label}
                   </p>
                   <p className="mt-1 break-words font-mono text-xs font-semibold text-foreground">
@@ -119,25 +109,23 @@ export function AdvisorProfileModule({
         </div>
       </AdvisorPanel>
 
-      <AdvisorPanel>
-        <AdvisorPanelTitle
-          title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional advisor data'}
-          description={
-            isThai
-              ? 'ยังไม่มี endpoint สำหรับห้องทำงาน ความเชี่ยวชาญ และประวัติการเข้าสู่ระบบ'
-              : 'No endpoint currently exposes office room, research specialties, or login history.'
-          }
-        />
-        <AdvisorEmptyModule
-          compact
-          title={isThai ? 'รอข้อมูลอาจารย์เพิ่มเติม' : 'Additional advisor data awaits Phase 2'}
-          description={
-            isThai
-              ? 'ไม่มีข้อมูลส่วนตัวจำลองจากต้นแบบแสดงในหน้านี้'
-              : 'No reference identity or specialty data is copied into this workspace.'
-          }
-        />
-      </AdvisorPanel>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <AdvisorPanel>
+          <AdvisorPanelTitle
+            title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional advisor data'}
+            description={
+              isThai
+                ? 'ยังไม่มีข้อมูลห้องทำงาน ความเชี่ยวชาญ และประวัติการเข้าสู่ระบบ'
+                : 'Office, research specialty, and sign-in history details are not available.'
+            }
+          />
+          <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
+            {isThai
+              ? 'ข้อมูลเพิ่มเติม เช่น ห้องทำงาน ความเชี่ยวชาญ หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ และจะไม่ใช้ข้อมูลส่วนตัวจากต้นแบบ'
+              : 'Additional data such as office, research specialty, or sign-in history details will appear when available; prototype identity data is not copied.'}
+          </div>
+        </AdvisorPanel>
+      </div>
     </div>
   )
 }

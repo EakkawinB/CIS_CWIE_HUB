@@ -189,7 +189,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
         title={isThai ? 'ผู้ใช้งานและสิทธิ์การเข้าถึง (RBAC)' : 'Users & Access (RBAC)'}
         description={
           isThai
-            ? 'ค้นหา กรอง เปลี่ยนสถานะบัญชี และยกเลิก OTP จาก API ผู้ดูแลจริง'
+            ? 'ค้นหา กรอง เปลี่ยนสถานะบัญชี และยกเลิก OTP ของผู้ใช้'
             : 'Search, filter, suspend/activate accounts, and reset OTP through the live admin API.'
         }
         action={
@@ -292,7 +292,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
           <AdminPanel>
             <AdminPanelTitle
               title={isThai ? 'รายชื่อบัญชีผู้ใช้' : 'User accounts'}
-              description={`${users.length} ${isThai ? 'รายการจาก /admin/users' : 'records from /admin/users'}`}
+              description={`${users.length} ${isThai ? 'รายการผู้ใช้จากระบบจริง' : 'live user accounts'}`}
             />
             {loading ? (
               <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
@@ -378,7 +378,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
         <AdminPanel>
           <AdminPanelTitle
             title={isThai ? 'ตารางสิทธิ์ตามบทบาท' : 'Role permissions matrix'}
-            description={`${roles.length} ${isThai ? 'บทบาทจาก /admin/rbac-matrix' : 'roles from /admin/rbac-matrix'}`}
+            description={`${roles.length} ${isThai ? 'บทบาทจากตารางสิทธิ์จริง' : 'live permission roles'}`}
             action={<ShieldCheck className="size-5 text-primary" />}
           />
           {loading ? (
@@ -388,7 +388,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
               ))}
             </div>
           ) : roles.length === 0 && !error ? (
-            <AdminEmptyModule title={isThai ? 'ไม่มีข้อมูลตารางสิทธิ์' : 'No RBAC matrix data'} description={isThai ? 'ตารางสิทธิ์จะโหลดจาก API ผู้ดูแล' : 'The matrix will load from the live admin API.'} />
+            <AdminEmptyModule title={isThai ? 'ไม่มีข้อมูลตารางสิทธิ์' : 'No RBAC matrix data'} description={isThai ? 'ตารางสิทธิ์จะแสดงเมื่อมีข้อมูล' : 'The permission matrix will appear when available.'} />
           ) : (
             <div className="space-y-3">
               {roles.map((item) => (

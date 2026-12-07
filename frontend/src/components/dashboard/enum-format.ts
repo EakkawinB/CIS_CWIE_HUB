@@ -77,6 +77,71 @@ export const enumFormatters: EnumRegistry = {
     },
     fallback: identityFallback,
   },
+  positionStatus: {
+    values: {
+      all: { en: 'All statuses', th: 'ทุกสถานะ' },
+      open: { en: 'Open', th: 'เปิดรับ' },
+      closed: { en: 'Closed', th: 'ปิดรับ' },
+    },
+    fallback: identityFallback,
+  },
+  internshipStatus: {
+    values: {
+      pending: { en: 'Pending', th: 'รอดำเนินการ' },
+      applied: { en: 'Applied', th: 'ยื่นใบสมัคร' },
+      interview_scheduled: { en: 'Interview scheduled', th: 'นัดสัมภาษณ์แล้ว' },
+      waiting_result: { en: 'Waiting for result', th: 'รอผล' },
+      accepted: { en: 'Accepted', th: 'ตอบรับแล้ว' },
+      placed: { en: 'Placed', th: 'เข้าฝึกงานแล้ว' },
+      closed: { en: 'Closed', th: 'ปิด' },
+    },
+    fallback: identityFallback,
+  },
+  applicationStatus: {
+    values: {
+      applied: { en: 'Applied', th: 'ยื่นใบสมัคร' },
+      interview_scheduled: { en: 'Interview scheduled', th: 'นัดสัมภาษณ์แล้ว' },
+      waiting_result: { en: 'Waiting for result', th: 'รอผล' },
+      accepted: { en: 'Accepted', th: 'ตอบรับแล้ว' },
+      rejected: { en: 'Rejected', th: 'ปฏิเสธแล้ว' },
+    },
+    fallback: identityFallback,
+  },
+  timesheetStatus: {
+    values: {
+      pending: { en: 'Pending review', th: 'รอตรวจ' },
+      approved: { en: 'Approved', th: 'อนุมัติแล้ว' },
+      rejected: { en: 'Revision requested', th: 'ส่งแก้ไข' },
+    },
+    fallback: identityFallback,
+  },
+  weeklyDiaryStatus: {
+    values: {
+      pending: { en: 'Pending review', th: 'รอตรวจ' },
+      approved: { en: 'Approved', th: 'อนุมัติแล้ว' },
+      rejected: { en: 'Revision requested', th: 'ส่งแก้ไข' },
+    },
+    fallback: identityFallback,
+  },
+  examinationStatus: {
+    values: {
+      scheduled: { en: 'Scheduled', th: 'กำหนดแล้ว' },
+      completed: { en: 'Completed', th: 'เสร็จสิ้นแล้ว' },
+      cancelled: { en: 'Cancelled', th: 'ยกเลิกแล้ว' },
+    },
+    fallback: identityFallback,
+  },
+  documentStatus: {
+    values: {
+      pending: { en: 'Pending', th: 'รอตรวจ' },
+      approved: { en: 'Approved', th: 'อนุมัติแล้ว' },
+      rejected: { en: 'Rejected', th: 'ไม่ผ่าน' },
+      uploaded: { en: 'Uploaded', th: 'อัปโหลดแล้ว' },
+      verified: { en: 'Verified', th: 'ยืนยันแล้ว' },
+      active: { en: 'Active', th: 'ใช้งานอยู่' },
+    },
+    fallback: identityFallback,
+  },
 }
 
 export function formatEnumValue(

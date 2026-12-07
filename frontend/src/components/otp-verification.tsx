@@ -256,18 +256,22 @@ export function OTPVerificationModal({
         if (value && typeof value === 'object' && key in (value as Record<string, unknown>)) {
           value = (value as Record<string, unknown>)[key]
         } else {
-          return error.detail || t.login.errors.unknownError
+          console.error('OTP verification failed', error)
+          return t.login.errors.unknownError
         }
       }
       if (typeof value === 'string') return value
-      return error.detail || t.login.errors.unknownError
+      console.error('OTP verification failed', error)
+      return t.login.errors.unknownError
     }
 
     if (error instanceof ApiError) {
-      return error.detail || t.login.errors.unknownError
+      console.error('OTP verification failed', error)
+      return t.login.errors.unknownError
     }
     if (error instanceof Error) {
-      return error.message
+      console.error('OTP verification failed', error)
+      return t.login.errors.unknownError
     }
     return t.login.errors.unknownError
   }
@@ -331,7 +335,7 @@ export function OTPVerificationModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm"
+            className="fixed inset-0 z-40 bg-foreground/50 backdrop-blur-sm"
             onClick={handleBackdropClick}
           />
 
@@ -344,7 +348,7 @@ export function OTPVerificationModal({
             className="fixed inset-0 z-50 flex items-center justify-center px-4 pointer-events-none"
           >
             <div
-              className="w-full max-w-md rounded-3xl bg-background border border-border shadow-2xl shadow-primary/10 pointer-events-auto"
+              className="pointer-events-auto w-full max-w-md rounded-2xl border border-border bg-card shadow-lg"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Close Button */}
@@ -409,7 +413,7 @@ export function OTPVerificationModal({
                       initial={{ opacity: 0, y: -10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
-                      className="mb-6 flex items-start gap-3 rounded-xl bg-green-500/10 p-3 text-sm text-green-600"
+                      className="mb-6 flex items-start gap-3 rounded-xl bg-success/10 p-3 text-sm text-success"
                     >
                       <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
                       <p>{successMessage}</p>
@@ -452,7 +456,7 @@ export function OTPVerificationModal({
                 <button
                   onClick={handleVerify}
                   disabled={!isComplete || isVerifying || isResending}
-                  className="w-full h-12 rounded-xl bg-primary text-sm md:text-base font-semibold text-primary-foreground transition-all duration-200 hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mb-4"
+                  className="mb-4 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-semibold text-primary-foreground transition-all duration-200 hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isVerifying ? (
                     <>
@@ -488,7 +492,7 @@ export function OTPVerificationModal({
                 <button
                   onClick={onBackToLogin}
                   disabled={isVerifying || isResending}
-                  className="w-full h-11 rounded-xl border-2 border-border bg-background text-sm md:text-base font-semibold text-foreground transition-all duration-200 hover:bg-accent disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="h-10 w-full rounded-lg border border-border bg-card text-sm font-semibold text-foreground transition-all duration-200 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {tModal.backToLogin}
                 </button>

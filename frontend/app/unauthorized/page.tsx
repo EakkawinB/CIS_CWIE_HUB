@@ -1,75 +1,65 @@
 'use client'
 
-import { motion } from 'motion/react'
+import { motion, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
-import { Shield, ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Shield } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
+import { useLanguage } from '@/lib/language-context'
+import { getTranslation } from '@/lib/translations'
 import { homeRouteForRole } from '@/lib/rbac'
 
 export default function UnauthorizedPage() {
   const { user, isAuthenticated } = useAuth()
-  // RBAC: send the user back to the area their own role can open so the
-  // "back" action never loops back into this page.
+  const { language } = useLanguage()
+  const t = getTranslation(language)
+  const reduceMotion = useReducedMotion()
   const homeRoute = isAuthenticated ? homeRouteForRole(user?.role) : '/login'
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
+    <motion.main
+      initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-      className="min-h-screen bg-linear-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4"
+      transition={{ duration: reduceMotion ? 0 : 0.25 }}
+      className="flex min-h-screen items-center justify-center bg-surface px-5 py-10 text-foreground"
     >
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="w-full max-w-md"
+        transition={{ duration: reduceMotion ? 0 : 0.25 }}
+        className="w-full max-w-md rounded-2xl border border-border bg-card p-7 text-center shadow-lg md:p-9"
       >
-        <div className="rounded-3xl border border-border bg-background p-8 text-center shadow-2xl shadow-primary/10">
-          {/* Icon */}
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.2, type: 'spring' }}
-            className="flex size-20 items-center justify-center rounded-2xl bg-destructive/10 text-destructive mx-auto mb-6"
-          >
-            <Shield className="size-10" />
-          </motion.div>
-
-          {/* Content */}
-          <h1 className="font-display text-3xl font-bold text-foreground mb-2">
-            Access Denied
-          </h1>
-
-          <p className="text-muted-foreground mb-6">
-            You don't have permission to access this resource. Your current role may not have access to this area.
-          </p>
-
-          {/* Action Buttons */}
-          <div className="space-y-3">
-            <Link
-              href={homeRoute}
-              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-primary text-primary-foreground font-semibold transition hover:opacity-90"
-            >
-              <ArrowLeft className="size-4" />
-              Back to Dashboard
-            </Link>
-
-            <Link
-              href="/"
-              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl border border-border text-foreground font-semibold transition hover:bg-surface"
-            >
-              <ArrowLeft className="size-4" />
-              Back to Home
-            </Link>
-          </div>
-
-          {/* Help Text */}
-          <p className="mt-6 text-xs text-muted-foreground">
-            If you believe this is an error, please contact your administrator.
-          </p>
+        <div className="mx-auto grid size-14 place-items-center rounded-xl bg-destructive/10 text-destructive">
+          <Shield className="size-7" />
         </div>
+
+        <h1 className="mt-5 font-display text-2xl font-bold text-foreground">
+          {t.authBoundary.unauthorizedTitle}
+        </h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          {t.authBoundary.unauthorizedDescription}
+        </p>
+
+        <div className="mt-6 grid gap-3">
+          <Link
+            href={homeRoute}
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+          >
+            <ArrowLeft className="size-4" />
+            {t.authBoundary.backToDashboard}
+          </Link>
+          <Link
+            href="/"
+            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-foreground transition hover:bg-muted"
+          >
+            <ArrowLeft className="size-4" />
+            {t.authBoundary.backToHome}
+          </Link>
+        </div>
+
+        <p className="mt-6 text-xs leading-5 text-muted-foreground">
+          {t.authBoundary.administratorHelp}
+        </p>
       </motion.div>
-    </motion.div>
+    </motion.main>
   )
 }

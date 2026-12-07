@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react'
 import {
   CheckCircle2,
   CircleAlert,
@@ -19,6 +19,7 @@ export function EligibilityChecker() {
   const [result, setResult] = useState<'pass' | 'fail' | null>(null)
   const { language } = useLanguage()
   const t = getTranslation(language)
+  const shouldReduceMotion = useReducedMotion()
 
   // Project requirement: GPAX 2.25 is the minimum for a CWIE registration request.
   const MIN_GPAX = 2.25
@@ -42,7 +43,7 @@ export function EligibilityChecker() {
           description={t.eligibility.description}
         />
 
-        <div className="mt-12 grid overflow-hidden rounded-3xl border border-primary-foreground/20 bg-background text-foreground shadow-2xl lg:grid-cols-[.8fr_1.2fr]">
+        <div className="mt-12 grid overflow-hidden rounded-3xl border border-primary-foreground/20 bg-background text-foreground lg:grid-cols-[.8fr_1.2fr]">
           {/* Left Column - Requirements */}
           <div className="bg-surface p-7 md:p-10">
             <GraduationCap className="size-9 text-primary" />
@@ -54,17 +55,17 @@ export function EligibilityChecker() {
             </p>
 
             <div className="mt-8 flex flex-col gap-3">
-              <div className="flex items-center justify-between rounded-xl border border-border bg-background p-4">
+              <div className="flex items-center justify-between rounded-2xl border border-border bg-background p-4">
                 <span className="text-sm">{t.eligibility.gpa}</span>
                 <strong className="text-primary">≥ {MIN_GPAX.toFixed(2)}</strong>
               </div>
-              <div className="flex items-center justify-between rounded-xl border border-border bg-background p-4">
+              <div className="flex items-center justify-between rounded-2xl border border-border bg-background p-4">
                 <span className="text-sm">{t.eligibility.credits}</span>
                 <strong className="text-primary">≥ {MIN_CREDITS}</strong>
               </div>
             </div>
 
-            <div className="mt-6 rounded-xl border border-border bg-background p-4">
+            <div className="mt-6 rounded-2xl border border-border bg-background p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-primary">
                 {t.eligibility.officialTitle}
               </p>
@@ -95,7 +96,7 @@ export function EligibilityChecker() {
                     setResult(null)
                   }}
                   placeholder={t.eligibility.gpaPlaceholder}
-                  className="h-12 rounded-xl border border-input bg-background px-4 font-normal outline-none focus:ring-2 focus:ring-ring"
+                  className="h-12 rounded-lg border border-input bg-background px-4 font-normal outline-none focus:ring-2 focus:ring-ring"
                 />
               </label>
 
@@ -112,12 +113,12 @@ export function EligibilityChecker() {
                     setResult(null)
                   }}
                   placeholder={t.eligibility.creditsPlaceholder}
-                  className="h-12 rounded-xl border border-input bg-background px-4 font-normal outline-none focus:ring-2 focus:ring-ring"
+                  className="h-12 rounded-lg border border-input bg-background px-4 font-normal outline-none focus:ring-2 focus:ring-ring"
                 />
               </label>
 
               {/* Submit Button */}
-              <button className="h-12 rounded-xl bg-primary px-5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 sm:col-span-2">
+              <button className="h-12 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:opacity-90 sm:col-span-2">
                 {t.eligibility.verify}
               </button>
             </form>
@@ -127,9 +128,10 @@ export function EligibilityChecker() {
               {result && (
                 <motion.div
                   key={result}
-                  initial={{ opacity: 0, scale: 0.97, y: 8 }}
+                  initial={shouldReduceMotion ? false : { opacity: 0 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0 }}
+                  transition={{ duration: shouldReduceMotion ? 0 : 0.25 }}
                   className={`mt-6 rounded-2xl border p-5 ${
                     result === 'pass'
                       ? 'border-primary/30 bg-primary/5'
@@ -172,7 +174,7 @@ export function EligibilityChecker() {
                         </Link>
                         <Link
                           href="/login?mode=register"
-                          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
+                          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:opacity-90"
                         >
                           {t.nav.register}
                         </Link>

@@ -2,7 +2,7 @@
 
 import {
   BadgeCheck,
-  Edit3,
+  KeyRound,
   Mail,
   Phone,
   ShieldCheck,
@@ -13,8 +13,6 @@ import { useLanguage } from '@/lib/language-context'
 import type { StaffProfileResponseDto } from '@/src/services/api'
 
 import {
-  StaffDisabledButton,
-  StaffEmptyModule,
   StaffModuleHeader,
   StaffPanel,
   StaffPanelTitle,
@@ -32,19 +30,11 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
   return (
     <div id="staff-profile-module" className="max-w-5xl space-y-6">
       <StaffModuleHeader
-        title={isThai ? 'ข้อมูลเจ้าหน้าที่' : 'Staff Profile'}
+        title={isThai ? 'ข้อมูลเจ้าหน้าที่และความปลอดภัย' : 'Staff Profile & Security'}
         description={
           isThai
-            ? 'ข้อมูลบัญชีและโปรไฟล์ที่ยืนยันจาก /staffs/me'
-            : 'Account and profile information verified through /staffs/me.'
-        }
-        action={
-          <StaffDisabledButton
-            title={isThai ? 'ยังไม่มี endpoint อัปเดตโปรไฟล์' : 'No staff profile update endpoint'}
-          >
-            <Edit3 className="size-4" />
-            {isThai ? 'แก้ไขโปรไฟล์' : 'Edit profile'}
-          </StaffDisabledButton>
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
         }
       />
 
@@ -55,10 +45,10 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
                 Staff
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
                 <BadgeCheck className="size-3.5" />
                 {isThai ? 'ข้อมูลยืนยันแล้ว' : 'Verified record'}
               </span>
@@ -104,7 +94,7 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
               >
                 <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
                     {field.label}
                   </p>
                   <p className="mt-1 break-words font-mono text-xs font-semibold text-foreground">
@@ -117,25 +107,23 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
         </div>
       </StaffPanel>
 
-      <StaffPanel>
-        <StaffPanelTitle
-          title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional staff data'}
-          description={
-            isThai
-              ? 'ยังไม่มี endpoint สำหรับรูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ'
-              : 'No endpoint currently exposes avatar, office, or sign-in history.'
-          }
-        />
-        <StaffEmptyModule
-          compact
-          title={isThai ? 'รอข้อมูลเจ้าหน้าที่เพิ่มเติม' : 'Additional staff data awaits Phase 2'}
-          description={
-            isThai
-              ? 'ไม่มีข้อมูลตัวอย่างจากต้นแบบถูกนำมาใช้'
-              : 'No prototype identity or employment data is copied into this workspace.'
-          }
-        />
-      </StaffPanel>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <StaffPanel>
+          <StaffPanelTitle
+            title={isThai ? 'ข้อมูลเพิ่มเติม' : 'Additional staff data'}
+            description={
+              isThai
+                ? 'ยังไม่มีข้อมูลรูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ'
+                : 'Avatar, office, and sign-in history details are not available.'
+            }
+          />
+          <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
+            {isThai
+              ? 'ข้อมูลเพิ่มเติม เช่น รูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ และจะไม่ใช้ข้อมูลตัวอย่างจากต้นแบบ'
+              : 'Additional data such as avatar, office, or sign-in history details will appear when available; prototype identity data is not copied.'}
+          </div>
+        </StaffPanel>
+      </div>
     </div>
   )
 }

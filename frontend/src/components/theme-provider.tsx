@@ -40,6 +40,7 @@ function prefersDark(): boolean {
 function applyTheme(theme: Theme) {
   const root = document.documentElement
   root.classList.toggle('dark', theme === 'dark')
+  root.dataset.theme = theme
   root.style.colorScheme = theme
 }
 
@@ -51,6 +52,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const initial = readStoredTheme() ?? (prefersDark() ? 'dark' : 'light')
     setThemeState(initial)
     applyTheme(initial)
+    document.documentElement.dataset.theme = initial
   }, [])
 
   // Follow the OS while the visitor has not picked a theme explicitly.

@@ -2,10 +2,10 @@
 
 import {
   BadgeCheck,
-  Edit3,
   FileText,
   Mail,
   Phone,
+  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
@@ -16,12 +16,18 @@ import type {
 } from '@/src/services/api'
 
 import {
-  StudentDisabledButton,
+  DashboardBadge,
+} from '@/components/dashboard/dashboard-primitives'
+import { createEnumFormatter } from '@/components/dashboard/enum-format'
+
+import {
   StudentEmptyModule,
   StudentModuleHeader,
   StudentPanel,
   StudentPanelTitle,
 } from './student-module-primitives'
+
+const formatDocumentStatus = createEnumFormatter('documentStatus')
 
 export function StudentProfileModule({
   profile,
@@ -55,19 +61,13 @@ export function StudentProfileModule({
   return (
     <div id="student-profile-module" className="max-w-5xl space-y-6">
       <StudentModuleHeader
-        title={isThai ? 'ข้อมูลส่วนตัวนักศึกษา' : 'Student Profile'}
+        title={
+          isThai ? 'ข้อมูลส่วนตัวนักศึกษา' : 'Student Profile & Security'
+        }
         description={
           isThai
-            ? 'ข้อมูลบัญชีและโปรไฟล์ที่ยืนยันจาก /students/me'
-            : 'Account and profile information verified through /students/me.'
-        }
-        action={
-          <StudentDisabledButton
-            title={isThai ? 'ยังไม่มี endpoint อัปเดตโปรไฟล์' : 'No student profile update endpoint'}
-          >
-            <Edit3 className="size-4" />
-            {isThai ? 'แก้ไขโปรไฟล์' : 'Edit profile'}
-          </StudentDisabledButton>
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
         }
       />
 
@@ -78,10 +78,10 @@ export function StudentProfileModule({
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
                 {isThai ? 'นักศึกษา' : 'Student'}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
                 <BadgeCheck className="size-3.5" />
                 {isThai ? 'ข้อมูลยืนยันแล้ว' : 'Verified record'}
               </span>
@@ -131,7 +131,7 @@ export function StudentProfileModule({
               >
                 <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
                     {field.label}
                   </p>
                   <p className="mt-1 break-words font-mono text-xs font-semibold text-foreground">
@@ -142,53 +142,62 @@ export function StudentProfileModule({
             )
           })}
         </div>
-
-        <div className="mt-4 border-t border-border pt-4">
-          <p className="text-xs text-muted-foreground">
-            {isThai ? 'ความครบถ้วนข้อมูลโปรไฟล์:' : 'Profile completeness:'}{' '}
-            <span className="font-display text-lg font-bold text-primary">
-              {completion}%
-            </span>
-          </p>
-        </div>
       </StudentPanel>
 
-      <StudentPanel>
-        <StudentPanelTitle
-          title={isThai ? 'Resume' : 'Resume'}
-          description={
-            isThai
-              ? 'สถานะจาก /documents/resume/me'
-              : 'Status from /documents/resume/me.'
-          }
-          action={<FileText className="size-5 text-primary" />}
-        />
-        {resume ? (
-          <div className="rounded-xl border border-border bg-muted/35 p-4">
-            <p className="text-sm font-semibold text-foreground">
-              {resume.document_type || 'resume'}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {resume.status} ·{' '}
-              {resume.uploaded_at
-                ? new Date(resume.uploaded_at).toLocaleDateString(
-                    isThai ? 'th-TH' : 'en-GB'
-                  )
-                : '—'}
-            </p>
-          </div>
-        ) : (
-          <StudentEmptyModule
-            compact
-            title={isThai ? 'ยังไม่มี Resume' : 'No resume found'}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <StudentPanel>
+          <StudentPanelTitle
+            title={isThai ? 'Resume' : 'Resume'}
             description={
               isThai
-                ? 'สามารถเพิ่ม Resume ได้ในโมดูลเอกสาร'
-                : 'A resume can be added from the Documents module.'
+                ? 'สถานะ Resume ปัจจุบัน'
+                : 'Current resume status.'
             }
+            action={<FileText className="size-5 text-primary" />}
           />
-        )}
-      </StudentPanel>
+          {resume ? (
+            <div className="rounded-xl border border-border bg-muted/35 p-4">
+              <p className="text-sm font-semibold text-foreground">
+                {resume.document_type || 'resume'}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {formatDocumentStatus(resume.status, language)} ·{' '}
+                {resume.uploaded_at
+                  ? new Date(resume.uploaded_at).toLocaleDateString(
+                      isThai ? 'th-TH' : 'en-GB'
+                    )
+                  : '—'}
+              </p>
+            </div>
+          ) : (
+            <StudentEmptyModule
+              compact
+              title={isThai ? 'ยังไม่มี Resume' : 'No resume found'}
+              description={
+                isThai
+                  ? 'สามารถเพิ่ม Resume ได้ในโมดูลเอกสาร'
+                  : 'A resume can be added from the Documents module.'
+              }
+            />
+          )}
+        </StudentPanel>
+
+        <StudentPanel>
+          <div className="mt-4 border-t border-border pt-4">
+            <p className="text-xs text-muted-foreground">
+              {isThai ? 'ความครบถ้วนข้อมูลโปรไฟล์:' : 'Profile completeness:'}{' '}
+              <span className="font-display text-lg font-bold text-primary">
+                {completion}%
+              </span>
+            </p>
+            <p className="mt-3 rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
+              {isThai
+                ? 'การแก้ไขโปรไฟล์และข้อมูลประวัติการเข้าสู่ระบบจะแสดงเมื่อมีข้อมูลให้ตรวจสอบ'
+                : 'Profile editing and sign-in history will appear when available.'}
+            </p>
+          </div>
+        </StudentPanel>
+      </div>
     </div>
   )
 }

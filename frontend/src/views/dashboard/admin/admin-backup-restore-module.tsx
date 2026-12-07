@@ -125,7 +125,7 @@ export function AdminBackupRestoreModule() {
     {
       icon: Database,
       title: isThai ? 'ชุดสำรองที่เสร็จสมบูรณ์' : 'Completed snapshots',
-      detail: isThai ? 'จาก /admin/backups' : 'From /admin/backups',
+      detail: isThai ? 'จากคลังสำรองข้อมูล' : 'From the backup archive',
       value: completed.length,
     },
     {
@@ -139,7 +139,7 @@ export function AdminBackupRestoreModule() {
   return (
     <div id="admin-backup-restore-module" className="space-y-6">
       <AdminModuleHeader
-        title={isThai ? 'การสำรองฐานข้อมูล' : 'Database Backup'}
+        title={isThai ? 'การสำรองระบบ' : 'System Backup'}
         description={isThai ? 'สร้าง snapshot จริง ติดตามสถานะ และดาวน์โหลด schema/data/manifest' : 'Create real snapshots, track status, and download schema/data/manifest artifacts.'}
         action={
           <div className="flex gap-2">
@@ -175,7 +175,7 @@ export function AdminBackupRestoreModule() {
       </section>
 
       <AdminPanel>
-        <AdminPanelTitle title={isThai ? 'ประวัติชุดสำรองข้อมูล' : 'Backup archive history'} description={`${items.length} ${isThai ? 'รายการจาก /admin/backups' : 'records from /admin/backups'}`} action={<FileArchive className="size-5 text-primary" />} />
+        <AdminPanelTitle title={isThai ? 'ประวัติชุดสำรองข้อมูล' : 'Backup archive history'} description={`${items.length} ${isThai ? 'รายการชุดสำรองข้อมูล' : 'backup snapshots'}`} action={<FileArchive className="size-5 text-primary" />} />
         {loading ? (
           <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
             {[0, 1].map((item) => <div key={item} className="h-20 animate-pulse rounded-xl bg-muted/60" />)}
@@ -213,7 +213,7 @@ export function AdminBackupRestoreModule() {
       </AdminPanel>
 
       <AdminPanel>
-        <AdminPanelTitle title={isThai ? 'การกู้คืนข้อมูล' : 'Backup restore'} description={isThai ? 'ยังไม่มี restore endpoint ใน Phase 2B' : 'No restore endpoint is available in Phase 2B'} />
+        <AdminPanelTitle title={isThai ? 'การกู้คืนข้อมูล' : 'Backup restore'} description={isThai ? 'ข้อมูลสำรองยังไม่พร้อมใช้งาน' : 'Restore is not available yet.'} />
         <AdminEmptyModule compact title={isThai ? 'ยังไม่รองรับการกู้คืน' : 'Restore is not supported'} description={isThai ? 'ห้ามกู้คืนจากหน้านี้จนกว่าจะมี flow ยืนยันสองขั้นตอนและการอนุมัติ' : 'Do not restore from this page until a two-stage confirmation and approval flow exists.'} />
       </AdminPanel>
 
@@ -221,7 +221,7 @@ export function AdminBackupRestoreModule() {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title={isThai ? 'ยืนยันการสร้างชุดสำรอง' : 'Confirm backup snapshot'}
-        description={isThai ? 'คำขอนี้จะสร้าง snapshot ของฐานข้อมูล runtime ปัจจุบัน และอาจใช้ทรัพยากรของระบบในช่วงเวลาที่สำรอง' : 'This request creates a snapshot of the current runtime database and may consume system resources while it runs.'}
+        description={isThai ? 'คำขอนี้จะสร้างสำเนาข้อมูลปัจจุบัน และอาจใช้ทรัพยากรของระบบในช่วงเวลาที่สำรอง' : 'This request creates a copy of current data and may use system resources while it runs.'}
         closeLabel={isThai ? 'ปิด' : 'Close'}
         children={null}
         footer={

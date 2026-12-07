@@ -19,6 +19,15 @@ import {
 } from '@/src/services/phase2b-api'
 
 import {
+  DashboardBadge,
+  DashboardButton,
+  DashboardInput,
+  DashboardTextarea,
+  DataTable,
+} from '@/components/dashboard/dashboard-primitives'
+import { createEnumFormatter } from '@/components/dashboard/enum-format'
+
+import {
   StudentEmptyModule,
   StudentModuleHeader,
   StudentPanel,
@@ -35,24 +44,14 @@ function formatDate(value: string, language: 'en' | 'th') {
   }).format(date)
 }
 
-function statusLabel(status: TimesheetStatus, language: 'en' | 'th') {
-  if (status === 'approved') {
-    return language === 'th' ? 'อนุมัติแล้ว' : 'Approved'
-  }
-  if (status === 'rejected') {
-    return language === 'th' ? 'ส่งแก้ไข' : 'Revision requested'
-  }
-  return language === 'th' ? 'รอตรวจ' : 'Pending review'
-}
+const formatTimesheetStatus = createEnumFormatter('timesheetStatus')
 
-function statusClass(status: TimesheetStatus) {
-  if (status === 'approved') {
-    return 'bg-emerald-500/12 text-emerald-700 ring-emerald-600/20 dark:text-emerald-300'
-  }
-  if (status === 'rejected') {
-    return 'bg-destructive/10 text-destructive ring-destructive/20'
-  }
-  return 'bg-amber-500/12 text-amber-700 ring-amber-600/20 dark:text-amber-300'
+function statusTone(status: TimesheetStatus) {
+  return status === 'approved'
+    ? ('success' as const)
+    : status === 'rejected'
+      ? ('destructive' as const)
+      : ('warning' as const)
 }
 
 function InlineError({ message }: { message: string }) {
@@ -82,28 +81,50 @@ export function StudentTimesheetsModule({
   const [description, setDescription] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
+  const [weekStartError, setWeekStartError] = useState<string | undefined>()
+  const [weekEndError, setWeekEndError] = useState<string | undefined>()
+  const [hoursError, setHoursError] = useState<string | undefined>()
+
+  const validateWeek = () => {
+    if (!weekStartDate || !weekEndDate) {
+      const message = isThai ? 'กรุณาระบุช่วงวันที่' : 'Enter a week range.'
+      setWeekStartError(message)
+      setWeekEndError(message)
+      return false
+    }
+    const start = new Date(`${weekStartDate}T00:00:00`)
+    const end = new Date(`${weekEndDate}T00:00:00`)
+    const days = Math.round((end.getTime() - start.getTime()) / 86_400_000)
+    if (end < start) {
+      const message = isThai ? 'วันที่สิ้นสุดต้องไม่อยู่ก่อนวันที่เริ่มต้น' : 'The end date cannot be before the start date.'
+      setWeekEndError(message)
+      setWeekStartError(undefined)
+      return false
+    }
+    if (days > 6) {
+      const message = isThai ? 'ช่วงสัปดาห์ต้องไม่เกิน 7 วัน' : 'The week range must not exceed 7 days.'
+      setWeekEndError(message)
+      setWeekStartError(undefined)
+      return false
+    }
+    setWeekStartError(undefined)
+    setWeekEndError(undefined)
+    return true
+  }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setFeedback(null)
 
     const hours = Number(totalHours)
-    if (!weekStartDate || !weekEndDate || !Number.isFinite(hours) || hours <= 0 || hours > 168) {
-      setFeedback({
-        tone: 'error',
-        message: isThai
-          ? 'กรุณาระบุช่วงวันที่และชั่วโมงงานระหว่าง 1–168 ชั่วโมง'
-          : 'Enter a week range and between 1 and 168 work hours.',
-      })
+    if (!Number.isFinite(hours) || hours <= 0 || hours > 168) {
+      setHoursError(isThai ? 'กรุณาระบุชั่วโมงงานระหว่าง 1–168 ชั่วโมง' : 'Enter between 1 and 168 work hours.')
+      setFeedback(null)
       return
     }
-    if (weekEndDate < weekStartDate) {
-      setFeedback({
-        tone: 'error',
-        message: isThai
-          ? 'วันที่สิ้นสุดต้องไม่อยู่ก่อนวันที่เริ่มต้น'
-          : 'The end date cannot be before the start date.',
-      })
+    setHoursError(undefined)
+    if (!validateWeek()) {
+      setFeedback(null)
       return
     }
 
@@ -178,14 +199,14 @@ export function StudentTimesheetsModule({
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
-        <StudentPanel>
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
+        <StudentPanel className="min-w-0">
           <StudentPanelTitle
             title={isThai ? 'ประวัติใบลงเวลาของฉัน' : 'My submitted timesheets'}
             description={
               isThai
-                ? 'ข้อมูลจาก /students/me/timesheets พร้อมผลตรวจและคำอธิบายจากพี่เลี้ยง'
-                : 'Loaded from /students/me/timesheets with mentor review details.'
+                ? 'ใบลงเวลาของคุณพร้อมผลตรวจและคำอธิบายจากพี่เลี้ยง'
+                : 'Your submissions and mentor review details.'
             }
             action={<Clock className="size-5 text-primary" />}
           />
@@ -207,41 +228,37 @@ export function StudentTimesheetsModule({
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full min-w-[720px] text-left text-xs">
-                <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">{isThai ? 'ช่วงวันที่' : 'Week'}</th>
-                    <th className="px-4 py-3">{isThai ? 'ชั่วโมง' : 'Hours'}</th>
-                    <th className="px-4 py-3">{isThai ? 'รายละเอียด' : 'Description'}</th>
-                    <th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th>
+            <DataTable caption={isThai ? 'ประวัติใบลงเวลา' : 'Submitted timesheets'}>
+              <thead className="bg-muted/40 text-xs font-bold text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">{isThai ? 'ช่วงวันที่' : 'Week'}</th>
+                  <th className="px-4 py-3">{isThai ? 'ชั่วโมง' : 'Hours'}</th>
+                  <th className="px-4 py-3">{isThai ? 'รายละเอียด' : 'Description'}</th>
+                  <th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {timesheets.map((timesheet) => (
+                  <tr key={timesheet.timesheet_id} className="bg-card align-top transition hover:bg-muted/25">
+                    <td className="px-4 py-4 font-medium text-foreground">
+                      {formatDate(timesheet.week_start_date, language)} – {formatDate(timesheet.week_end_date, language)}
+                    </td>
+                    <td className="px-4 py-4 font-bold text-foreground">{timesheet.total_hours}</td>
+                    <td className="max-w-xs px-4 py-4 text-muted-foreground">
+                      <p>{timesheet.description ?? '—'}</p>
+                      {timesheet.review_note ? (
+                        <p className="mt-2 border-l-2 border-primary/30 pl-2 text-foreground/80">
+                          {isThai ? 'คำอธิบาย: ' : 'Note: '}{timesheet.review_note}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-4 text-right">
+                      <DashboardBadge tone={statusTone(timesheet.status)} label={formatTimesheetStatus(timesheet.status, language)} />
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {timesheets.map((timesheet) => (
-                    <tr key={timesheet.timesheet_id} className="bg-card align-top transition hover:bg-muted/25">
-                      <td className="px-4 py-4 font-medium text-foreground">
-                        {formatDate(timesheet.week_start_date, language)} – {formatDate(timesheet.week_end_date, language)}
-                      </td>
-                      <td className="px-4 py-4 font-bold text-foreground">{timesheet.total_hours}</td>
-                      <td className="max-w-xs px-4 py-4 text-muted-foreground">
-                        <p>{timesheet.description ?? '—'}</p>
-                        {timesheet.review_note ? (
-                          <p className="mt-2 border-l-2 border-primary/30 pl-2 text-foreground/80">
-                            {isThai ? 'คำอธิบาย: ' : 'Note: '}{timesheet.review_note}
-                          </p>
-                        ) : null}
-                      </td>
-                      <td className="px-4 py-4 text-right">
-                        <span className={cn('inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ring-1', statusClass(timesheet.status))}>
-                          {statusLabel(timesheet.status, language)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </DataTable>
           )}
         </StudentPanel>
 
@@ -250,73 +267,26 @@ export function StudentTimesheetsModule({
             title={isThai ? 'ส่งใบลงเวลา' : 'Submit a timesheet'}
             description={
               isThai
-                ? 'POST /students/me/timesheets สำหรับ internship ที่กำลัง placed'
-                : 'POST /students/me/timesheets for the current placed internship.'
+                ? 'สำหรับการฝึกงานที่กำลังดำเนินอยู่'
+                : 'For your current internship.'
             }
             action={<Send className="size-5 text-primary" />}
           />
 
           <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-              <label className="block text-sm font-semibold text-foreground">
-                {isThai ? 'วันที่เริ่มต้น' : 'Week start'}
-                <input
-                  type="date"
-                  value={weekStartDate}
-                  onChange={(event) => setWeekStartDate(event.target.value)}
-                  className="mt-2 h-10 w-full rounded-xl border border-border bg-card px-3 text-sm font-normal text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                />
-              </label>
-              <label className="block text-sm font-semibold text-foreground">
-                {isThai ? 'วันที่สิ้นสุด' : 'Week end'}
-                <input
-                  type="date"
-                  value={weekEndDate}
-                  onChange={(event) => setWeekEndDate(event.target.value)}
-                  className="mt-2 h-10 w-full rounded-xl border border-border bg-card px-3 text-sm font-normal text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-                />
-              </label>
+              <DashboardInput label={isThai ? 'วันที่เริ่มต้น' : 'Week start'} type="date" value={weekStartDate} onChange={(event) => { setWeekStartDate(event.target.value); setWeekStartError(undefined) }} error={weekStartError} size="lg" />
+              <DashboardInput label={isThai ? 'วันที่สิ้นสุด' : 'Week end'} type="date" value={weekEndDate} onChange={(event) => { setWeekEndDate(event.target.value); setWeekEndError(undefined) }} error={weekEndError} hint={isThai ? 'ช่วงสัปดาห์ไม่ควรเกิน 7 วัน' : 'A week range must not exceed 7 days.'} size="lg" />
             </div>
 
-            <label className="block text-sm font-semibold text-foreground">
-              {isThai ? 'ชั่วโมงงานรวม' : 'Total work hours'}
-              <input
-                type="number"
-                min="0.01"
-                max="168"
-                step="0.01"
-                value={totalHours}
-                onChange={(event) => setTotalHours(event.target.value)}
-                placeholder="40"
-                className="mt-2 h-10 w-full rounded-xl border border-border bg-card px-3 text-sm font-normal text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/15"
-              />
-            </label>
+            <DashboardInput label={isThai ? 'ชั่วโมงงานรวม' : 'Total work hours'} type="number" min="0.01" max="168" step="0.01" value={totalHours} onChange={(event) => { setTotalHours(event.target.value); setHoursError(undefined) }} error={hoursError} placeholder="40" size="lg" />
 
-            <label className="block text-sm font-semibold text-foreground">
-              {isThai ? 'รายละเอียดงาน' : 'Work description'}
-              <textarea
-                rows={4}
-                value={description}
-                onChange={(event) => setDescription(event.target.value)}
-                placeholder={isThai ? 'สรุปงานที่ทำในสัปดาห์นี้' : 'Summarize the work completed this week'}
-                className="mt-2 w-full resize-none rounded-xl border border-border bg-card px-3 py-2 text-sm font-normal text-foreground outline-none placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/15"
-              />
-            </label>
+            <DashboardTextarea label={isThai ? 'รายละเอียดงาน' : 'Work description'} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={isThai ? 'สรุปงานที่ทำในสัปดาห์นี้' : 'Summarize the work completed this week'} />
 
-            <button
-              type="submit"
-              disabled={submitting || loading}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-            >
+            <DashboardButton type="submit" size="lg" disabled={submitting || loading} className="w-full">
               <Send className="size-4" />
-              {submitting
-                ? isThai
-                  ? 'กำลังส่ง…'
-                  : 'Submitting…'
-                : isThai
-                  ? 'ส่งใบลงเวลา'
-                  : 'Submit timesheet'}
-            </button>
+              {submitting ? (isThai ? 'กำลังส่ง…' : 'Submitting…') : (isThai ? 'ส่งใบลงเวลา' : 'Submit timesheet')}
+            </DashboardButton>
           </form>
         </StudentPanel>
       </div>

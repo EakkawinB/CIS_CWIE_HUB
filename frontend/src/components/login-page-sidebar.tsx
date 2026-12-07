@@ -11,11 +11,6 @@ export function LoginPageSidebar() {
 
   return (
     <section className="relative hidden overflow-hidden bg-primary p-12 text-primary-foreground lg:flex lg:flex-col lg:justify-between">
-      {/* Decorative Circles */}
-      <div className="absolute -right-32 -bottom-32 size-[500px] rounded-full border border-primary-foreground/10" />
-      <div className="absolute -right-16 -bottom-16 size-[360px] rounded-full border border-primary-foreground/10" />
-      <div className="absolute -top-40 -left-24 size-[420px] rounded-full bg-secondary/15 blur-3xl" />
-
       {/* Logo - No Background */}
       <Image
         src="/cis-kmutnb-logo.png"

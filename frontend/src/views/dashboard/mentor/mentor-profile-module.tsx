@@ -3,9 +3,10 @@
 import {
   BadgeCheck,
   BriefcaseBusiness,
-  Edit3,
+  KeyRound,
   Mail,
   Phone,
+  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
@@ -13,8 +14,6 @@ import { useLanguage } from '@/lib/language-context'
 import type { MentorProfileResponseDto } from '@/src/services/api'
 
 import {
-  MentorDisabledButton,
-  MentorEmptyModule,
   MentorModuleHeader,
   MentorPanel,
   MentorPanelTitle,
@@ -34,19 +33,11 @@ export function MentorProfileModule({
   return (
     <div id="mentor-profile-module" className="max-w-5xl space-y-6">
       <MentorModuleHeader
-        title={isThai ? 'ข้อมูลพี่เลี้ยง' : 'Mentor Profile'}
+        title={isThai ? 'ข้อมูลพี่เลี้ยงและความปลอดภัย' : 'Mentor Profile & Security'}
         description={
           isThai
-            ? 'ข้อมูลตัวตนและโปรไฟล์ที่ยืนยันจาก /mentors/me'
-            : 'Identity and profile information verified through /mentors/me.'
-        }
-        action={
-          <MentorDisabledButton
-            title={isThai ? 'ยังไม่มี endpoint อัปเดตโปรไฟล์พี่เลี้ยง' : 'No mentor profile update endpoint'}
-          >
-            <Edit3 className="size-4" />
-            {isThai ? 'แก้ไขโปรไฟล์' : 'Edit profile'}
-          </MentorDisabledButton>
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
         }
       />
 
@@ -57,10 +48,10 @@ export function MentorProfileModule({
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
                 {isThai ? 'พี่เลี้ยง' : 'Mentor'}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
                 <BadgeCheck className="size-3.5" />
                 {isThai ? 'ข้อมูลยืนยันแล้ว' : 'Verified record'}
               </span>
@@ -111,7 +102,7 @@ export function MentorProfileModule({
               >
                 <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
                     {field.label}
                   </p>
                   <p className="mt-1 break-words font-mono text-xs font-semibold text-foreground">
@@ -124,25 +115,23 @@ export function MentorProfileModule({
         </div>
       </MentorPanel>
 
-      <MentorPanel>
-        <MentorPanelTitle
-          title={isThai ? 'ข้อมูลบริษัทและหน่วยงาน' : 'Company and department data'}
-          description={
-            isThai
-              ? 'ยังไม่มี endpoint สำหรับบริษัท แผนก หรือที่อยู่ของพี่เลี้ยง'
-              : 'No endpoint currently exposes the mentor company, department, or workplace address.'
-          }
-        />
-        <MentorEmptyModule
-          compact
-          title={isThai ? 'รอข้อมูลสถานประกอบการ' : 'Enterprise data awaits Phase 2'}
-          description={
-            isThai
-              ? 'ไม่มีชื่อบริษัทหรือข้อมูลตัวอย่างจากต้นแบบถูกนำมาใช้'
-              : 'No prototype company identity or workplace data is copied into this workspace.'
-          }
-        />
-      </MentorPanel>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <MentorPanel>
+          <MentorPanelTitle
+            title={isThai ? 'ข้อมูลบริษัทและหน่วยงาน' : 'Company and department data'}
+            description={
+              isThai
+                ? 'ยังไม่มีข้อมูลบริษัท แผนก หรือที่อยู่ของพี่เลี้ยง'
+                : 'Mentor company, department, and workplace details are not available.'
+            }
+          />
+          <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
+            {isThai
+              ? 'ข้อมูลบริษัท แผนก และที่อยู่ของพี่เลี้ยง จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ และจะไม่ใช้ชื่อบริษัทหรือข้อมูลตัวอย่างจากต้นแบบ'
+              : 'Company, department, and workplace details will appear when available; prototype company identity is not copied.'}
+          </div>
+        </MentorPanel>
+      </div>
     </div>
   )
 }

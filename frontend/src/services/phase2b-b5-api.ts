@@ -383,6 +383,6 @@ export function getB5ErrorMessage(
   }
 
   return language === 'th'
-    ? 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่หรือตรวจสอบการเชื่อมต่อ API'
-    : 'The action could not be completed. Try again or check the API connection.'
+    ? 'ไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง'
+    : 'The action could not be completed. Please try again.'
 }

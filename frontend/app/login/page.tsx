@@ -34,12 +34,6 @@ export default function LoginPage() {
 
           {/* Right Section - Login Card */}
           <section className="relative flex flex-col items-center justify-center px-5 py-10">
-            {/* Soft glow from the existing brand palette, behind the card */}
-            <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-              <div className="absolute -top-24 -right-16 size-80 rounded-full bg-secondary/10 blur-3xl" />
-              <div className="absolute bottom-0 -left-20 size-80 rounded-full bg-primary/10 blur-3xl" />
-            </div>
-
             {/* Compact brand for small screens: the sidebar is desktop only */}
             <div className="mb-6 flex items-center gap-3 lg:hidden">
               <Image

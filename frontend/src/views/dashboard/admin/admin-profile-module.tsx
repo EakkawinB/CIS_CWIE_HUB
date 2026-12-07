@@ -1,13 +1,18 @@
 'use client'
 
-import { Mail, UserRound } from 'lucide-react'
+import {
+  Key,
+  Mail,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react'
 
-import { DashboardBadge } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 
 import {
   AdminModuleHeader,
   AdminPanel,
+  AdminPanelTitle,
 } from './admin-module-primitives'
 import type { AdminAuthUser } from './admin-types'
 
@@ -18,8 +23,16 @@ export function AdminProfileModule({ authUser }: { authUser: AdminAuthUser }) {
   return (
     <div id="admin-profile-module" className="max-w-5xl space-y-6">
       <AdminModuleHeader
-        title={isThai ? 'ข้อมูลส่วนตัวผู้ดูแลระบบ' : 'Administrator Profile'}
-        description={isThai ? 'ข้อมูลบัญชีผู้ดูแลระบบที่ยืนยันแล้ว' : 'Verified administrator account information.'}
+        title={
+          isThai
+            ? 'ข้อมูลส่วนตัวผู้ดูแลระบบ'
+            : 'Administrator Profile & Security'
+        }
+        description={
+          isThai
+            ? 'ข้อมูลบัญชีและสิทธิ์ที่ใช้งานอยู่'
+            : 'Your account details and available permissions.'
+        }
       />
 
       <AdminPanel>
@@ -29,7 +42,9 @@ export function AdminProfileModule({ authUser }: { authUser: AdminAuthUser }) {
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <DashboardBadge tone="primary" label={authUser.role} />
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
+                {authUser.role}
+              </span>
             </div>
             <h3 className="mt-3 break-all font-display text-2xl font-bold text-foreground">
               {authUser.email}
@@ -40,11 +55,11 @@ export function AdminProfileModule({ authUser }: { authUser: AdminAuthUser }) {
           </div>
         </div>
 
-        <div className="mt-6 border-t border-border pt-5">
+        <div className="mt-6 grid gap-4 border-t border-border pt-5 sm:grid-cols-2">
           <div className="flex items-start gap-3 rounded-xl bg-muted/45 p-4">
             <Mail className="mt-0.5 size-4 shrink-0 text-primary" />
             <div className="min-w-0">
-              <p className="text-xs font-bold text-muted-foreground">
+              <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
                 {isThai ? 'อีเมลบัญชี' : 'Account email'}
               </p>
               <p className="mt-1 break-all font-mono text-xs font-semibold text-foreground">
@@ -59,8 +74,8 @@ export function AdminProfileModule({ authUser }: { authUser: AdminAuthUser }) {
         <UserRound className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <p className="text-sm leading-6 text-muted-foreground">
           {isThai
-            ? 'ข้อมูลความปลอดภัยเพิ่มเติม เช่น ประวัติการเข้าสู่ระบบและข้อมูลติดต่อ จะแสดงเมื่อมี endpoint ที่ตรวจสอบข้อมูลได้'
-            : 'Additional security details, including login history and contact information, will appear when a verified endpoint is available.'}
+            ? 'ข้อมูลความปลอดภัยเพิ่มเติม เช่น ประวัติการเข้าสู่ระบบและข้อมูลติดต่อ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ'
+            : 'Additional security details, including login history and contact information, will appear when available.'}
         </p>
       </div>
     </div>

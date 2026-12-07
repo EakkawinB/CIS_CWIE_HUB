@@ -54,7 +54,6 @@ export function StaffEmptyModule(props: {
 }
 
 export function StaffEndpointError(props: {
-  endpoint: string
   message?: string | null
   onRetry?: () => void
 }) {
@@ -68,8 +67,8 @@ export function StaffEndpointError(props: {
       message={
         props.message ||
         (isThai
-          ? 'endpoint นี้ยังไม่สามารถอ่านข้อมูลได้ในขณะนี้'
-          : 'This endpoint could not return records in the current environment.')
+          ? 'ไม่สามารถโหลดข้อมูลส่วนนี้ได้ในขณะนี้'
+          : 'The requested records could not be loaded.')
       }
     />
   )
