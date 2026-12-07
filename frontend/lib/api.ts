@@ -233,12 +233,16 @@ export interface RegistrationSubmitResult {
  * sets the boundary; do not add a Content-Type header here.
  */
 export const registrationApi = {
-  submit: async (form: FormData): Promise<RegistrationSubmitResult> => {
+  submit: async (
+    form: FormData,
+    options?: { signal?: AbortSignal }
+  ): Promise<RegistrationSubmitResult> => {
     let response: Response
     try {
       response = await fetch(`${API_BASE_URL}/registrations`, {
         method: 'POST',
         body: form,
+        signal: options?.signal,
       })
     } catch (error) {
       throw new ApiError(
