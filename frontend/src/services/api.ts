@@ -338,6 +338,7 @@ export interface ActiveAdvisorDto {
 
 export interface AdvisorAssignmentDto {
   assignment_id: string;
+  internship_id: string;
   student_id: number;
   student_code: string | null;
   student_name: string;

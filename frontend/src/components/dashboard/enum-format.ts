@@ -115,6 +115,22 @@ export const enumFormatters: EnumRegistry = {
     },
     fallback: identityFallback,
   },
+  weeklyDiaryStatus: {
+    values: {
+      pending: { en: 'Pending review', th: 'รอตรวจ' },
+      approved: { en: 'Approved', th: 'อนุมัติแล้ว' },
+      rejected: { en: 'Revision requested', th: 'ส่งแก้ไข' },
+    },
+    fallback: identityFallback,
+  },
+  examinationStatus: {
+    values: {
+      scheduled: { en: 'Scheduled', th: 'กำหนดแล้ว' },
+      completed: { en: 'Completed', th: 'เสร็จสิ้นแล้ว' },
+      cancelled: { en: 'Cancelled', th: 'ยกเลิกแล้ว' },
+    },
+    fallback: identityFallback,
+  },
   documentStatus: {
     values: {
       pending: { en: 'Pending', th: 'รอตรวจ' },
