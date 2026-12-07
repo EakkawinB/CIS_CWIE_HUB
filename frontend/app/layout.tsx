@@ -1,12 +1,13 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Plus_Jakarta_Sans, Inter } from 'next/font/google'
+import { Plus_Jakarta_Sans, Inter, Noto_Sans_Thai } from 'next/font/google'
 import { LanguageProvider } from '@/lib/language-context'
 import { AuthProvider } from '@/lib/auth-context'
 import './globals.css'
 
 const _display = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-display' })
 const _sans = Inter({ subsets: ['latin'], variable: '--font-sans' })
+const _thai = Noto_Sans_Thai({ subsets: ['thai', 'latin'], variable: '--font-thai' })
 
 export const metadata: Metadata = {
   title: 'CIS CWIE Hub | Cooperative & Work-Integrated Education',
@@ -26,7 +27,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${_display.variable} ${_sans.variable} bg-background`}>
+    <html lang="en" className={`${_display.variable} ${_sans.variable} ${_thai.variable} bg-background`}>
       <body className="font-sans antialiased">
         <LanguageProvider>
           <AuthProvider>
