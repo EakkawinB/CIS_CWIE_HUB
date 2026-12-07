@@ -292,7 +292,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
           <AdminPanel>
             <AdminPanelTitle
               title={isThai ? 'รายชื่อบัญชีผู้ใช้' : 'User accounts'}
-              description={`${users.length} ${isThai ? 'รายการจาก /admin/users' : 'records from /admin/users'}`}
+              description={`${users.length} ${isThai ? 'รายการผู้ใช้จากระบบจริง' : 'live user accounts'}`}
             />
             {loading ? (
               <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
@@ -378,7 +378,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
         <AdminPanel>
           <AdminPanelTitle
             title={isThai ? 'ตารางสิทธิ์ตามบทบาท' : 'Role permissions matrix'}
-            description={`${roles.length} ${isThai ? 'บทบาทจาก /admin/rbac-matrix' : 'roles from /admin/rbac-matrix'}`}
+            description={`${roles.length} ${isThai ? 'บทบาทจากตารางสิทธิ์จริง' : 'live permission roles'}`}
             action={<ShieldCheck className="size-5 text-primary" />}
           />
           {loading ? (

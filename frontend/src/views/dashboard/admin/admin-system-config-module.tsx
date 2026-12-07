@@ -105,7 +105,7 @@ export function AdminSystemConfigModule() {
     <div id="admin-system-config-module" className="space-y-6">
       <AdminModuleHeader
         title={isThai ? 'การตั้งค่าระบบ' : 'System Configuration'}
-        description={isThai ? 'อ่านและบันทึกค่าจาก /admin/settings พร้อมสถานะสาธารณะจาก /system/status' : 'Read and save values through /admin/settings with public status from /system/status.'}
+        description={isThai ? 'อ่านและบันทึกค่าระบบ พร้อมแสดงสถานะสาธารณะจากระบบจริง' : 'Read and save system values with live public status.'}
         action={
           <DashboardButton type="button" variant="outline" size="md" disabled={loading} onClick={() => void load()}>
             <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />
@@ -139,7 +139,7 @@ export function AdminSystemConfigModule() {
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-muted/30 p-4">
               <div>
                 <p className="text-sm font-bold text-foreground">{isThai ? 'โหมดบำรุงรักษา' : 'Maintenance mode'}</p>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">{isThai ? 'ค่าสาธารณะจาก /system/status' : 'Public value from /system/status'}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{isThai ? 'ค่าสาธารณะจากระบบจริง' : 'Live public value'}</p>
               </div>
               <div className="flex items-center gap-3">
                 <DashboardBadge tone={publicMaintenance ? 'destructive' : 'success'} label={publicMaintenance === null ? '—' : String(publicMaintenance)} />

@@ -125,7 +125,7 @@ export function AdminBackupRestoreModule() {
     {
       icon: Database,
       title: isThai ? 'ชุดสำรองที่เสร็จสมบูรณ์' : 'Completed snapshots',
-      detail: isThai ? 'จาก /admin/backups' : 'From /admin/backups',
+      detail: isThai ? 'จากคลังสำรองข้อมูลจริง' : 'From the live backup archive',
       value: completed.length,
     },
     {
@@ -175,7 +175,7 @@ export function AdminBackupRestoreModule() {
       </section>
 
       <AdminPanel>
-        <AdminPanelTitle title={isThai ? 'ประวัติชุดสำรองข้อมูล' : 'Backup archive history'} description={`${items.length} ${isThai ? 'รายการจาก /admin/backups' : 'records from /admin/backups'}`} action={<FileArchive className="size-5 text-primary" />} />
+        <AdminPanelTitle title={isThai ? 'ประวัติชุดสำรองข้อมูล' : 'Backup archive history'} description={`${items.length} ${isThai ? 'รายการชุดสำรองข้อมูลจริง' : 'live backup snapshots'}`} action={<FileArchive className="size-5 text-primary" />} />
         {loading ? (
           <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
             {[0, 1].map((item) => <div key={item} className="h-20 animate-pulse rounded-xl bg-muted/60" />)}

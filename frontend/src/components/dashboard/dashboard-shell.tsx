@@ -149,7 +149,7 @@ export function DashboardShell({
 
       <aside
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex w-[17rem] flex-col border-r border-border bg-card/95 shadow-2xl backdrop-blur-xl transition-transform duration-300 lg:translate-x-0 lg:shadow-none',
+          'fixed inset-y-0 left-0 z-50 flex w-[17rem] flex-col border-r border-border bg-card/95 shadow-lg backdrop-blur-xl transition-transform duration-300 lg:translate-x-0 lg:shadow-none',
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
@@ -172,7 +172,7 @@ export function DashboardShell({
               <strong className="block font-display text-sm tracking-tight text-foreground">
                 CIS CWIE Hub
               </strong>
-              <span className="mt-0.5 block text-[11px] text-muted-foreground">
+              <span className="mt-0.5 block text-xs text-muted-foreground">
                 {brandCaption ?? displayRole}
               </span>
             </span>
@@ -188,7 +188,7 @@ export function DashboardShell({
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="Dashboard navigation">
-          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+          <p className="mb-3 px-3 text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
             {isThai ? 'เมนูพื้นที่ทำงาน' : 'Workspace'}
           </p>
           {navigation.map((item) => {
@@ -244,12 +244,11 @@ export function DashboardShell({
           <div className="rounded-2xl bg-muted/55 p-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
               <span className="relative flex size-2">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+                <span className="relative inline-flex size-2 rounded-full bg-success" />
               </span>
               {isThai ? 'เชื่อมต่อ API พร้อมใช้งาน' : 'API connection ready'}
             </div>
-            <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">
               {isThai
                 ? 'ตัวเลขและรายการทั้งหมดมาจากฐานข้อมูลจริง'
                 : 'Every metric and record is loaded from the live database.'}

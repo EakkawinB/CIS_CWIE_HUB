@@ -70,7 +70,7 @@ export function AdminAnnouncementsModule() {
   const [items, setItems] = useState<AnnouncementDto[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<string | null>(null)
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
   const [search, setSearch] = useState('')
   const [target, setTarget] = useState<AnnouncementTarget | ''>('')
   const [priority, setPriority] = useState<AnnouncementPriority | ''>('')
@@ -116,15 +116,15 @@ export function AdminAnnouncementsModule() {
     try {
       if (editingId) {
         await updateAnnouncement(editingId, form)
-        setFeedback(isThai ? 'อัปเดตประกาศเรียบร้อยแล้ว' : 'Announcement updated.')
+        setFeedback({ tone: 'success', message: isThai ? 'อัปเดตประกาศเรียบร้อยแล้ว' : 'Announcement updated.' })
       } else {
         await createAnnouncement(form)
-        setFeedback(isThai ? 'สร้างประกาศเรียบร้อยแล้ว' : 'Announcement created.')
+        setFeedback({ tone: 'success', message: isThai ? 'สร้างประกาศเรียบร้อยแล้ว' : 'Announcement created.' })
       }
       resetForm()
       await load()
     } catch (requestError) {
-      setFeedback(getB5ErrorMessage(requestError, language))
+      setFeedback({ tone: 'error', message: getB5ErrorMessage(requestError, language) })
     } finally {
       setSubmitting(false)
     }
@@ -134,11 +134,11 @@ export function AdminAnnouncementsModule() {
     setFeedback(null)
     try {
       await deleteAnnouncement(announcement.announcement_id)
-      setFeedback(isThai ? 'ลบประกาศเรียบร้อยแล้ว' : 'Announcement deleted.')
+      setFeedback({ tone: 'success', message: isThai ? 'ลบประกาศเรียบร้อยแล้ว' : 'Announcement deleted.' })
       if (editingId === announcement.announcement_id) resetForm()
       await load()
     } catch (requestError) {
-      setFeedback(getB5ErrorMessage(requestError, language))
+      setFeedback({ tone: 'error', message: getB5ErrorMessage(requestError, language) })
     }
   }
 
@@ -170,7 +170,15 @@ export function AdminAnnouncementsModule() {
       />
 
       {error ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
-      {feedback ? <div role="status" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">{feedback}</div> : null}
+      {feedback ? (
+        <div
+          role={feedback.tone === 'error' ? 'alert' : 'status'}
+          aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'}
+          className={`rounded-xl border px-4 py-3 text-sm ${feedback.tone === 'error' ? 'border-destructive/20 bg-destructive/10 text-destructive' : 'border-success/20 bg-success/10 text-success'}`}
+        >
+          {feedback.message}
+        </div>
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(22rem,0.8fr)_minmax(0,1.2fr)]">
         <AdminPanel>
@@ -304,7 +312,7 @@ export function AdminAnnouncementsModule() {
           </AdminFilterBar>
 
           <AdminPanel>
-            <AdminPanelTitle title={isThai ? 'ประกาศที่เผยแพร่' : 'Published announcements'} description={`${items.length} ${isThai ? 'รายการจาก /admin/announcements' : 'records from /admin/announcements'}`} action={<Send className="size-5 text-primary" />} />
+            <AdminPanelTitle title={isThai ? 'ประกาศที่เผยแพร่' : 'Published announcements'} description={`${items.length} ${isThai ? 'รายการประกาศที่เผยแพร่' : 'published announcement records'}`} action={<Send className="size-5 text-primary" />} />
             {loading ? (
               <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
                 {[0, 1].map((item) => <div key={item} className="h-36 animate-pulse rounded-xl bg-muted/60" />)}
