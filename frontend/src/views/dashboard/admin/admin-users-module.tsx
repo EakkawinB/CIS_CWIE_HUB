@@ -190,7 +190,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
         description={
           isThai
             ? 'ค้นหา กรอง เปลี่ยนสถานะบัญชี และยกเลิก OTP ของผู้ใช้'
-            : 'Search, filter, suspend/activate accounts, and reset OTP through the live admin API.'
+            : 'Search, filter, suspend/activate accounts, and reset user OTP.'
         }
         action={
           <DashboardButton
@@ -321,7 +321,6 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
                           <tr key={user.user_id} className="bg-card hover:bg-muted/25">
                             <td className="px-4 py-4">
                               <p className="font-semibold text-foreground">{user.email}</p>
-                              <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{user.user_id}</p>
                             </td>
                             <td className="px-4 py-4 font-medium">{formatRole(user.user_role, language)}</td>
                             <td className="px-4 py-4">

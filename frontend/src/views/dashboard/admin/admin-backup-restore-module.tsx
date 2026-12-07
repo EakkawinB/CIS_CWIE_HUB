@@ -140,7 +140,7 @@ export function AdminBackupRestoreModule() {
     <div id="admin-backup-restore-module" className="space-y-6">
       <AdminModuleHeader
         title={isThai ? 'การสำรองระบบ' : 'System Backup'}
-        description={isThai ? 'สร้าง snapshot จริง ติดตามสถานะ และดาวน์โหลด schema/data/manifest' : 'Create real snapshots, track status, and download schema/data/manifest artifacts.'}
+        description={isThai ? 'สร้างสำเนาข้อมูล ติดตามสถานะ และดาวน์โหลดโครงสร้างข้อมูล/ข้อมูล/รายการตรวจสอบ' : 'Create a data copy, track its status, and download the database structure, data, and verification list.'}
         action={
           <div className="flex gap-2">
             <DashboardButton type="button" variant="outline" size="md" disabled={loading} onClick={() => void load()}>

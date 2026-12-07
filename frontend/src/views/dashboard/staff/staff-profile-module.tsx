@@ -56,9 +56,6 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
             <h3 className="mt-3 break-all font-display text-2xl font-bold text-foreground">
               {displayName || data.authEmail}
             </h3>
-            <p className="mt-1 font-mono text-xs text-muted-foreground">
-              {profile?.staff_id || '—'}
-            </p>
           </div>
         </div>
 
@@ -119,8 +116,8 @@ export function StaffProfileModule({ data }: { data: StaffWorkspaceData }) {
           />
           <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
             {isThai
-              ? 'ข้อมูลเพิ่มเติม เช่น รูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ และจะไม่ใช้ข้อมูลตัวอย่างจากต้นแบบ'
-              : 'Additional data such as avatar, office, or sign-in history details will appear when available; prototype identity data is not copied.'}
+              ? 'ข้อมูลเพิ่มเติม เช่น รูปภาพ ตำแหน่ง หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ'
+              : 'Avatar, office, and sign-in history details will appear when available.'}
           </div>
         </StaffPanel>
       </div>

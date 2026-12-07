@@ -131,7 +131,7 @@ export function MentorEvaluationModule({
     <div id="mentor-evaluation-module" className="space-y-6">
       <MentorModuleHeader
         title={isThai ? 'ประเมินผลการปฏิบัติงาน' : 'Workplace Performance Evaluation'}
-        description={isThai ? 'สร้างผลประเมินจากนักศึกษาในความดูแล พร้อมเกณฑ์และคะแนนรวมที่บันทึกกับ API' : 'Create evaluations for supervised students with criteria and a total score.'}
+        description={isThai ? 'สร้างผลประเมินจากนักศึกษาในความดูแล พร้อมเกณฑ์และคะแนนรวม' : 'Create evaluations for supervised students with criteria and a total score.'}
         action={<DashboardButton type="button" variant="outline" size="md" disabled={loading} onClick={() => void onRefresh()}><RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />{isThai ? 'รีเฟรช' : 'Refresh'}</DashboardButton>}
       />
       {error ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}

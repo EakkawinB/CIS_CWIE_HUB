@@ -189,7 +189,6 @@ export function AdminAuditLogsModule() {
                 <th className="px-4 py-3">{isThai ? 'ผู้ใช้ / บทบาท' : 'Actor / role'}</th>
                 <th className="px-4 py-3">{isThai ? 'การกระทำ' : 'Action'}</th>
                 <th className="px-4 py-3">{isThai ? 'เป้าหมาย' : 'Target'}</th>
-                <th className="px-4 py-3">IP</th>
                 <th className="px-4 py-3">{isThai ? 'สถานะ' : 'Status'}</th>
                 <th className="px-4 py-3">{isThai ? 'รายละเอียด' : 'Details'}</th>
               </tr>
@@ -199,20 +198,19 @@ export function AdminAuditLogsModule() {
                 <tr key={item.audit_id} className="bg-card align-top hover:bg-muted/25">
                   <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">{new Date(item.created_at).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}</td>
                   <td className="px-4 py-4">
-                    <p className="break-all font-mono text-xs text-foreground">{item.actor_user_id ?? '—'}</p>
+                    <p className="break-all font-mono text-xs text-foreground">{item.actor_user_id ? item.actor_user_id.slice(0, 8) : '—'}</p>
                     <p className="mt-1 text-muted-foreground">{item.actor_role ?? '—'}</p>
                   </td>
                   <td className="px-4 py-4 font-mono text-xs font-semibold">{item.action_code}</td>
                   <td className="px-4 py-4">
                     <p>{item.target_type ?? '—'}</p>
-                    <p className="mt-1 max-w-40 truncate font-mono text-xs text-muted-foreground">{item.target_id ?? '—'}</p>
+                    <p className="mt-1 max-w-40 truncate font-mono text-xs text-muted-foreground">{item.target_id ? item.target_id.slice(0, 8) : '—'}</p>
                   </td>
-                  <td className="px-4 py-4 font-mono text-xs text-muted-foreground">{item.ip ?? '—'}</td>
                   <td className="px-4 py-4">
                     <DashboardBadge tone={item.status === 'success' ? 'success' : 'destructive'} label={formatAuditStatus(item.status, language)} />
                   </td>
-                  <td className="max-w-xs px-4 py-4">
-                    <code className="block max-h-24 overflow-auto whitespace-pre-wrap break-all text-xs leading-5 text-muted-foreground">{item.details ? JSON.stringify(item.details) : '—'}</code>
+                  <td className="max-w-xs px-4 py-4 text-sm text-muted-foreground">
+                    {item.details ? `${Object.keys(item.details).length} ${isThai ? 'รายการข้อมูล' : 'recorded fields'}` : '—'}
                   </td>
                 </tr>
               ))}
@@ -230,10 +228,9 @@ export function AdminAuditLogsModule() {
                     <DashboardBadge tone={item.status === 'success' ? 'success' : 'destructive'} label={formatAuditStatus(item.status, language)} />
                   </div>
                   <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
-                    <div><dt className="font-semibold text-muted-foreground">{isThai ? 'ผู้ใช้ / บทบาท' : 'Actor / role'}</dt><dd className="mt-1 break-words text-foreground">{item.actor_user_id ?? '—'}{item.actor_role ? ` · ${item.actor_role}` : ''}</dd></div>
-                    <div><dt className="font-semibold text-muted-foreground">{isThai ? 'เป้าหมาย' : 'Target'}</dt><dd className="mt-1 break-words text-foreground">{item.target_type ?? '—'}{item.target_id ? ` · ${item.target_id}` : ''}</dd></div>
-                    <div><dt className="font-semibold text-muted-foreground">IP</dt><dd className="mt-1 break-words text-foreground">{item.ip ?? '—'}</dd></div>
-                    <div className="sm:col-span-2"><dt className="font-semibold text-muted-foreground">{isThai ? 'รายละเอียด' : 'Details'}</dt><dd className="mt-1 break-words text-foreground">{item.details ? JSON.stringify(item.details) : '—'}</dd></div>
+                    <div><dt className="font-semibold text-muted-foreground">{isThai ? 'ผู้ใช้ / บทบาท' : 'Actor / role'}</dt><dd className="mt-1 break-words text-foreground">{item.actor_user_id ? item.actor_user_id.slice(0, 8) : '—'}{item.actor_role ? ` · ${item.actor_role}` : ''}</dd></div>
+                    <div><dt className="font-semibold text-muted-foreground">{isThai ? 'เป้าหมาย' : 'Target'}</dt><dd className="mt-1 break-words text-foreground">{item.target_type ?? '—'}{item.target_id ? ` · ${item.target_id.slice(0, 8)}` : ''}</dd></div>
+                    <div className="sm:col-span-2"><dt className="font-semibold text-muted-foreground">{isThai ? 'รายละเอียด' : 'Details'}</dt><dd className="mt-1 break-words text-foreground">{item.details ? `${Object.keys(item.details).length} ${isThai ? 'รายการข้อมูล' : 'recorded fields'}` : '—'}</dd></div>
                   </dl>
                 </article>
               ))}

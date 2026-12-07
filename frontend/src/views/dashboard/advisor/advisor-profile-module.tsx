@@ -58,9 +58,6 @@ export function AdvisorProfileModule({
             <h3 className="mt-3 break-all font-display text-2xl font-bold text-foreground">
               {displayName || authEmail}
             </h3>
-            <p className="mt-1 font-mono text-xs text-muted-foreground">
-              {profile.advisor_id}
-            </p>
           </div>
         </div>
 
@@ -121,8 +118,8 @@ export function AdvisorProfileModule({
           />
           <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
             {isThai
-              ? 'ข้อมูลเพิ่มเติม เช่น ห้องทำงาน ความเชี่ยวชาญ หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ และจะไม่ใช้ข้อมูลส่วนตัวจากต้นแบบ'
-              : 'Additional data such as office, research specialty, or sign-in history details will appear when available; prototype identity data is not copied.'}
+              ? 'ข้อมูลเพิ่มเติม เช่น ห้องทำงาน ความเชี่ยวชาญ หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ'
+              : 'Office, research specialty, and sign-in history details will appear when available.'}
           </div>
         </AdvisorPanel>
       </div>

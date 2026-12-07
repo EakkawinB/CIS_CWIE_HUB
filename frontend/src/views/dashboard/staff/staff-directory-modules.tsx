@@ -133,7 +133,7 @@ export function StaffCompaniesModule({ data }: { data: StaffWorkspaceData }) {
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <StaffPanel>
-          <StaffPanelTitle title={isThai ? 'บริษัทคู่ความร่วมมือ' : 'Partner companies'} description={isThai ? 'จาก GET /companies' : 'From GET /companies'} action={<DashboardBadge tone="neutral" label={String(filteredCompanies.length)} />} />
+          <StaffPanelTitle title={isThai ? 'บริษัทคู่ความร่วมมือ' : 'Partner companies'} description={isThai ? 'รายชื่อบริษัทคู่ความร่วมมือ' : 'Partner company directory'} action={<DashboardBadge tone="neutral" label={String(filteredCompanies.length)} />} />
           <div className="space-y-3">
             {filteredCompanies.map((company) => (
               <div key={company.company_id} className="rounded-xl border border-border bg-muted/30 p-4">
@@ -147,7 +147,7 @@ export function StaffCompaniesModule({ data }: { data: StaffWorkspaceData }) {
           </div>
         </StaffPanel>
         <StaffPanel>
-          <StaffPanelTitle title={isThai ? 'ตำแหน่งฝึกงาน' : 'Internship positions'} description={isThai ? 'จาก GET /positions' : 'From GET /positions'} action={<DashboardBadge tone="neutral" label={String(filteredPositions.length)} />} />
+          <StaffPanelTitle title={isThai ? 'ตำแหน่งฝึกงาน' : 'Internship positions'} description={isThai ? 'ตำแหน่งฝึกงานที่เปิดใช้งาน' : 'Available internship positions'} action={<DashboardBadge tone="neutral" label={String(filteredPositions.length)} />} />
           <div className="space-y-3">
             {filteredPositions.map((position) => (
               <div key={position.position_id} className="flex items-start justify-between gap-4 rounded-xl border border-border bg-muted/30 p-4">
@@ -169,7 +169,7 @@ export function StaffMentorsModule() {
     <div id="staff-mentors-module" className="space-y-6">
       <StaffModuleHeader title={isThai ? 'พี่เลี้ยงสถานประกอบการ' : 'Enterprise Mentors'} description={isThai ? 'รายชื่อพี่เลี้ยงจะแสดงเมื่อมีข้อมูลให้ตรวจสอบ' : 'The mentor roster will appear when available.'} />
       <div className="rounded-2xl border border-dashed border-primary/25 bg-primary/5 p-5 text-sm leading-6 text-muted-foreground">
-        {isThai ? 'GET /mentors ใช้ได้เฉพาะบัญชีบทบาทพี่เลี้ยง จึงยังไม่สามารถใช้เป็นรายชื่อสำหรับเจ้าหน้าที่ได้' : 'GET /mentors is restricted to mentor accounts and cannot currently provide a staff-wide roster.'}
+        {isThai ? 'ขณะนี้ยังไม่มีรายชื่อพี่เลี้ยงสำหรับเจ้าหน้าที่ทั้งหมด' : 'A staff-wide mentor roster is not available yet.'}
       </div>
     </div>
   )

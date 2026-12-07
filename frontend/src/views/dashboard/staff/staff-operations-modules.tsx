@@ -13,7 +13,7 @@ import {
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
-import type { AdvisorAssignmentDto, EligibleAdvisorStudentDto } from '@/src/services/api'
+import type { EligibleAdvisorStudentDto } from '@/src/services/api'
 import {
   getB4ErrorMessage,
   getStaffExaminations,
@@ -72,10 +72,8 @@ function toDateTimeLocal(value: string) {
 
 export function StaffExaminationModule({
   eligibleStudents = [],
-  assignments = [],
 }: {
   eligibleStudents?: EligibleAdvisorStudentDto[]
-  assignments?: AdvisorAssignmentDto[]
 }) {
   const { language } = useLanguage()
   const isThai = language === 'th'
@@ -95,28 +93,15 @@ export function StaffExaminationModule({
   const [dateError, setDateError] = useState<string | undefined>()
 
   const placedStudents = useMemo(() => {
-    const options = [
-      ...eligibleStudents
-        .filter((student) => student.internship_status === 'placed')
-        .map((student) => ({
-          internship_id: student.internship_id,
-          student_name: student.student_name,
-          student_code: student.student_code,
-          company_name: student.company_name,
-        })),
-      ...assignments
-        .filter((assignment) => assignment.internship_status === 'placed')
-        .map((assignment) => ({
-          internship_id: assignment.internship_id,
-          student_name: assignment.student_name,
-          student_code: assignment.student_code,
-          company_name: assignment.company_name,
-        })),
-    ]
-    return Array.from(
-      new Map(options.map((option) => [option.internship_id, option])).values()
-    )
-  }, [assignments, eligibleStudents])
+    return eligibleStudents
+      .filter((student) => student.internship_status === 'placed')
+      .map((student) => ({
+        internship_id: student.internship_id,
+        student_name: student.student_name,
+        student_code: student.student_code,
+        company_name: student.company_name,
+      }))
+  }, [eligibleStudents])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -253,7 +238,7 @@ export function StaffReportsModule() {
       <StaffModuleHeader title={isThai ? 'รายงานและการส่งออกข้อมูล' : 'Reports & Exports'} description={isThai ? 'รายงานเฉพาะเจ้าหน้าที่จะแสดงเมื่อมีข้อมูล' : 'Staff-specific reports will appear when available.'} />
       <StaffPanel>
         <StaffPanelTitle title={isThai ? 'ข้อมูลที่มี' : 'Information'} />
-        <StaffCapabilityNotice icon={BarChart3} title={isThai ? 'ยังไม่มีรายงานสำหรับเจ้าหน้าที่' : 'No staff reports'} description={isThai ? 'สถิติสาธารณะไม่ถูกใช้แทนรายงานสำหรับเจ้าหน้าที่ และไม่มีไฟล์ส่งออกจำลอง' : 'Public statistics are not substituted for staff reports, and no mock export is generated.'} />
+        <StaffCapabilityNotice icon={BarChart3} title={isThai ? 'ยังไม่มีรายงานสำหรับเจ้าหน้าที่' : 'No staff reports'} description={isThai ? 'ขณะนี้ยังไม่มีรายงานสำหรับเจ้าหน้าที่ที่ส่งออกได้' : 'There are no downloadable staff reports available yet.'} />
       </StaffPanel>
     </div>
   )
@@ -267,7 +252,7 @@ export function StaffSettingsModule() {
       <StaffModuleHeader title={isThai ? 'การตั้งค่าระบบ' : 'System Settings'} description={isThai ? 'การตั้งค่าเฉพาะเจ้าหน้าที่จะแสดงเมื่อมีข้อมูล' : 'Staff-specific settings will appear when available.'} />
       <StaffPanel>
         <StaffPanelTitle title={isThai ? 'ข้อมูลที่มี' : 'Information'} />
-        <StaffCapabilityNotice icon={Settings} title={isThai ? 'ยังไม่มีข้อมูลตั้งค่าระบบ' : 'System configuration is unavailable'} description={isThai ? 'ยังไม่มีการตั้งค่าเฉพาะเจ้าหน้าที่ และไม่มีค่าตั้งต้นจากต้นแบบ' : 'Staff configuration is not available yet, and no prototype defaults are applied.'} />
+        <StaffCapabilityNotice icon={Settings} title={isThai ? 'ยังไม่มีข้อมูลตั้งค่าระบบ' : 'System configuration is unavailable'} description={isThai ? 'ยังไม่มีการตั้งค่าเฉพาะเจ้าหน้าที่' : 'Staff-specific configuration is not available yet.'} />
       </StaffPanel>
     </div>
   )

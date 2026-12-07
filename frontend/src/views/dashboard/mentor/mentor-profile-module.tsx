@@ -59,9 +59,6 @@ export function MentorProfileModule({
             <h3 className="mt-3 break-all font-display text-2xl font-bold text-foreground">
               {displayName || authEmail}
             </h3>
-            <p className="mt-1 font-mono text-xs text-muted-foreground">
-              {profile.mentor_id}
-            </p>
           </div>
         </div>
 
@@ -127,8 +124,8 @@ export function MentorProfileModule({
           />
           <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
             {isThai
-              ? 'ข้อมูลบริษัท แผนก และที่อยู่ของพี่เลี้ยง จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ และจะไม่ใช้ชื่อบริษัทหรือข้อมูลตัวอย่างจากต้นแบบ'
-              : 'Company, department, and workplace details will appear when available; prototype company identity is not copied.'}
+              ? 'ข้อมูลบริษัท แผนก และที่อยู่ของพี่เลี้ยง จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ'
+              : 'Company, department, and workplace details will appear when available.'}
           </div>
         </MentorPanel>
       </div>

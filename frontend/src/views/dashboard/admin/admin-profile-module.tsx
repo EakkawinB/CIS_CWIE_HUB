@@ -50,7 +50,7 @@ export function AdminProfileModule({ authUser }: { authUser: AdminAuthUser }) {
               {authUser.email}
             </h3>
             <p className="mt-1 font-mono text-xs text-muted-foreground">
-              {isThai ? 'รหัสโปรไฟล์:' : 'Profile ID:'} {authUser.profile_id}
+              {isThai ? 'รหัสอ้างอิง:' : 'Reference:'} {String(authUser.profile_id).slice(0, 8)}
             </p>
           </div>
         </div>

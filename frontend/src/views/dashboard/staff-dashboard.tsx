@@ -273,10 +273,7 @@ export function StaffDashboardView() {
         break
       case 'examination':
         content = (
-          <StaffExaminationModule
-            eligibleStudents={data.eligibleStudents ?? []}
-            assignments={data.assignments ?? []}
-          />
+          <StaffExaminationModule eligibleStudents={data.eligibleStudents ?? []} />
         )
         break
       case 'evaluation':

@@ -46,8 +46,8 @@ export function AdminAcademicYearModule() {
         </div>
         <p className="mt-4 text-sm leading-6 text-muted-foreground">
           {isThai
-            ? 'ชื่อปีการศึกษา รอบการส่งข้อมูล สถานะล็อก และข้อมูลหลักสูตรจะปรากฏที่นี่เมื่อมีข้อมูลให้ตรวจสอบ'
-            : 'Academic-session names, submission gates, lock states, and curriculum records will appear here when a verified API is available.'}
+            ? 'ชื่อปีการศึกษา รอบการส่งข้อมูล สถานะล็อก และข้อมูลหลักสูตรจะปรากฏที่นี่เมื่อมีข้อมูล'
+            : 'Academic-session names, submission windows, lock states, and curriculum records will appear here when available.'}
         </p>
       </AdminPanel>
     </div>
