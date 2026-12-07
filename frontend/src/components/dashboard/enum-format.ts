@@ -18,6 +18,65 @@ export const enumFormatters: EnumRegistry = {
     },
     fallback: identityFallback,
   },
+  announcementTarget: {
+    values: {
+      all: { en: 'All groups', th: 'ทุกกลุ่ม' },
+      student: { en: 'Students', th: 'นักศึกษา' },
+      advisor: { en: 'Advisors', th: 'อาจารย์ที่ปรึกษา' },
+      mentor: { en: 'Mentors', th: 'พี่เลี้ยง' },
+      staff: { en: 'Staff', th: 'เจ้าหน้าที่' },
+    },
+    fallback: identityFallback,
+  },
+  adminUserStatus: {
+    values: {
+      active: { en: 'Active', th: 'ใช้งานอยู่' },
+      pending: { en: 'Pending', th: 'รอเปิดใช้งาน' },
+      suspended: { en: 'Suspended', th: 'ถูกระงับ' },
+    },
+    fallback: identityFallback,
+  },
+  adminRole: {
+    values: {
+      admin: { en: 'Administrator', th: 'ผู้ดูแลระบบ' },
+      staff: { en: 'Staff', th: 'เจ้าหน้าที่' },
+      advisor: { en: 'Advisor', th: 'อาจารย์ที่ปรึกษา' },
+      mentor: { en: 'Mentor', th: 'พี่เลี้ยง' },
+      student: { en: 'Student', th: 'นักศึกษา' },
+    },
+    fallback: identityFallback,
+  },
+  auditStatus: {
+    values: {
+      success: { en: 'Success', th: 'สำเร็จ' },
+      failure: { en: 'Failure', th: 'ไม่สำเร็จ' },
+    },
+    fallback: identityFallback,
+  },
+  backupStatus: {
+    values: {
+      completed: { en: 'Completed', th: 'สำเร็จแล้ว' },
+      failed: { en: 'Failed', th: 'ไม่สำเร็จ' },
+      pending: { en: 'Pending', th: 'กำลังดำเนินการ' },
+      running: { en: 'Running', th: 'กำลังทำงาน' },
+    },
+    fallback: identityFallback,
+  },
+  backupArtifact: {
+    values: {
+      manifest: { en: 'Manifest', th: 'รายการไฟล์' },
+      schema: { en: 'Schema', th: 'โครงสร้างฐานข้อมูล' },
+      data: { en: 'Data', th: 'ข้อมูล' },
+    },
+    fallback: identityFallback,
+  },
+  apiConnection: {
+    values: {
+      connected: { en: 'Connected', th: 'เชื่อมต่อแล้ว' },
+      unavailable: { en: 'Unavailable', th: 'ใช้งานไม่ได้' },
+    },
+    fallback: identityFallback,
+  },
 }
 
 export function formatEnumValue(

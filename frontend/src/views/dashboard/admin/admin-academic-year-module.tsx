@@ -1,21 +1,14 @@
 'use client'
 
-import {
-  Calendar,
-  GraduationCap,
-  Lock,
-  Plus,
-  Unlock,
-} from 'lucide-react'
+import { Calendar, GraduationCap } from 'lucide-react'
 
+import { DashboardBadge } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 
 import {
-  AdminEmptyModule,
   AdminModuleHeader,
   AdminPanel,
   AdminPanelTitle,
-  AdminUnavailableButton,
 } from './admin-module-primitives'
 
 export function AdminAcademicYearModule() {
@@ -25,115 +18,37 @@ export function AdminAcademicYearModule() {
   return (
     <div id="admin-academic-year-module" className="space-y-6">
       <AdminModuleHeader
-        title={
-          isThai
-            ? 'ปีการศึกษาและวงจรชีวิตหลักสูตร'
-            : 'Academic Cohort & Co-op Lifecycle'
-        }
-        description={
-          isThai
-            ? 'โครงสร้างการควบคุมปีการศึกษา ระยะการส่งข้อมูล และหลักสูตรตามต้นแบบ'
-            : 'Reference structure for academic-session controls, submission phases, and programs.'
-        }
-        action={
-          <AdminUnavailableButton title={isThai ? 'ยังไม่มี endpoint ปีการศึกษา' : 'No academic-year endpoint'}>
-            <Plus className="size-4" />
-            {isThai ? 'เปิดรุ่นใหม่' : 'New cohort'}
-          </AdminUnavailableButton>
-        }
+        title={isThai ? 'ปีการศึกษาและวงจรชีวิตหลักสูตร' : 'Academic Cohort & Co-op Lifecycle'}
+        description={isThai ? 'สถานะปีการศึกษาและรอบการส่งข้อมูลจะแสดงจากข้อมูลที่ตรวจสอบได้เท่านั้น' : 'Academic-session and submission-cycle status will be shown only from verifiable records.'}
       />
 
       <AdminPanel>
         <AdminPanelTitle
-          title={isThai ? 'ปีการศึกษาที่กำลังใช้งาน' : 'Active academic session'}
-          description={
-            isThai
-              ? 'ค่าทั้งหมดต้องโหลดจากปีการศึกษาจริงในฐานข้อมูล'
-              : 'All values must come from the live academic-session records.'
-          }
+          title={isThai ? 'ข้อมูลปีการศึกษา' : 'Academic-session data'}
+          description={isThai ? 'โมดูลนี้ยังไม่มี endpoint ที่เชื่อมต่อข้อมูลได้' : 'This module has no connected data endpoint yet.'}
+          action={<Calendar className="size-5 text-primary" />}
         />
-        <div className="flex flex-col gap-5 rounded-2xl border border-dashed border-primary/25 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-4 rounded-2xl border border-dashed border-primary/25 bg-primary/5 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
             <span className="grid size-12 place-items-center rounded-xl bg-card text-primary ring-1 ring-primary/15">
-              <Calendar className="size-5" />
+              <GraduationCap className="size-5" />
             </span>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                {isThai ? 'Active cohort' : 'Active cohort'}
+              <p className="text-xs font-semibold text-muted-foreground">
+                {isThai ? 'ความพร้อมของข้อมูล' : 'Data availability'}
               </p>
-              <p className="mt-1 font-display text-2xl font-bold text-foreground">
-                {isThai ? 'รอข้อมูลปีการศึกษา' : 'Awaiting academic-year data'}
+              <p className="mt-1 font-display text-xl font-bold text-foreground">
+                {isThai ? 'รอข้อมูลปีการศึกษา' : 'Awaiting academic-session data'}
               </p>
             </div>
           </div>
-          <span className="w-fit rounded-full bg-card px-3 py-1.5 text-xs font-bold text-primary ring-1 ring-primary/15">
-            Phase 2
-          </span>
+          <DashboardBadge tone="warning" label={isThai ? 'รอข้อมูลระบบ' : 'Awaiting data'} />
         </div>
-      </AdminPanel>
-
-      <AdminPanel>
-        <AdminPanelTitle
-          title={isThai ? 'การล็อกและปลดล็อกระยะการส่งข้อมูล' : 'Phase lock and submission gates'}
-          description={
-            isThai
-              ? 'โครงสร้าง 4 ระยะตามต้นแบบ โดยสถานะยังรอข้อมูลจาก backend'
-              : 'The reference four-phase layout, with state awaiting backend data.'
-          }
-        />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {[1, 2, 3, 4].map((phase) => (
-            <div
-              key={phase}
-              className="rounded-2xl border border-dashed border-border bg-muted/30 p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <span className="rounded-full bg-card px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
-                    {isThai ? `ขั้นตอนที่ ${phase}` : `Phase ${phase}`}
-                  </span>
-                  <h4 className="mt-3 text-sm font-bold text-foreground">
-                    {isThai ? 'รอข้อมูลระยะการส่งงาน' : 'Awaiting phase configuration'}
-                  </h4>
-                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                    {isThai
-                      ? 'ยังไม่มี endpoint สำหรับชื่อ วันที่ และสถานะล็อกของระยะนี้'
-                      : 'No endpoint exposes the phase name, dates, or lock state.'}
-                  </p>
-                </div>
-                <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-card text-muted-foreground ring-1 ring-border">
-                  {phase === 4 ? <Lock className="size-4" /> : <Unlock className="size-4" />}
-                </span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </AdminPanel>
-
-      <AdminPanel>
-        <AdminPanelTitle
-          title={isThai ? 'หลักสูตรและโครงการ' : 'Programs and curriculum tracks'}
-          description={
-            isThai
-              ? 'ตารางตามต้นแบบ รอข้อมูลจำนวนนักศึกษาและอัตราการจับคู่จริง'
-              : 'Reference table awaiting live enrollment and placement counts.'
-          }
-          action={
-            <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <GraduationCap className="size-4" />
-              {isThai ? 'ไม่มีข้อมูล' : 'No records'}
-            </span>
-          }
-        />
-        <AdminEmptyModule
-          compact
-          title={isThai ? 'ยังไม่มีข้อมูลหลักสูตรสำหรับผู้ดูแล' : 'No administrator curriculum records'}
-          description={
-            isThai
-              ? 'จำนวนผู้ลงทะเบียน โควตา และอัตราการจับคู่จะแสดงเมื่อมี endpoint จริง'
-              : 'Enrollment, quota, and placement rates will appear when a live endpoint is available.'
-          }
-        />
+        <p className="mt-4 text-sm leading-6 text-muted-foreground">
+          {isThai
+            ? 'ชื่อปีการศึกษา รอบการส่งข้อมูล สถานะล็อก และข้อมูลหลักสูตรจะปรากฏที่นี่เมื่อมี API จริงที่ผ่านการตรวจสอบ'
+            : 'Academic-session names, submission gates, lock states, and curriculum records will appear here when a verified API is available.'}
+        </p>
       </AdminPanel>
     </div>
   )

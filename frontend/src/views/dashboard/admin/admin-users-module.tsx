@@ -2,17 +2,24 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
-  Filter,
   KeyRound,
+  MoreHorizontal,
   RefreshCw,
-  Search,
   ShieldCheck,
   UserCheck,
   UserX,
 } from 'lucide-react'
 
+import {
+  DashboardBadge,
+  DashboardButton,
+  DataTable,
+  DashboardDialog,
+  DashboardInput,
+  DashboardSelect,
+} from '@/components/dashboard/dashboard-primitives'
+import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
-import { cn } from '@/lib/utils'
 import {
   activateAdminUser,
   getAdminUsers,
@@ -34,6 +41,14 @@ import {
 } from './admin-module-primitives'
 import type { AdminAuthUser } from './admin-types'
 
+const formatUserStatus = createEnumFormatter('adminUserStatus')
+const formatRole = createEnumFormatter('adminRole')
+
+type PendingAction = {
+  user: AdminUserDto
+  action: 'suspend' | 'reset'
+}
+
 export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
   const { language } = useLanguage()
   const isThai = language === 'th'
@@ -47,6 +62,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null)
 
   const loadUsers = useCallback(async () => {
     setLoading(true)
@@ -111,6 +127,62 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
     }
   }
 
+  const confirmPendingAction = async () => {
+    if (!pendingAction) return
+    const { user, action } = pendingAction
+    setPendingAction(null)
+    await runAction(user, action)
+  }
+
+  const statusTone = (value: AdminUserStatus) =>
+    value === 'active'
+      ? 'success'
+      : value === 'suspended'
+        ? 'destructive'
+        : 'warning'
+
+  const actionsFor = (user: AdminUserDto, isSelf: boolean) => (
+    <>
+      {user.is_active ? (
+        <DashboardButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busyId === user.user_id || isSelf}
+          title={isSelf ? (isThai ? 'ห้ามระงับบัญชีตัวเอง' : 'Cannot suspend your own account') : undefined}
+          onClick={() => setPendingAction({ user, action: 'suspend' })}
+          className="justify-start text-destructive"
+        >
+          <UserX className="size-4" />
+          {isThai ? 'ระงับบัญชี' : 'Suspend account'}
+        </DashboardButton>
+      ) : (
+        <DashboardButton
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={busyId === user.user_id}
+          onClick={() => void runAction(user, 'activate')}
+          className="justify-start text-success"
+        >
+          <UserCheck className="size-4" />
+          {isThai ? 'เปิดใช้งาน' : 'Activate account'}
+        </DashboardButton>
+      )}
+      <DashboardButton
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={busyId === user.user_id}
+        onClick={() => setPendingAction({ user, action: 'reset' })}
+        className="justify-start"
+      >
+        <KeyRound className="size-4" />
+        {isThai ? 'รีเซ็ต OTP' : 'Reset OTP'}
+      </DashboardButton>
+    </>
+  )
+
   return (
     <div id="admin-users-module" className="space-y-6">
       <AdminModuleHeader
@@ -121,30 +193,34 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
             : 'Search, filter, suspend/activate accounts, and reset OTP through the live admin API.'
         }
         action={
-          <button
+          <DashboardButton
             type="button"
-            onClick={() => void (subview === 'directory' ? loadUsers() : loadRbac())}
+            variant="outline"
+            size="md"
             disabled={loading}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted disabled:opacity-60"
+            onClick={() => void (subview === 'directory' ? loadUsers() : loadRbac())}
           >
-            <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
+            <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />
             {isThai ? 'รีเฟรช' : 'Refresh'}
-          </button>
+          </DashboardButton>
         }
       />
 
-      <div className="flex w-fit rounded-xl bg-muted p-1">
+      <div className="flex w-fit rounded-xl bg-muted p-1" role="tablist" aria-label={isThai ? 'มุมมองผู้ใช้' : 'User views'}>
         {(['directory', 'rbac'] as const).map((item) => (
-          <button
+          <DashboardButton
             key={item}
             type="button"
+            variant="ghost"
+            size="md"
+            role="tab"
+            aria-selected={subview === item}
             onClick={() => setSubview(item)}
-            className={cn(
-              'rounded-lg px-3 py-2 text-xs font-bold transition',
+            className={
               subview === item
                 ? 'bg-card text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
-            )}
+            }
           >
             {item === 'directory'
               ? isThai
@@ -153,17 +229,17 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
               : isThai
                 ? 'ตารางสิทธิ์ RBAC'
                 : 'RBAC matrix'}
-          </button>
+          </DashboardButton>
         ))}
       </div>
 
       {error ? (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+        <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       ) : null}
       {feedback ? (
-        <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary" role="status">
+        <div role="status" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">
           {feedback}
         </div>
       ) : null}
@@ -171,35 +247,45 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
       {subview === 'directory' ? (
         <div className="space-y-4">
           <AdminFilterBar>
-            <div className="relative w-full md:w-80">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') void loadUsers()
-                }}
-                placeholder={isThai ? 'ค้นหาอีเมลผู้ใช้' : 'Search user email'}
-                className="h-10 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Filter className="size-4 text-muted-foreground" />
-              <select value={role} onChange={(event) => setRole(event.target.value)} className="h-10 rounded-xl border border-border bg-card px-3 text-xs font-semibold">
+            <DashboardInput
+              label={isThai ? 'ค้นหาผู้ใช้' : 'Search users'}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') void loadUsers()
+              }}
+              placeholder={isThai ? 'ค้นหาอีเมลผู้ใช้' : 'Search user email'}
+              size="lg"
+              className="md:max-w-sm"
+            />
+            <div className="flex flex-wrap items-end gap-2">
+              <DashboardSelect
+                label={isThai ? 'บทบาท' : 'Role'}
+                value={role}
+                onChange={(event) => setRole(event.target.value)}
+                size="lg"
+                className="min-w-36"
+              >
                 <option value="">{isThai ? 'ทุกบทบาท' : 'All roles'}</option>
                 {['admin', 'staff', 'advisor', 'mentor', 'student'].map((item) => (
-                  <option key={item} value={item}>{item}</option>
+                  <option key={item} value={item}>{formatRole(item, language)}</option>
                 ))}
-              </select>
-              <select value={status} onChange={(event) => setStatus(event.target.value as AdminUserStatus | '')} className="h-10 rounded-xl border border-border bg-card px-3 text-xs font-semibold">
+              </DashboardSelect>
+              <DashboardSelect
+                label={isThai ? 'สถานะ' : 'Status'}
+                value={status}
+                onChange={(event) => setStatus(event.target.value as AdminUserStatus | '')}
+                size="lg"
+                className="min-w-36"
+              >
                 <option value="">{isThai ? 'ทุกสถานะ' : 'All statuses'}</option>
-                <option value="active">active</option>
-                <option value="pending">pending</option>
-                <option value="suspended">suspended</option>
-              </select>
-              <button type="button" onClick={() => void loadUsers()} className="h-10 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground">
+                {(['active', 'pending', 'suspended'] as const).map((item) => (
+                  <option key={item} value={item}>{formatUserStatus(item, language)}</option>
+                ))}
+              </DashboardSelect>
+              <DashboardButton type="button" size="lg" onClick={() => void loadUsers()}>
                 {isThai ? 'ค้นหา' : 'Search'}
-              </button>
+              </DashboardButton>
             </div>
           </AdminFilterBar>
 
@@ -209,57 +295,82 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
               description={`${users.length} ${isThai ? 'รายการจาก /admin/users' : 'records from /admin/users'}`}
             />
             {loading ? (
-              <div className="space-y-3">{[0, 1, 2].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-muted/60" />)}</div>
+              <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
+                {[0, 1, 2].map((item) => (
+                  <div key={item} className="h-16 animate-pulse rounded-xl bg-muted/60" />
+                ))}
+              </div>
             ) : users.length === 0 && !error ? (
               <AdminEmptyModule compact title={isThai ? 'ไม่มีบัญชีที่ตรงเงื่อนไข' : 'No matching accounts'} description={isThai ? 'ปรับคำค้นหาหรือตัวกรองแล้วลองใหม่' : 'Adjust the search or filters and try again.'} />
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="w-full min-w-[860px] text-left text-xs">
-                  <thead className="bg-muted/40 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                    <tr>
-                      <th className="px-4 py-3">{isThai ? 'อีเมล' : 'Email'}</th>
-                      <th className="px-4 py-3">{isThai ? 'บทบาท' : 'Role'}</th>
-                      <th className="px-4 py-3">{isThai ? 'สถานะ' : 'Status'}</th>
-                      <th className="px-4 py-3 text-right">{isThai ? 'การจัดการ' : 'Actions'}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {users.map((user) => {
-                      const isSelf = String(authUser.profile_id) === user.user_id
-                      return (
-                        <tr key={user.user_id} className="bg-card hover:bg-muted/25">
-                          <td className="px-4 py-4">
-                            <p className="font-semibold text-foreground">{user.email}</p>
-                            <p className="mt-1 font-mono text-[10px] text-muted-foreground">{user.user_id}</p>
-                          </td>
-                          <td className="px-4 py-4 font-medium capitalize">{user.user_role}</td>
-                          <td className="px-4 py-4">
-                            <span className={cn('rounded-full px-2.5 py-1 font-bold ring-1', user.status === 'active' ? 'bg-emerald-500/10 text-emerald-700 ring-emerald-600/20 dark:text-emerald-300' : user.status === 'suspended' ? 'bg-destructive/10 text-destructive ring-destructive/20' : 'bg-amber-500/10 text-amber-700 ring-amber-600/20 dark:text-amber-300')}>
-                              {user.status}
-                            </span>
-                          </td>
-                          <td className="px-4 py-4">
-                            <div className="flex justify-end gap-2">
-                              {user.is_active ? (
-                                <button type="button" disabled={busyId === user.user_id || isSelf} title={isSelf ? (isThai ? 'ห้ามระงับบัญชีตัวเอง' : 'Cannot suspend your own account') : undefined} onClick={() => void runAction(user, 'suspend')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-destructive/20 bg-destructive/5 px-2.5 text-xs font-bold text-destructive disabled:opacity-40">
-                                  <UserX className="size-3.5" />{isThai ? 'ระงับ' : 'Suspend'}
-                                </button>
-                              ) : (
-                                <button type="button" disabled={busyId === user.user_id} onClick={() => void runAction(user, 'activate')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-600/20 bg-emerald-500/10 px-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                                  <UserCheck className="size-3.5" />{isThai ? 'เปิดใช้' : 'Activate'}
-                                </button>
-                              )}
-                              <button type="button" disabled={busyId === user.user_id} onClick={() => void runAction(user, 'reset')} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-bold text-foreground">
-                                <KeyRound className="size-3.5" />{isThai ? 'รีเซ็ต OTP' : 'Reset OTP'}
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div className="hidden md:block">
+                  <DataTable caption={isThai ? 'รายชื่อบัญชีผู้ใช้' : 'User accounts'}>
+                    <thead className="bg-muted/40 text-xs font-bold text-muted-foreground">
+                      <tr>
+                        <th className="px-4 py-3">{isThai ? 'อีเมล' : 'Email'}</th>
+                        <th className="px-4 py-3">{isThai ? 'บทบาท' : 'Role'}</th>
+                        <th className="px-4 py-3">{isThai ? 'สถานะ' : 'Status'}</th>
+                        <th className="px-4 py-3 text-right">{isThai ? 'การจัดการ' : 'Actions'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {users.map((user) => {
+                        const isSelf = String(authUser.profile_id) === user.user_id
+                        return (
+                          <tr key={user.user_id} className="bg-card hover:bg-muted/25">
+                            <td className="px-4 py-4">
+                              <p className="font-semibold text-foreground">{user.email}</p>
+                              <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{user.user_id}</p>
+                            </td>
+                            <td className="px-4 py-4 font-medium">{formatRole(user.user_role, language)}</td>
+                            <td className="px-4 py-4">
+                              <DashboardBadge tone={statusTone(user.status)} label={formatUserStatus(user.status, language)} />
+                            </td>
+                            <td className="px-4 py-4 text-right">
+                              <details className="relative inline-block text-left">
+                                <summary className="flex h-8 cursor-pointer list-none items-center justify-center gap-1 rounded-lg border border-border bg-card px-2 text-xs font-semibold text-foreground hover:bg-muted">
+                                  <MoreHorizontal className="size-4" />
+                                  <span className="sr-only">{isThai ? 'เปิดการจัดการบัญชี' : 'Open account actions'}</span>
+                                </summary>
+                                <div className="absolute right-0 z-20 mt-1 min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
+                                  {actionsFor(user, isSelf)}
+                                </div>
+                              </details>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </DataTable>
+                </div>
+
+                <div className="grid gap-3 md:hidden">
+                  {users.map((user) => {
+                    const isSelf = String(authUser.profile_id) === user.user_id
+                    return (
+                      <article key={user.user_id} className="rounded-xl border border-border bg-card p-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="break-all font-semibold text-foreground">{user.email}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{formatRole(user.user_role, language)}</p>
+                          </div>
+                          <DashboardBadge tone={statusTone(user.status)} label={formatUserStatus(user.status, language)} />
+                        </div>
+                        <details className="relative mt-4">
+                          <summary className="flex h-9 cursor-pointer list-none items-center justify-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground">
+                            <MoreHorizontal className="size-4" />
+                            {isThai ? 'การจัดการบัญชี' : 'Account actions'}
+                          </summary>
+                          <div className="mt-2 grid gap-1">
+                            {actionsFor(user, isSelf)}
+                          </div>
+                        </details>
+                      </article>
+                    )
+                  })}
+                </div>
+              </>
             )}
           </AdminPanel>
         </div>
@@ -271,28 +382,75 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
             action={<ShieldCheck className="size-5 text-primary" />}
           />
           {loading ? (
-            <div className="space-y-3">{[0, 1, 2].map((item) => <div key={item} className="h-28 animate-pulse rounded-xl bg-muted/60" />)}</div>
+            <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
+              {[0, 1, 2].map((item) => (
+                <div key={item} className="h-28 animate-pulse rounded-xl bg-muted/60" />
+              ))}
+            </div>
           ) : roles.length === 0 && !error ? (
             <AdminEmptyModule title={isThai ? 'ไม่มีข้อมูลตารางสิทธิ์' : 'No RBAC matrix data'} description={isThai ? 'ตารางสิทธิ์จะโหลดจาก API ผู้ดูแล' : 'The matrix will load from the live admin API.'} />
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-3">
               {roles.map((item) => (
-                <article key={item.role_name} className="rounded-2xl border border-border bg-background/70 p-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <h3 className="font-semibold capitalize text-foreground">{item.role_name}</h3>
-                    <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">{item.permissions.length}</span>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                <details key={item.role_name} className="rounded-xl border border-border bg-background">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4">
+                    <span className="font-semibold text-foreground">{formatRole(item.role_name, language)}</span>
+                    <DashboardBadge tone="primary" label={String(item.permissions.length)} />
+                  </summary>
+                  <div className="grid gap-2 border-t border-border p-4 sm:grid-cols-2 lg:grid-cols-3">
                     {item.permissions.map((permission) => (
-                      <span key={permission} className="rounded-lg bg-muted/55 px-2.5 py-1.5 font-mono text-[10px] text-muted-foreground">{permission}</span>
+                      <span key={permission} className="break-all rounded-lg bg-muted/55 px-3 py-2 font-mono text-xs text-muted-foreground">{permission}</span>
                     ))}
                   </div>
-                </article>
+                </details>
               ))}
             </div>
           )}
         </AdminPanel>
       )}
+
+      <DashboardDialog
+        open={Boolean(pendingAction)}
+        onOpenChange={(open) => {
+          if (!open) setPendingAction(null)
+        }}
+        title={
+          pendingAction?.action === 'suspend'
+            ? isThai
+              ? 'ยืนยันการระงับบัญชี'
+              : 'Confirm account suspension'
+            : isThai
+              ? 'ยืนยันการรีเซ็ต OTP'
+              : 'Confirm OTP reset'
+        }
+        description={
+          pendingAction?.action === 'suspend'
+            ? isThai
+              ? `บัญชี ${pendingAction.user.email} จะถูกระงับและเข้าใช้งานระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง`
+              : `${pendingAction.user.email} will be suspended and unable to access the system until reactivated.`
+            : isThai
+              ? `OTP ปัจจุบันของ ${pendingAction?.user.email} จะถูกยกเลิกและผู้ใช้ต้องขอรหัสใหม่`
+              : `The current OTP for ${pendingAction?.user.email} will be invalidated and the user must request a new code.`
+        }
+        closeLabel={isThai ? 'ปิด' : 'Close'}
+        children={null}
+        footer={
+          <>
+            <DashboardButton type="button" variant="outline" size="md" onClick={() => setPendingAction(null)}>
+              {isThai ? 'ยกเลิก' : 'Cancel'}
+            </DashboardButton>
+            <DashboardButton type="button" variant="destructive" size="md" onClick={() => void confirmPendingAction()}>
+              {pendingAction?.action === 'suspend'
+                ? isThai
+                  ? 'ระงับบัญชี'
+                  : 'Suspend account'
+                : isThai
+                  ? 'รีเซ็ต OTP'
+                  : 'Reset OTP'}
+            </DashboardButton>
+          </>
+        }
+      />
     </div>
   )
 }

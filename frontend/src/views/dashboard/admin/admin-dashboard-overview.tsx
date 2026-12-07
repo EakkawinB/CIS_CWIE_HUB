@@ -12,15 +12,20 @@ import {
   Users,
 } from 'lucide-react'
 
-import { formatNumber } from '@/components/dashboard/dashboard-primitives'
+import {
+  DashboardBadge,
+  DashboardButton,
+  DashboardPanel,
+  DashboardPanelTitle,
+  formatNumber,
+} from '@/components/dashboard/dashboard-primitives'
+import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
 import type { StatisticsOverviewDto } from '@/src/services/api'
 
-import {
-  AdminPanel,
-  AdminPanelTitle,
-} from './admin-module-primitives'
 import type { AdminAuthUser, AdminTab } from './admin-types'
+
+const formatConnection = createEnumFormatter('apiConnection')
 
 export function AdminDashboardOverview({
   statistics,
@@ -50,7 +55,7 @@ export function AdminDashboardOverview({
     ['GET /auth/me', isThai ? 'ตัวตนและสิทธิ์ผู้ดูแล' : 'Identity and permissions', true],
     ['GET /admin/users', isThai ? 'รายชื่อผู้ใช้' : 'User directory', summary.connected.users],
     ['GET /admin/rbac-matrix', isThai ? 'ตารางสิทธิ์' : 'RBAC matrix', true],
-    ['GET /admin/audit-logs', isThai ? 'บันทึกประวัติ' : 'Audit logs', summary.connected.auditLogs],
+    ['GET /admin/audit-logs', isThai ? 'บันทึกเหตุการณ์' : 'Audit logs', summary.connected.auditLogs],
     ['GET /admin/announcements', isThai ? 'ประกาศระบบ' : 'Announcements', summary.connected.announcements],
     ['GET /admin/settings', isThai ? 'การตั้งค่าระบบ' : 'System settings', true],
     ['GET /admin/backups', isThai ? 'ชุดสำรองข้อมูล' : 'Backup snapshots', true],
@@ -89,23 +94,16 @@ export function AdminDashboardOverview({
 
   return (
     <div id="admin-dashboard-overview" className="space-y-6">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary to-primary/80 p-6 text-primary-foreground shadow-[0_28px_70px_-45px_rgba(59,35,48,0.9)] sm:p-8">
-        <div
-          className="absolute inset-0 bg-[radial-gradient(circle_at_88%_8%,color-mix(in_oklab,var(--secondary)_32%,transparent),transparent_38%)]"
-          aria-hidden="true"
-        />
+      <section className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
         <div className="relative flex flex-col gap-7 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em]">
-              <span className="size-2 rounded-full bg-emerald-300" />
-              {isThai ? 'ศูนย์ควบคุมระบบ • ข้อมูลสด' : 'Control plane • Live data'}
-            </div>
-            <h2 className="mt-5 font-display text-2xl font-bold tracking-tight sm:text-3xl">
+            <DashboardBadge tone="primary" label={isThai ? 'ศูนย์ควบคุมระบบ • ข้อมูลสด' : 'Control plane • Live data'} />
+            <h2 className="mt-5 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {isThai
                 ? 'ระบบบริหารโครงสร้างพื้นฐาน CWIE Hub'
                 : 'CWIE Hub System Infrastructure Control'}
             </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-primary-foreground/80">
+            <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">
               {isThai
                 ? 'ภาพรวมสำหรับผู้ดูแลระบบ โดยแสดงเฉพาะสถิติและสิทธิ์ที่ยืนยันได้จาก API จริง'
                 : 'Administration overview restricted to metrics and permissions verified by live APIs.'}
@@ -113,22 +111,24 @@ export function AdminDashboardOverview({
           </div>
 
           <div className="flex flex-wrap gap-2.5">
-            <button
+            <DashboardButton
               type="button"
+              variant="primary"
+              size="lg"
               onClick={() => onNavigate('users')}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary-foreground px-4 text-xs font-bold text-primary transition hover:opacity-90"
             >
               <ShieldCheck className="size-4" />
               {isThai ? 'จัดการผู้ใช้' : 'Manage access'}
-            </button>
-            <button
+            </DashboardButton>
+            <DashboardButton
               type="button"
+              variant="outline"
+              size="lg"
               onClick={() => onNavigate('announcements')}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-primary-foreground/20 bg-primary-foreground/10 px-4 text-xs font-bold text-primary-foreground transition hover:bg-primary-foreground/15"
             >
               <Bell className="size-4" />
               {isThai ? 'ประกาศระบบ' : 'Broadcast'}
-            </button>
+            </DashboardButton>
           </div>
         </div>
       </section>
@@ -137,43 +137,49 @@ export function AdminDashboardOverview({
         {metrics.map((metric) => {
           const Icon = metric.icon
           return (
-            <button
+            <DashboardButton
               key={metric.label}
               type="button"
+              variant="ghost"
+              size="lg"
               onClick={() => onNavigate(metric.tab)}
-              className="group rounded-2xl border border-border bg-card p-5 text-left shadow-[0_12px_30px_-26px_rgba(59,35,48,0.7)] transition hover:-translate-y-0.5 hover:border-primary/25"
+              className="h-auto justify-start rounded-2xl border border-border bg-card p-5 text-left shadow-sm hover:border-primary/25 hover:bg-card"
             >
-              <div className="flex items-start justify-between gap-4">
+              <div className="flex w-full items-start justify-between gap-4">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                     {metric.label}
                   </p>
-                  <p className="mt-2 font-display text-3xl font-bold text-foreground">
+                  <p className="mt-2 font-display text-3xl font-bold tracking-tight text-foreground">
                     {metric.value}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">{metric.detail}</p>
                 </div>
-                <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary transition group-hover:scale-105">
+                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                   <Icon className="size-5" />
                 </span>
               </div>
-            </button>
+            </DashboardButton>
           )
         })}
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
-        <AdminPanel>
-          <AdminPanelTitle
-            title={isThai ? 'การเชื่อมต่อ API ของผู้ดูแล' : 'Admin API connections'}
-            description={
-              isThai
-                ? 'เฉพาะ endpoint ที่โหลดสำเร็จในหน้านี้'
-                : 'Only the endpoints successfully loaded for this workspace.'
-            }
-          />
+      <details className="group rounded-2xl border border-border bg-card">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-sm font-semibold text-foreground">
+          <span className="flex items-center gap-2">
+            <Database className="size-4 text-primary" />
+            {isThai ? 'รายละเอียดแหล่งข้อมูลผู้ดูแล' : 'Administrator data-source details'}
+          </span>
+          <span className="text-xs text-muted-foreground group-open:hidden">
+            {isThai ? 'แสดง' : 'Show'}
+          </span>
+          <span className="hidden text-xs text-muted-foreground group-open:inline">
+            {isThai ? 'ซ่อน' : 'Hide'}
+          </span>
+        </summary>
+        <div className="border-t border-border p-5">
           <div className="overflow-hidden rounded-xl border border-border">
-            <div className="grid grid-cols-[minmax(0,1fr)_7rem] bg-muted/40 px-4 py-3 text-[10px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+            <div className="grid grid-cols-[minmax(0,1fr)_8rem] bg-muted/40 px-4 py-3 text-xs font-bold text-muted-foreground">
               <span>Endpoint</span>
               <span className="text-right">{isThai ? 'สถานะ' : 'Status'}</span>
             </div>
@@ -181,7 +187,7 @@ export function AdminDashboardOverview({
               {endpointRows.map(([endpoint, label, connected]) => (
                 <div
                   key={endpoint}
-                  className="grid grid-cols-[minmax(0,1fr)_7rem] items-center px-4 py-4"
+                  className="grid grid-cols-[minmax(0,1fr)_8rem] items-center px-4 py-4"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-mono text-xs font-semibold text-foreground">
@@ -189,54 +195,35 @@ export function AdminDashboardOverview({
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">{label}</p>
                   </div>
-                  <span
-                    className={
-                      connected
-                        ? 'justify-self-end rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300'
-                        : 'justify-self-end rounded-full bg-destructive/10 px-2.5 py-1 text-xs font-bold text-destructive ring-1 ring-destructive/20'
-                    }
-                  >
-                    {connected ? 'Connected' : 'Unavailable'}
-                  </span>
+                  <DashboardBadge tone={connected ? 'success' : 'destructive'}
+                    className="justify-self-end" label={formatConnection(connected ? 'connected' : 'unavailable', language)} />
                 </div>
               ))}
             </div>
           </div>
-        </AdminPanel>
+        </div>
+      </details>
 
-        <AdminPanel>
-          <AdminPanelTitle
-            title={isThai ? 'สิทธิ์ของผู้ดูแลปัจจุบัน' : 'Current administrator permissions'}
-            description={
-              isThai
-                ? 'รายการจาก /auth/me ของเซสชันจริง'
-                : 'Returned by /auth/me for the current session.'
-            }
-          />
-          <div className="space-y-2">
-            {authUser.permissions.map((permission) => (
-              <div
-                key={permission}
-                className="flex items-center gap-2 rounded-xl bg-muted/50 px-3 py-2.5"
-              >
-                <span className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
-                <span className="min-w-0 break-all font-mono text-[11px] font-semibold text-foreground">
-                  {permission}
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="mt-5 border-t border-border pt-4">
-            <p className="text-xs text-muted-foreground">
-              {isThai ? 'บัญชี:' : 'Account:'}{' '}
-              <span className="font-mono text-foreground">{authUser.email}</span>
-            </p>
-          </div>
-        </AdminPanel>
-      </section>
+      <DashboardPanel>
+        <DashboardPanelTitle
+          title={isThai ? 'สิทธิ์ของผู้ดูแลปัจจุบัน' : 'Current administrator permissions'}
+          description={
+            isThai
+              ? 'รายการจาก /auth/me ของเซสชันจริง'
+              : 'Returned by /auth/me for the current session.'
+          }
+        />
+        <div className="grid gap-2 sm:grid-cols-2">
+          {authUser.permissions.map((permission) => (
+            <span key={permission} className="break-all rounded-lg bg-muted/50 px-3 py-2 font-mono text-xs text-muted-foreground">
+              {permission}
+            </span>
+          ))}
+        </div>
+      </DashboardPanel>
 
-      <AdminPanel>
-        <AdminPanelTitle
+      <DashboardPanel>
+        <DashboardPanelTitle
           title={isThai ? 'คิวงานผู้ดูแลจากข้อมูลจริง' : 'Live administration queues'}
           description={
             isThai
@@ -251,14 +238,24 @@ export function AdminDashboardOverview({
             { label: isThai ? 'ประกาศ' : 'Announcements', value: summary.announcements, tab: 'announcements' as AdminTab },
             { label: isThai ? 'เหตุการณ์ตรวจสอบ' : 'Audit events', value: summary.auditLogs, tab: 'audit-logs' as AdminTab },
           ].map((item) => (
-            <button key={item.label} type="button" onClick={() => onNavigate(item.tab)} className="rounded-2xl border border-border bg-background/70 p-5 text-left transition hover:border-primary/25 hover:bg-primary/5">
+            <DashboardButton
+              key={item.label}
+              type="button"
+              variant="ghost"
+              size="lg"
+              onClick={() => onNavigate(item.tab)}
+              className="h-auto justify-start rounded-2xl border border-border bg-background p-5 text-left hover:border-primary/25 hover:bg-primary/5"
+            >
               <p className="text-xs font-semibold text-muted-foreground">{item.label}</p>
               <p className="mt-2 font-display text-3xl font-bold text-foreground">{item.value}</p>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">{isThai ? 'เปิดโมดูล' : 'Open module'}<ArrowUpRight className="size-3.5" /></span>
-            </button>
+              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">
+                {isThai ? 'เปิดโมดูล' : 'Open module'}
+                <ArrowUpRight className="size-3.5" />
+              </span>
+            </DashboardButton>
           ))}
         </div>
-      </AdminPanel>
+      </DashboardPanel>
     </div>
   )
 }

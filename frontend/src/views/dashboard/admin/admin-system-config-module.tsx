@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { AlertTriangle, RefreshCw, Save, ServerCog } from 'lucide-react'
 
+import {
+  DashboardBadge,
+  DashboardButton,
+  DashboardInput,
+} from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
-import { cn } from '@/lib/utils'
 import {
   getB5ErrorMessage,
   getPublicSystemStatus,
@@ -31,6 +35,8 @@ export function AdminSystemConfigModule() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
+  const [otpError, setOtpError] = useState<string | undefined>()
+  const [uploadError, setUploadError] = useState<string | undefined>()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -56,10 +62,29 @@ export function AdminSystemConfigModule() {
     void load()
   }, [load])
 
+  const validate = () => {
+    const parsedOtp = Number(otpTtl)
+    const parsedUpload = Number(uploadSize)
+    const nextOtpError = !Number.isFinite(parsedOtp) || parsedOtp < 30 || parsedOtp > 3600
+      ? isThai
+        ? 'ต้องอยู่ระหว่าง 30–3600 วินาที'
+        : 'Enter a value between 30 and 3600 seconds.'
+      : undefined
+    const nextUploadError = !Number.isFinite(parsedUpload) || parsedUpload < 1 || parsedUpload > 1024
+      ? isThai
+        ? 'ต้องอยู่ระหว่าง 1–1024 MB'
+        : 'Enter a value between 1 and 1024 MB.'
+      : undefined
+    setOtpError(nextOtpError)
+    setUploadError(nextUploadError)
+    return !nextOtpError && !nextUploadError
+  }
+
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setSaving(true)
     setFeedback(null)
+    if (!validate()) return
+    setSaving(true)
     try {
       const updated = await updateSystemSettings({
         maintenance_mode: maintenanceMode,
@@ -82,29 +107,34 @@ export function AdminSystemConfigModule() {
         title={isThai ? 'การตั้งค่าระบบ' : 'System Configuration'}
         description={isThai ? 'อ่านและบันทึกค่าจาก /admin/settings พร้อมสถานะสาธารณะจาก /system/status' : 'Read and save values through /admin/settings with public status from /system/status.'}
         action={
-          <button type="button" onClick={() => void load()} disabled={loading} className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold disabled:opacity-60">
-            <RefreshCw className={cn('size-4', loading && 'animate-spin')} />{isThai ? 'รีเฟรช' : 'Refresh'}
-          </button>
+          <DashboardButton type="button" variant="outline" size="md" disabled={loading} onClick={() => void load()}>
+            <RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />
+            {isThai ? 'รีเฟรช' : 'Refresh'}
+          </DashboardButton>
         }
       />
 
-      <div className="flex flex-col gap-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-warning/30 bg-warning/5 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card text-amber-600 ring-1 ring-amber-500/20 dark:text-amber-300"><AlertTriangle className="size-5" /></span>
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card text-warning ring-1 ring-warning/20">
+            <AlertTriangle className="size-5" />
+          </span>
           <div>
             <h3 className="text-sm font-bold text-foreground">{isThai ? 'ค่าเหล่านี้ถูกจัดเก็บเท่านั้น' : 'These settings are stored only'}</h3>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">{isThai ? 'โหมดบำรุงรักษา อายุ OTP และขนาดไฟล์อัปโหลดยังไม่ถูกนำไปใช้กับ runtime จนกว่าจะมีการเปลี่ยนแปลงที่ผ่านการตรวจสอบแยก' : 'Maintenance mode, OTP TTL, and upload size are not applied to runtime until a separately reviewed change wires them.'}</p>
           </div>
         </div>
-        <span className="w-fit rounded-full bg-card px-3 py-1.5 text-xs font-bold text-amber-700 ring-1 ring-amber-500/20 dark:text-amber-300">stored only</span>
+        <DashboardBadge tone="warning" label={isThai ? 'จัดเก็บเท่านั้น' : 'Stored only'} />
       </div>
 
-      {error ? <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">{error}</div> : null}
-      {feedback ? <div className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary" role="status">{feedback}</div> : null}
+      {error ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
+      {feedback ? <div role="status" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">{feedback}</div> : null}
 
       <AdminPanel>
         <AdminPanelTitle title={isThai ? 'ค่าระบบที่จัดเก็บ' : 'Stored system values'} description={settings?.updated_at ? `${isThai ? 'อัปเดตเมื่อ' : 'Updated at'} ${new Date(settings.updated_at).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}` : (isThai ? 'รอข้อมูลจาก API' : 'Awaiting live API data')} action={<ServerCog className="size-5 text-primary" />} />
-        {loading ? <div className="h-48 animate-pulse rounded-xl bg-muted/60" /> : (
+        {loading ? (
+          <div className="h-48 animate-pulse rounded-xl bg-muted/60" aria-label={isThai ? 'กำลังโหลด' : 'Loading'} />
+        ) : (
           <form onSubmit={(event) => void save(event)} className="space-y-5">
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-muted/30 p-4">
               <div>
@@ -112,17 +142,47 @@ export function AdminSystemConfigModule() {
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">{isThai ? 'ค่าสาธารณะจาก /system/status' : 'Public value from /system/status'}</p>
               </div>
               <div className="flex items-center gap-3">
-                <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold', publicMaintenance ? 'bg-destructive/10 text-destructive' : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300')}>{publicMaintenance === null ? '—' : String(publicMaintenance)}</span>
-                <button type="button" role="switch" aria-checked={maintenanceMode} onClick={() => setMaintenanceMode((current) => !current)} className={cn('relative h-7 w-12 rounded-full transition', maintenanceMode ? 'bg-destructive' : 'bg-muted')}>
-                  <span className={cn('absolute top-1 size-5 rounded-full bg-white shadow transition', maintenanceMode ? 'left-6' : 'left-1')} />
+                <DashboardBadge tone={publicMaintenance ? 'destructive' : 'success'} label={publicMaintenance === null ? '—' : String(publicMaintenance)} />
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={maintenanceMode}
+                  aria-label={isThai ? 'โหมดบำรุงรักษา' : 'Maintenance mode'}
+                  onClick={() => setMaintenanceMode((current) => !current)}
+                  className={`dashboard-motion relative h-7 w-12 rounded-full transition ${maintenanceMode ? 'bg-destructive' : 'bg-muted'}`}
+                >
+                  <span className={`absolute top-1 size-5 rounded-full bg-background shadow transition ${maintenanceMode ? 'left-6' : 'left-1'}`} />
                 </button>
               </div>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
-              <label className="block text-sm font-semibold text-foreground">{isThai ? 'อายุ OTP (วินาที)' : 'OTP TTL (seconds)'}<input type="number" min="30" max="3600" value={otpTtl} onChange={(event) => setOtpTtl(event.target.value)} className="mt-2 h-10 w-full rounded-xl border border-border bg-card px-3 text-sm font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
-              <label className="block text-sm font-semibold text-foreground">{isThai ? 'ขนาดไฟล์อัปโหลดสูงสุด (MB)' : 'Maximum upload size (MB)'}<input type="number" min="1" max="1024" value={uploadSize} onChange={(event) => setUploadSize(event.target.value)} className="mt-2 h-10 w-full rounded-xl border border-border bg-card px-3 text-sm font-normal outline-none focus:border-primary focus:ring-2 focus:ring-primary/15" /></label>
+              <DashboardInput
+                label={isThai ? 'อายุ OTP (วินาที)' : 'OTP TTL (seconds)'}
+                type="number"
+                min={30}
+                max={3600}
+                value={otpTtl}
+                onChange={(event) => setOtpTtl(event.target.value)}
+                error={otpError}
+                hint={isThai ? 'ช่วงที่ระบบรองรับ: 30–3600 วินาที' : 'Supported range: 30–3600 seconds.'}
+                size="lg"
+              />
+              <DashboardInput
+                label={isThai ? 'ขนาดไฟล์อัปโหลดสูงสุด (MB)' : 'Maximum upload size (MB)'}
+                type="number"
+                min={1}
+                max={1024}
+                value={uploadSize}
+                onChange={(event) => setUploadSize(event.target.value)}
+                error={uploadError}
+                hint={isThai ? 'ช่วงที่ระบบรองรับ: 1–1024 MB' : 'Supported range: 1–1024 MB.'}
+                size="lg"
+              />
             </div>
-            <button type="submit" disabled={saving} className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-4 text-xs font-bold text-primary-foreground disabled:opacity-60"><Save className="size-4" />{saving ? (isThai ? 'กำลังบันทึก…' : 'Saving…') : (isThai ? 'บันทึกค่าตั้งค่า' : 'Save settings')}</button>
+            <DashboardButton type="submit" size="lg" disabled={saving}>
+              <Save className="size-4" />
+              {saving ? (isThai ? 'กำลังบันทึก…' : 'Saving…') : (isThai ? 'บันทึกค่าตั้งค่า' : 'Save settings')}
+            </DashboardButton>
           </form>
         )}
       </AdminPanel>
