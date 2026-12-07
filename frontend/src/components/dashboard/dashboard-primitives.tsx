@@ -15,12 +15,12 @@ import {
   AlertCircle,
   DatabaseZap,
   Inbox,
-  LoaderCircle,
   LockKeyhole,
   RefreshCw,
   X,
 } from 'lucide-react'
 
+import { LoadingIndicator, LoadingState } from '@/components/loading-state'
 import { cn } from '@/lib/utils'
 
 export type DashboardTone =
@@ -134,17 +134,15 @@ export function DashboardSkeleton({
   loadingLabel?: string
 }) {
   return (
-    <div className="grid gap-4" aria-label={loadingLabel} aria-busy="true">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[0, 1, 2, 3].map((item) => (
-          <div
-            key={item}
-            className="h-36 animate-pulse rounded-2xl border border-border bg-card"
-          />
-        ))}
-      </div>
-      <div className="h-72 animate-pulse rounded-2xl border border-border bg-card" />
-    </div>
+    <LoadingState
+      variant="page"
+      size="md"
+      tone="primary"
+      label={loadingLabel}
+      showLabel={false}
+      skeleton="metrics"
+      className="min-h-[24rem]"
+    />
   )
 }
 
@@ -283,10 +281,13 @@ export function DashboardBadge({
 
 export function InlineLoader({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-      <LoaderCircle className="size-4 animate-spin" />
-      {label}
-    </span>
+    <LoadingState
+      variant="inline"
+      size="sm"
+      tone="primary"
+      label={label}
+      timeoutMs={0}
+    />
   )
 }
 
@@ -320,23 +321,36 @@ export const DashboardButton = forwardRef<
   ButtonHTMLAttributes<HTMLButtonElement> & {
     variant?: DashboardButtonVariant
     size?: DashboardButtonSize
+    loading?: boolean
   }
 >(function DashboardButton(
-  { className, variant = 'primary', size = 'md', type = 'button', ...props },
+  {
+    className,
+    variant = 'primary',
+    size = 'md',
+    type = 'button',
+    loading = false,
+    ...props
+  },
   ref
 ) {
   return (
     <button
       ref={ref}
       type={type}
+      {...props}
+      aria-busy={loading || undefined}
+      disabled={loading || props.disabled}
       className={cn(
         'dashboard-motion inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
         buttonSizes[size],
         buttonVariants[variant],
         className
       )}
-      {...props}
-    />
+    >
+      {loading ? <LoadingIndicator size="sm" tone="primary" /> : null}
+      {props.children}
+    </button>
   )
 })
 
