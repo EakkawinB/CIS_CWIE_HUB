@@ -1,12 +1,13 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Download, FileText, Loader2, Search } from 'lucide-react'
+import { Download, FileText, Search } from 'lucide-react'
 
 import {
   DashboardBadge,
   DashboardButton,
   DashboardInput,
+  LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 import {
@@ -104,10 +105,14 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
 
           <div className="mt-5">
             {loading ? (
-              <div className="flex min-h-40 items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
-                <Loader2 className="size-4 animate-spin" />
-                {isThai ? 'กำลังโหลด Resume' : 'Loading resume'}
-              </div>
+              <LoadingState
+                variant="card"
+                size="md"
+                tone="primary"
+                label={isThai ? 'กำลังโหลด Resume' : 'Loading resume'}
+                skeleton="panel"
+                className="min-h-40"
+              />
             ) : error ? (
               <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>
             ) : resume ? (
