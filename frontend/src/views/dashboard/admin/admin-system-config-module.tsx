@@ -7,6 +7,7 @@ import {
   DashboardBadge,
   DashboardButton,
   DashboardInput,
+  LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 import {
@@ -133,7 +134,14 @@ export function AdminSystemConfigModule() {
       <AdminPanel>
         <AdminPanelTitle title={isThai ? 'ค่าระบบที่จัดเก็บ' : 'Stored system values'} description={settings?.updated_at ? `${isThai ? 'อัปเดตเมื่อ' : 'Updated at'} ${new Date(settings.updated_at).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}` : (isThai ? 'รอข้อมูลเพิ่มเติม' : 'Awaiting information')} action={<ServerCog className="size-5 text-primary" />} />
         {loading ? (
-          <div className="h-48 animate-pulse rounded-xl bg-muted/60" aria-label={isThai ? 'กำลังโหลด' : 'Loading'} />
+          <LoadingState
+            variant="panel"
+            size="md"
+            tone="primary"
+            label={isThai ? 'กำลังโหลดค่าตั้งค่าระบบ' : 'Loading system settings'}
+            skeleton="panel"
+            className="min-h-[16rem]"
+          />
         ) : (
           <form onSubmit={(event) => void save(event)} className="space-y-5">
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-muted/30 p-4">

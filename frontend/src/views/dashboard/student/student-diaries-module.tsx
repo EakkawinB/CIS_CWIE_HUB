@@ -9,6 +9,7 @@ import {
   DashboardInput,
   DashboardTextarea,
   DataTable,
+  LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -153,7 +154,7 @@ export function StudentDiariesModule() {
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
         <StudentPanel className="min-w-0">
           <StudentPanelTitle title={isThai ? 'บันทึกของฉัน' : 'My diaries'} description={isThai ? 'บันทึกของคุณพร้อมผลตรวจและคำอธิบายจากอาจารย์' : 'Your weekly submissions and advisor review details.'} action={<BookOpen className="size-5 text-primary" />} />
-          {loading ? <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>{[0, 1].map((item) => <div key={item} className="h-32 animate-pulse rounded-xl bg-muted/60" />)}</div> : diaries.length === 0 && !loadError ? <StudentEmptyModule compact title={isThai ? 'ยังไม่มีบันทึกประจำสัปดาห์' : 'No weekly diaries yet'} description={isThai ? 'ส่งบันทึกสัปดาห์แรกจากแบบฟอร์มด้านข้าง' : 'Submit the first diary using the form beside this list.'} /> : (
+          {loading ? <LoadingState variant="cards" size="md" tone="primary" label={isThai ? 'กำลังโหลดบันทึกประจำสัปดาห์' : 'Loading weekly diaries'} skeleton="cards" rows={2} columns={2} className="min-h-[18rem]" /> : diaries.length === 0 && !loadError ? <StudentEmptyModule compact title={isThai ? 'ยังไม่มีบันทึกประจำสัปดาห์' : 'No weekly diaries yet'} description={isThai ? 'ส่งบันทึกสัปดาห์แรกจากแบบฟอร์มด้านข้าง' : 'Submit the first diary using the form beside this list.'} /> : (
             <DataTable caption={isThai ? 'บันทึกประจำสัปดาห์ของฉัน' : 'My weekly diaries'}>
               <thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'ช่วงวันที่' : 'Week'}</th><th className="px-4 py-3">{isThai ? 'งานที่ทำ' : 'Work'}</th><th className="px-4 py-3">{isThai ? 'ชั่วโมง' : 'Hours'}</th><th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th></tr></thead>
               <tbody className="divide-y divide-border">{diaries.map((diary) => <tr key={diary.diary_id} className="bg-card align-top hover:bg-muted/25"><td className="whitespace-nowrap px-4 py-4 font-medium text-foreground">{formatDate(diary.week_start_date, language)} – {formatDate(diary.week_end_date, language)}</td><td className="max-w-md px-4 py-4 text-muted-foreground"><p className="whitespace-pre-wrap text-foreground">{diary.work_content}</p>{diary.problems ? <p className="mt-2 border-l-2 border-warning/40 pl-2">{isThai ? 'ปัญหา: ' : 'Problems: '}{diary.problems}</p> : null}{diary.review_note ? <p className="mt-2 border-l-2 border-primary/30 pl-2">{isThai ? 'คำอธิบาย: ' : 'Review note: '}{diary.review_note}</p> : null}</td><td className="px-4 py-4 font-bold text-foreground">{diary.total_hours}</td><td className="px-4 py-4 text-right"><DashboardBadge tone={statusTone(diary.status)} label={formatDiaryStatus(diary.status, language)} /></td></tr>)}</tbody>

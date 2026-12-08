@@ -9,6 +9,7 @@ import {
   DataTable,
   DashboardInput,
   DashboardSelect,
+  LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -169,11 +170,16 @@ export function AdminAuditLogsModule() {
       <AdminPanel>
         <AdminPanelTitle title={isThai ? 'รายการเหตุการณ์' : 'Event records'} description={`${items.length} ${isThai ? 'รายการเหตุการณ์จากบันทึกการใช้งานจริง' : 'live usage events'}`} action={<ShieldAlert className="size-5 text-primary" />} />
         {loading ? (
-          <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
-            {[0, 1, 2].map((item) => (
-              <div key={item} className="h-16 animate-pulse rounded-xl bg-muted/60" />
-            ))}
-          </div>
+          <LoadingState
+            variant="table"
+            size="md"
+            tone="primary"
+            label={isThai ? 'กำลังโหลดบันทึกการใช้งาน' : 'Loading audit logs'}
+            skeleton="table"
+            rows={3}
+            columns={6}
+            className="min-h-[20rem]"
+          />
         ) : items.length === 0 && !error ? (
           <AdminEmptyModule compact title={isThai ? 'ไม่มี audit record' : 'No audit records'} description={isThai ? 'ปรับตัวกรองหรือรอเหตุการณ์จากระบบ' : 'Adjust the filters or wait for new system activity.'} />
         ) : (

@@ -9,7 +9,9 @@ export type LoadingVariant =
   | 'page'
   | 'section'
   | 'card'
+  | 'cards'
   | 'table'
+  | 'panel'
   | 'inline'
   | 'button'
   | 'overlay'
@@ -65,7 +67,9 @@ const defaultTimeoutMs: Record<LoadingVariant, number> = {
   page: 12_000,
   section: 8_000,
   card: 8_000,
+  cards: 8_000,
   table: 8_000,
+  panel: 8_000,
   inline: 5_000,
   button: 6_000,
   overlay: 12_000,

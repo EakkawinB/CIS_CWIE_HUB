@@ -19,6 +19,7 @@ import {
   DashboardInput,
   DashboardSelect,
   DashboardTextarea,
+  LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -314,9 +315,16 @@ export function AdminAnnouncementsModule() {
           <AdminPanel>
             <AdminPanelTitle title={isThai ? 'ประกาศที่เผยแพร่' : 'Published announcements'} description={`${items.length} ${isThai ? 'รายการประกาศที่เผยแพร่' : 'published announcement records'}`} action={<Send className="size-5 text-primary" />} />
             {loading ? (
-              <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
-                {[0, 1].map((item) => <div key={item} className="h-36 animate-pulse rounded-xl bg-muted/60" />)}
-              </div>
+              <LoadingState
+                variant="cards"
+                size="md"
+                tone="primary"
+                label={isThai ? 'กำลังโหลดประกาศ' : 'Loading announcements'}
+                skeleton="cards"
+                rows={2}
+                columns={3}
+                className="min-h-[18rem]"
+              />
             ) : items.length === 0 && !error ? (
               <AdminEmptyModule compact title={isThai ? 'ไม่มีประกาศ' : 'No announcements'} description={isThai ? 'สร้างประกาศจากแบบฟอร์มด้านซ้าย' : 'Create an announcement using the form beside this list.'} />
             ) : (

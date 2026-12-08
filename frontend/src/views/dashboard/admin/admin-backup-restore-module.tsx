@@ -15,6 +15,7 @@ import {
   DashboardBadge,
   DashboardButton,
   DashboardDialog,
+  LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -177,9 +178,16 @@ export function AdminBackupRestoreModule() {
       <AdminPanel>
         <AdminPanelTitle title={isThai ? 'ประวัติชุดสำรองข้อมูล' : 'Backup archive history'} description={`${items.length} ${isThai ? 'รายการชุดสำรองข้อมูล' : 'backup snapshots'}`} action={<FileArchive className="size-5 text-primary" />} />
         {loading ? (
-          <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
-            {[0, 1].map((item) => <div key={item} className="h-20 animate-pulse rounded-xl bg-muted/60" />)}
-          </div>
+          <LoadingState
+            variant="cards"
+            size="md"
+            tone="primary"
+            label={isThai ? 'กำลังโหลดประวัติสำรอง' : 'Loading backup history'}
+            skeleton="cards"
+            rows={2}
+            columns={2}
+            className="min-h-[16rem]"
+          />
         ) : items.length === 0 && !error ? (
           <AdminEmptyModule compact title={isThai ? 'ยังไม่มีชุดสำรองข้อมูล' : 'No backup snapshots'} description={isThai ? 'สร้าง snapshot จาก test/runtime จริงเพื่อดาวน์โหลด artifact' : 'Create a snapshot against the real runtime to download artifacts.'} />
         ) : (

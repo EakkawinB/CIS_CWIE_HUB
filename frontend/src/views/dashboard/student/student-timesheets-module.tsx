@@ -24,6 +24,7 @@ import {
   DashboardInput,
   DashboardTextarea,
   DataTable,
+  LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 
@@ -212,11 +213,16 @@ export function StudentTimesheetsModule({
           />
 
           {loading ? (
-            <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
-              {[0, 1].map((item) => (
-                <div key={item} className="h-28 animate-pulse rounded-xl bg-muted/60" />
-              ))}
-            </div>
+            <LoadingState
+              variant="table"
+              size="md"
+              tone="primary"
+              label={isThai ? 'กำลังโหลดใบลงเวลา' : 'Loading timesheets'}
+              skeleton="table"
+              rows={2}
+              columns={4}
+              className="min-h-[16rem]"
+            />
           ) : timesheets.length === 0 && !error ? (
             <StudentEmptyModule
               compact

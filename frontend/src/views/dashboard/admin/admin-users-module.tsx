@@ -17,6 +17,7 @@ import {
   DashboardDialog,
   DashboardInput,
   DashboardSelect,
+  LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -295,11 +296,16 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
               description={`${users.length} ${isThai ? 'รายการผู้ใช้จากระบบจริง' : 'live user accounts'}`}
             />
             {loading ? (
-              <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
-                {[0, 1, 2].map((item) => (
-                  <div key={item} className="h-16 animate-pulse rounded-xl bg-muted/60" />
-                ))}
-              </div>
+              <LoadingState
+                variant="table"
+                size="md"
+                tone="primary"
+                label={isThai ? 'กำลังโหลดรายชื่อผู้ใช้' : 'Loading user accounts'}
+                skeleton="table"
+                rows={3}
+                columns={4}
+                className="min-h-[20rem]"
+              />
             ) : users.length === 0 && !error ? (
               <AdminEmptyModule compact title={isThai ? 'ไม่มีบัญชีที่ตรงเงื่อนไข' : 'No matching accounts'} description={isThai ? 'ปรับคำค้นหาหรือตัวกรองแล้วลองใหม่' : 'Adjust the search or filters and try again.'} />
             ) : (
@@ -381,11 +387,16 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
             action={<ShieldCheck className="size-5 text-primary" />}
           />
           {loading ? (
-            <div className="space-y-3" aria-label={isThai ? 'กำลังโหลด' : 'Loading'}>
-              {[0, 1, 2].map((item) => (
-                <div key={item} className="h-28 animate-pulse rounded-xl bg-muted/60" />
-              ))}
-            </div>
+            <LoadingState
+              variant="table"
+              size="md"
+              tone="primary"
+              label={isThai ? 'กำลังโหลดตารางสิทธิ์' : 'Loading permission matrix'}
+              skeleton="table"
+              rows={3}
+              columns={3}
+              className="min-h-[20rem]"
+            />
           ) : roles.length === 0 && !error ? (
             <AdminEmptyModule title={isThai ? 'ไม่มีข้อมูลตารางสิทธิ์' : 'No RBAC matrix data'} description={isThai ? 'ตารางสิทธิ์จะแสดงเมื่อมีข้อมูล' : 'The permission matrix will appear when available.'} />
           ) : (
