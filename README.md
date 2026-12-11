@@ -1,376 +1,572 @@
 # CIS CWIE Hub
 
-CIS CWIE Hub is a web application for managing the Cooperative and Work-Integrated Education (CWIE) process of the Department of Computer and Information Science.
+**CIS CWIE Hub** is a web-based application designed to manage the Cooperative and Work-Integrated Education (CWIE) process of the Department of Computer and Information Science.
 
-The system supports the entire CWIE workflow, including company management, student-company matching, document management, supervision, examination management, evaluation, and reporting.
+The system provides an end-to-end CWIE management platform covering company management, student-company matching, document management, supervision, examination management, evaluation, reporting, and system administration.
 
 ---
 
-## Quick Start
+## Table of Contents
+
+1. [Project Overview](#project-overview)
+2. [Technology Requirements](#technology-requirements)
+3. [Quick Start](#quick-start)
+4. [OTP Email Testing](#otp-email-testing)
+5. [Automated Startup](#automated-startup-windows)
+6. [Project Scope](#project-scope)
+   - [Student](#1-student)
+   - [Advisor](#2-advisor)
+   - [Mentor](#3-mentor)
+   - [Staff](#4-staff)
+   - [Admin](#5-admin)
+7. [Company Management](#company-management)
+8. [Student Management](#student-management)
+9. [Examination Management](#examination-management)
+10. [Evaluation Management](#evaluation-management)
+11. [Reports](#reports)
+12. [System Navigation](#system-navigation)
+13. [Production Configuration](#production-configuration)
+
+---
+
+## Project Overview
+
+CIS CWIE Hub centralizes and streamlines the CWIE process through a role-based management platform.
+
+The system supports five user roles:
+
+| Role | Primary Responsibilities |
+|---|---|
+| Student | Internship applications, documents, weekly diaries, timesheets, and examinations. |
+| Advisor | Student supervision, document reviews, cooperative visits, and academic evaluation. |
+| Mentor | Workplace supervision, timesheet approval, and internship performance evaluation. |
+| Staff | CWIE operations, student management, company management, examinations, and reporting. |
+| Admin | System administration, user accounts, access control, security monitoring, and system-wide management. |
+
+### Role Separation
+
+- **Student:** Participates in the CWIE process.
+- **Advisor:** Supervises students from the academic perspective.
+- **Mentor:** Supervises students from the workplace perspective.
+- **Staff:** Manages CWIE administrative operations.
+- **Admin:** Manages the application, user permissions, and system-level operations.
+
+---
+
+## Technology Requirements
 
 ### Prerequisites
-- Node.js (v18+) for frontend
-- Python (v3.9+) for backend  
-- Redis for OTP storage
-- PostgreSQL/Supabase for database
-- Docker (for Mailpit - optional but recommended)
 
-### Installation & Running
+- Node.js v18+ (Frontend)
+- Python v3.9+ (Backend)
+- Redis (OTP storage)
+- PostgreSQL / Supabase (Database)
+- Docker Desktop (Mailpit - optional but recommended)
 
-**See [SETUP_GUIDE.md](./SETUP_GUIDE.md) for detailed setup instructions.**
+### Quick Start
 
-**Quick:**
-```bash
-# Terminal 1: Mailpit (OTP Email Testing)
+For detailed installation and configuration instructions, see [SETUP_GUIDE.md](./SETUP_GUIDE.md).
+
+#### 1. Start Mailpit
+
+```powershell
 .\run-mailpit.ps1
-# ...or let the script boot Docker Desktop for you:
-.\run-mailpit.ps1 -StartDockerDesktop
+```
 
-# Terminal 2: Backend
+Alternatively:
+
+```powershell
+.\run-mailpit.ps1 -StartDockerDesktop
+```
+
+#### 2. Start Backend
+
+```bash
 cd backend
 pip install -r requirements.txt
 uvicorn app.main:app --reload --reload-dir app --reload-delay 1 --forwarded-allow-ips ""
+```
 
-# Terminal 3: Frontend
+#### 3. Start Frontend
+
+```bash
 cd frontend
 npm install
 npm run dev
+```
 
-# Terminal 4: Redis (if local)
+#### 4. Start Redis
+
+```bash
 redis-server
 ```
 
-Then visit: **http://localhost:3000**
+#### 5. Access the Application
 
-**✅ Test OTP Email:**
-- OTP mail is delivered through Mailpit when `backend/.env` has `EMAIL_TRANSPORT=smtp`
-- Start the local inbox with `.\run-mailpit.ps1` (SMTP `127.0.0.1:1025`, web UI **http://localhost:8025**)
-- Mailpit runs in Docker; if Docker Desktop is not running yet, use `.\run-mailpit.ps1 -StartDockerDesktop`
-- Need to send real mail instead? Set `EMAIL_TRANSPORT=resend` plus `RESEND_API_KEY` / `RESEND_FROM_EMAIL`
+Frontend: http://localhost:3000
 
-### Automated Startup (Windows)
-```powershell
-.\run-dev.ps1
+---
+
+## OTP Email Testing
+
+The application supports local OTP email testing through Mailpit.
+
+When `backend/.env` contains:
+
+```env
+EMAIL_TRANSPORT=smtp
 ```
-`run-dev.ps1` starts Mailpit, Redis (local or Docker), the backend and the frontend.
 
-### Mailpit Inbox
+OTP emails are delivered to the local Mailpit inbox.
+
+| Service | Address |
+|---|---|
+| SMTP | 127.0.0.1:1025 |
+| Mailpit Web UI | http://localhost:8025 |
+
+Start Mailpit:
+
 ```powershell
-.\run-mailpit.ps1            # start the container (Docker Desktop must be running)
-.\run-mailpit.ps1 -Status    # report only, change nothing
+.\run-mailpit.ps1
+```
+
+If Docker Desktop is not running:
+
+```powershell
 .\run-mailpit.ps1 -StartDockerDesktop
 ```
 
-### Production notes
-- Set `DOCS_ENABLED=false` to disable `/docs`, `/redoc`, and `/openapi.json`.
-- Set `FORWARDED_ALLOW_IPS` to the reverse proxy IPs/CIDRs that may set
-  `X-Forwarded-For` (empty = trust none). Never use `*` unless the proxy
-  overwrites client-supplied headers.
-- Use a strong `SECRET_KEY` (32+ characters, not a placeholder) and
-  `EMAIL_TRANSPORT=resend`.
+### Production Email Delivery
+
+To send real emails using Resend:
+
+```env
+EMAIL_TRANSPORT=resend
+RESEND_API_KEY=your_resend_api_key
+RESEND_FROM_EMAIL=your_verified_sender
+```
+
+---
+
+## Automated Startup (Windows)
+
+The project includes an automated startup script:
+
+```powershell
+.\run-dev.ps1
+```
+
+The script starts:
+
+- Mailpit
+- Redis (local or Docker)
+- Backend API
+- Frontend development server
+
+### Mailpit Management
+
+```powershell
+# Start Mailpit
+.\run-mailpit.ps1
+
+# Check status without making changes
+.\run-mailpit.ps1 -Status
+
+# Start Docker Desktop and Mailpit
+.\run-mailpit.ps1 -StartDockerDesktop
+```
 
 ---
 
 # Project Scope
 
-# 1. User Scope
-
-The system supports 4 types of users:
-
 ## 1. Student
 
-Students can:
+Students can manage their internship activities throughout the CWIE process.
 
 ### Dashboard
-- View internship position information
-- View internship start and end dates
-- View CWIE process timeline
-- View upcoming required documents
-- Track document status
-- View examination information
+- View internship position information.
+- View internship start and end dates.
+- View the CWIE process timeline.
+- View upcoming required documents.
+- Track document submission status.
+- View examination information.
 
-### Companies
-- Search available companies
-- View company information and internship positions
-- Submit internship applications (one company per student)
-- Track matching status
-- View interview location
-- Accept or reject internship offers
+### Company Management
+- Search available companies.
+- View company information and internship positions.
+- Submit internship applications (one company per student).
+- Track application and matching status.
+- View interview locations.
+- Accept or reject internship offers.
 
-### Documents
-- View document status
-- Download document templates
+### Document Management
+- View document status.
+- Download document templates.
 
 ### Weekly Diary
-- Record weekly work details
-- Record problems and obstacles
-- Track submitted document status
+- Record weekly work details.
+- Record problems and obstacles.
+- Track submitted document status.
 
 ### Timesheet
-- Upload timesheet documents
-- Submit documents requiring mentor signatures
-- Track approval status
+- Upload timesheet documents.
+- Submit documents requiring mentor signatures.
+- Track approval status.
 
 ### Examination
-- View examination schedule
-- View examination room information
-- View examiner information
-- Upload presentation documents
-- Check-in for examination
+- View examination schedules.
+- View examination room information.
+- View examiner information.
+- Upload presentation documents.
+- Check in for examinations.
 
 ### Profile
-- Edit personal information
-- Upload resume
+- Edit personal information.
+- Upload resumes.
 
 ---
 
-# 2. Advisor
+## 2. Advisor
 
-## Dashboard
+Advisers supervise assigned students and manage academic supervision activities.
 
-Advisers can:
+### Dashboard
+- View assigned students.
+- View pending documents.
+- View supervision schedules.
+- View examination evaluation tasks.
+- View urgent tasks.
 
-- View assigned students
-- View pending documents
-- View supervision schedules
-- View examination evaluation tasks
-- View urgent tasks
-
----
-
-## Students
-
-- View assigned students
+### Student Management
+- View assigned students.
 - View student details:
-  - Company
-  - Internship position
-  - Internship period
+  - Company information.
+  - Internship position.
+  - Internship period.
+
+### Document Management
+- Review student documents.
+- View document status by student.
+
+### Weekly Diary Review
+- Review weekly diaries.
+- Add comments and feedback.
+- Approve weekly diaries.
+
+### Cooperative Visit
+- Schedule student supervision visits.
+- Manage visit calendars.
+- Confirm supervision completion.
+
+### Examination
+- Review examination documents.
+- Evaluate student presentations.
+- Provide feedback and comments.
+
+### Profile
+- Edit profile information.
 
 ---
 
-## Documents
+## 3. Mentor
 
-- Review student documents
-- View document status by student
+Mentors supervise students during their workplace internship.
 
----
+### Dashboard
+- View assigned students.
+- View documents waiting for approval.
+- View evaluation tasks.
+- View urgent tasks.
 
-## Weekly Diary Review
-
-- Review weekly diaries
-- Add comments
-- Approve weekly diaries
-
----
-
-## Cooperative Visit
-
-- Schedule student supervision visits
-- Manage visit calendar
-- Confirm supervision completion
-
----
-
-## Examination
-
-- Review examination documents
-- Evaluate student presentations
-- Provide feedback comments
-
----
-
-## Profile
-
-- Edit profile information
-
----
-
-# 3. Mentor
-
-## Dashboard
-
-Mentors can:
-
-- View assigned students
-- View documents waiting for approval
-- View evaluation tasks
-- View urgent tasks
-
----
-
-## Students
-
-- View assigned students
+### Student Management
+- View assigned students.
 - View student information:
-  - Internship position
-  - Internship period
+  - Internship position.
+  - Internship period.
+
+### Timesheet Review
+- Review student timesheets.
+- Add comments.
+- Sign timesheet documents.
+
+### Evaluation
+- Evaluate student internship performance.
+- Provide feedback and comments.
+
+### Profile
+- Edit profile information.
 
 ---
 
-## Timesheet Review
+## 4. Staff
 
-- Review student timesheets
-- Add comments
-- Sign documents
+Staff manage CWIE administrative operations and coordinate the overall internship process.
 
----
-
-## Evaluation
-
-- Evaluate student internship performance
-- Provide feedback comments
-
----
-
-## Profile
-
-- Edit profile information
-
----
-
-# 4. Staff
-
-## Dashboard
-
+### Dashboard
 Staff can view:
 
-- Total CWIE students in current year
-- Total companies
-- Students who received internship placements
-- Student document status
-- Adviser supervision statistics
-- Student position statistics
-- Pass/fail statistics
+- Total CWIE students in the current academic year.
+- Total registered companies.
+- Number of students who received internship placements.
+- Student document submission statistics.
+- Adviser supervision statistics.
+- Student internship position statistics.
+- Student pass/fail statistics.
+
+### Company Management
+- View all registered companies.
+- Add company information.
+- Add internship positions.
+- Search companies.
+
+### Student Management
+- View all students.
+- Separate students by academic program:
+  - Regular Program.
+  - Special Program.
+  - International Program.
+- View student details.
+- Search students.
+
+### Student Status
+- View students with internship placements.
+- View students without internship placements.
+- Search students by status.
+
+### Adviser Management
+- View all advisers.
+- Search advisers.
+- Match students with advisers.
+
+### Cooperative Visit Management
+- View adviser supervision information.
+- Track completed and incomplete visits.
+- Search supervision records.
+
+### Mentor Management
+- View all mentors.
+- Group mentors by company.
+- View assigned students.
+
+### Document Management
+
+**Student Documents**
+- Manage student resume documents.
+
+**Adviser Documents**
+- Manage weekly diary documents.
+- Track document approval status.
+
+**Mentor Documents**
+- Manage timesheet documents.
+- Track document approval status.
 
 ---
 
-# Company Management
+## 5. Admin
+
+Admin is responsible for system-wide administration, user account management, access control, and application security.
+
+Unlike Staff, who manage CWIE operations, Admin focuses on maintaining the system and controlling how users access its functionality.
+
+### Dashboard
+- View system-wide administrative information.
+- Monitor user account statistics.
+- Monitor account and system activity.
+- View important administrative alerts.
+
+### User Management
+- View all registered user accounts.
+- Create and manage user accounts.
+- Update user account information.
+- Activate or deactivate user accounts.
+- Manage account status.
+- Search and filter user accounts.
+
+### Role and Permission Management
+- Manage the five system roles:
+  - Student
+  - Advisor
+  - Mentor
+  - Staff
+  - Admin
+- Manage role-based access control (RBAC).
+- Configure permissions for system modules and actions.
+- Review role and permission assignments.
+- Restrict unauthorized access to protected resources.
+
+### Security and Audit Management
+- View system audit logs.
+- Monitor important user activities.
+- Track administrative actions.
+- Review account and access-related events.
+- Support security monitoring and investigation.
+
+### System Configuration
+- Manage system-wide settings.
+- Manage application-level configuration.
+- Monitor essential system services.
+- Manage system-wide announcements and notifications.
+
+### System Backup and Recovery
+- Manage database backup operations.
+- Monitor backup status.
+- Support database recovery and restoration procedures.
+
+### Profile
+- View and edit personal account information.
+
+---
+
+## Company Management
+
+The system supports company information and internship position management.
 
 Staff can:
+- Create and manage company profiles.
+- Add and manage internship positions.
+- Search and view registered companies.
 
-- View all companies
-- Add company information
-- Add internship positions
-- Search companies
+Students can:
+- Search available companies.
+- View company information.
+- Explore available internship positions.
+- Submit internship applications.
 
 ---
 
-# Student Management
+## Student Management
+
+The system provides student information and internship status management.
 
 Staff can:
-
-- View all students
-- Separate students by program:
-  - Regular
-  - Special program
-  - International program
-
-- View student details
-- Search students
+- View student records.
+- Search student information.
+- Filter students by academic program.
+- Monitor internship placement status.
+- Match students with advisers.
 
 ---
 
-# Student Status
+## Examination Management
 
-- View students with internship placement
-- View students without internship placement
-- Search students
+Staff can manage the complete examination process.
 
----
-
-# Adviser Management
-
-- View all advisers
-- Search advisers
-- Match students with advisers
+- Define examination scoring criteria.
+- Create examination schedules.
+- Manage examination rooms.
+- Assign students to examination rooms.
+- Assign examiners.
+- Manage presentation schedules.
 
 ---
 
-# Cooperative Visit Management
+## Evaluation Management
 
-- View adviser supervision information
-- Track completed and incomplete visits
-- Search supervision records
+The system supports three evaluation components.
 
----
+### Advisor Evaluation
+- Calculate scores from examiners.
+- Display pass/fail status by evaluation topic.
 
-# Mentor Management
+### Mentor Evaluation
+- Display internship evaluation scores.
+- Manage workplace performance evaluation results.
 
-- View all mentors
-- Group mentors by company
-- View assigned students
-
----
-
-# Document Management
-
-## Student Documents
-
-- Manage resume documents
-
-## Adviser Documents
-
-- Manage weekly diary documents
-- Track approval status
-
-## Mentor Documents
-
-- Manage timesheet documents
-- Track approval status
+### Final Evaluation
+- Calculate final scores from advisers and mentors.
+- Display final student evaluation results.
+- Determine student pass/fail status.
 
 ---
 
-# Examination Management
+## Reports
 
-Staff can:
+The system provides reporting and document export functionality.
 
-- Define examination scoring criteria
-- Create examination schedules
-- Manage examination rooms
-- Assign students to examination rooms
-- Assign examiners
-- Manage presentation schedules
+- Export documents as PDF.
+- Generate CWIE reports.
+- Support administrative reporting and performance monitoring.
 
 ---
 
-# Evaluation Management
+## System Navigation
 
-## Adviser Evaluation
+The system provides shared navigation and account functionality.
 
-- Calculate scores from examiners
-- Display pass/fail status by topic
-
-## Mentor Evaluation
-
-- Display internship evaluation scores
-
-## Final Evaluation
-
-- Calculate final scores from advisers and mentors
-- Display student pass/fail results
+- Language switching (Thai / English).
+- Account status display.
+- Notification system.
+- User profile management.
 
 ---
 
-# Reports
+## Production Configuration
 
-- Export documents as PDF
-- Generate CWIE reports
+Before deploying the application, review the following security settings.
+
+### API Documentation
+
+Disable API documentation endpoints in production:
+
+```env
+DOCS_ENABLED=false
+```
+
+This disables:
+
+- `/docs`
+- `/redoc`
+- `/openapi.json`
+
+### Forwarded IP Configuration
+
+Configure trusted reverse proxy IP addresses or CIDRs:
+
+```env
+FORWARDED_ALLOW_IPS=
+```
+
+An empty value means no forwarded IP addresses are trusted.
+
+Never use `*` unless the reverse proxy is configured to overwrite client-supplied forwarded headers.
+
+### Application Secret
+
+Use a strong secret key with at least 32 characters:
+
+```env
+SECRET_KEY=your_secure_random_secret_key
+```
+
+Do not use placeholder values in production.
+
+### Email Transport
+
+Use Resend for production email delivery:
+
+```env
+EMAIL_TRANSPORT=resend
+RESEND_API_KEY=your_resend_api_key
+RESEND_FROM_EMAIL=your_verified_sender
+```
+
+### Security Checklist
+
+- [ ] Configure production environment variables.
+- [ ] Use a strong application secret key.
+- [ ] Disable API documentation endpoints.
+- [ ] Configure trusted reverse proxy IP addresses.
+- [ ] Configure production email delivery.
+- [ ] Verify database connectivity and access permissions.
+- [ ] Ensure Redis is properly configured.
+- [ ] Protect administrative endpoints with appropriate RBAC permissions.
+- [ ] Never commit `.env` files or API keys to version control.
 
 ---
 
-# Settings
-
-## Profile
-
-- Edit profile information
-
----
-
-# System Navigation
-
-The system provides:
-
-- Language switching (TH/EN)
-- Account status
-- Notification system
-- User profile management
+**CIS CWIE Hub**  
+Department of Computer and Information Science  
+Faculty of Applied Science  
+King Mongkut's University of Technology North Bangkok (KMUTNB)
