@@ -20,6 +20,7 @@ import {
   DashboardSelect,
   DashboardTextarea,
   LoadingState,
+  dashboardToast,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -117,10 +118,10 @@ export function AdminAnnouncementsModule() {
     try {
       if (editingId) {
         await updateAnnouncement(editingId, form)
-        setFeedback({ tone: 'success', message: isThai ? 'อัปเดตประกาศเรียบร้อยแล้ว' : 'Announcement updated.' })
+        dashboardToast(isThai ? 'อัปเดตประกาศเรียบร้อยแล้ว' : 'Announcement updated.')
       } else {
         await createAnnouncement(form)
-        setFeedback({ tone: 'success', message: isThai ? 'สร้างประกาศเรียบร้อยแล้ว' : 'Announcement created.' })
+        dashboardToast(isThai ? 'สร้างประกาศเรียบร้อยแล้ว' : 'Announcement created.')
       }
       resetForm()
       await load()
@@ -135,7 +136,7 @@ export function AdminAnnouncementsModule() {
     setFeedback(null)
     try {
       await deleteAnnouncement(announcement.announcement_id)
-      setFeedback({ tone: 'success', message: isThai ? 'ลบประกาศเรียบร้อยแล้ว' : 'Announcement deleted.' })
+      dashboardToast(isThai ? 'ลบประกาศเรียบร้อยแล้ว' : 'Announcement deleted.')
       if (editingId === announcement.announcement_id) resetForm()
       await load()
     } catch (requestError) {
@@ -170,12 +171,12 @@ export function AdminAnnouncementsModule() {
         }
       />
 
-      {error ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
       {feedback ? (
         <div
           role={feedback.tone === 'error' ? 'alert' : 'status'}
           aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'}
-          className={`rounded-xl border px-4 py-3 text-sm ${feedback.tone === 'error' ? 'border-destructive/20 bg-destructive/10 text-destructive' : 'border-success/20 bg-success/10 text-success'}`}
+          className={`rounded-lg border px-4 py-3 text-sm ${feedback.tone === 'error' ? 'border-destructive/20 bg-destructive/10 text-destructive' : 'border-success/20 bg-success/10 text-success'}`}
         >
           {feedback.message}
         </div>
@@ -330,7 +331,7 @@ export function AdminAnnouncementsModule() {
             ) : (
               <div className="space-y-4">
                 {items.map((item) => (
-                  <article key={item.announcement_id} className="rounded-2xl border border-border bg-background p-4">
+                  <article key={item.announcement_id} className="rounded-lg border border-border bg-background p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex flex-wrap gap-2">

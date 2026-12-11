@@ -5,6 +5,7 @@ import {
   useEffect,
   useId,
   useRef,
+  useSyncExternalStore,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -13,14 +14,17 @@ import {
 } from 'react'
 import {
   AlertCircle,
+  CheckCircle2,
+  ChevronRight,
+  CircleDashed,
   DatabaseZap,
   Inbox,
-  LockKeyhole,
   RefreshCw,
   X,
 } from 'lucide-react'
 
 import { LoadingIndicator, LoadingState } from '@/components/loading-state'
+import { useLanguage } from '@/lib/language-context'
 import { cn } from '@/lib/utils'
 
 export { LoadingIndicator, LoadingState, LoadingSkeleton, LoadingOverlay } from '@/components/loading-state'
@@ -101,10 +105,6 @@ export function MetricCard({
 }) {
   return (
     <div className="dashboard-motion group relative overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-sm transition hover:border-primary/25">
-      <div
-        className="absolute -right-10 -top-10 size-28 rounded-full bg-primary/5 blur-2xl transition group-hover:bg-primary/10"
-        aria-hidden="true"
-      />
       <div className="relative flex items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
@@ -119,7 +119,7 @@ export function MetricCard({
         </div>
         <span
           className={cn(
-            'grid size-11 shrink-0 place-items-center rounded-xl ring-1 transition group-hover:scale-105',
+            'grid size-11 shrink-0 place-items-center rounded-xl ring-1',
             toneStyles[tone]
           )}
         >
@@ -162,13 +162,11 @@ export function DashboardError({
   return (
     <div
       role="alert"
-      className="flex flex-col items-start gap-4 rounded-2xl border border-destructive/25 bg-destructive/5 p-6 sm:flex-row sm:items-center"
+      className="flex flex-col items-start gap-4 rounded-lg border border-destructive/30 bg-destructive/5 p-5 sm:flex-row sm:items-center"
     >
-      <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-destructive/10 text-destructive">
-        <AlertCircle className="size-5" />
-      </span>
+      <AlertCircle className="size-5 shrink-0 text-destructive" />
       <div className="flex-1">
-        <h3 className="font-semibold text-foreground">{title}</h3>
+        <h2 className="font-semibold text-foreground">{title}</h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
       </div>
       {onRetry ? (
@@ -224,7 +222,6 @@ export function DataUnavailable({
 }) {
   return (
     <div className="relative overflow-hidden rounded-2xl border border-dashed border-primary/30 bg-primary/5 p-6">
-      <div className="absolute right-0 top-0 size-32 rounded-full bg-primary/10 blur-3xl" />
       <div className="relative flex gap-4">
         <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-card text-primary ring-1 ring-primary/15">
           <DatabaseZap className="size-5" />
@@ -250,7 +247,7 @@ export function StatusPill({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1',
+        'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
         toneStyles[tone]
       )}
     >
@@ -271,7 +268,7 @@ export function DashboardBadge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1',
+        'inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
         toneStyles[tone],
         className
       )}
@@ -313,9 +310,9 @@ const buttonVariants: Record<DashboardButtonVariant, string> = {
 }
 
 const buttonSizes: Record<DashboardButtonSize, string> = {
-  sm: 'h-8 px-2.5 text-xs',
-  md: 'h-9 px-3 text-sm',
-  lg: 'h-10 px-4 text-sm',
+  sm: 'h-8 px-2.5 text-xs pointer-coarse:min-h-10 pointer-coarse:min-w-10',
+  md: 'h-9 px-3 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+  lg: 'h-10 px-4 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11',
 }
 
 export const DashboardButton = forwardRef<
@@ -344,7 +341,7 @@ export const DashboardButton = forwardRef<
       aria-busy={loading || undefined}
       disabled={loading || props.disabled}
       className={cn(
-        'dashboard-motion inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+        'dashboard-motion inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
         buttonSizes[size],
         buttonVariants[variant],
         className
@@ -359,13 +356,13 @@ export const DashboardButton = forwardRef<
 export type DashboardFieldSize = 'sm' | 'md' | 'lg'
 
 const fieldSizes: Record<DashboardFieldSize, string> = {
-  sm: 'h-8',
-  md: 'h-9',
-  lg: 'h-10',
+  sm: 'h-8 pointer-coarse:min-h-10',
+  md: 'h-9 pointer-coarse:min-h-11',
+  lg: 'h-10 pointer-coarse:min-h-11',
 }
 
 const fieldClasses =
-  'w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground'
+  'w-full rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none transition placeholder:text-muted-foreground focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground'
 
 interface DashboardFieldProps {
   label: string
@@ -392,7 +389,7 @@ function DashboardFieldFrame({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-semibold text-foreground">
+      <label htmlFor={id} className="block text-sm font-medium text-foreground">
         {label}
       </label>
       {children}
@@ -511,21 +508,24 @@ export function DataTable({
   children,
   caption,
   stickyHeader = false,
+  stack = false,
   className,
 }: {
   children: ReactNode
   caption?: string
   stickyHeader?: boolean
+  stack?: boolean
   className?: string
 }) {
   return (
-    <div className={cn('min-w-0 max-w-full overflow-x-auto rounded-xl border border-border', className)}>
+    <div className={cn('min-w-0 max-w-full overflow-x-auto rounded-lg border border-border', className)}>
       <table
         className={cn(
-          'w-full min-w-max text-left text-xs',
+          'w-full min-w-max text-left text-sm tabular-nums [&_tbody_tr:hover]:bg-muted/50 [&_th]:font-medium [&_th]:text-muted-foreground',
           stickyHeader
             ? '[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-muted/95'
-            : ''
+            : '',
+          stack && 'dashboard-table-stack'
         )}
       >
         {caption ? <caption className="sr-only">{caption}</caption> : null}
@@ -547,7 +547,7 @@ export function DashboardPanel({
   return (
     <Element
       className={cn(
-        'dashboard-motion min-w-0 max-w-full rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6',
+        'dashboard-motion min-w-0 max-w-full rounded-lg border border-border bg-card p-4 sm:p-5',
         className
       )}
     >
@@ -566,11 +566,11 @@ export function DashboardModuleHeader({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-start sm:justify-between">
+    <div className="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
       <div>
-        <h2 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
+        <h1 className="font-display text-2xl font-bold tracking-tight text-balance text-foreground">
           {title}
-        </h2>
+        </h1>
         <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">
           {description}
         </p>
@@ -590,9 +590,9 @@ export function DashboardPanelTitle({
   action?: ReactNode
 }) {
   return (
-    <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div>
-        <h3 className="font-display text-lg font-bold text-foreground">{title}</h3>
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0 flex-1 basis-48">
+        <h2 className="font-display text-base font-semibold text-foreground">{title}</h2>
         {description ? (
           <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
         ) : null}
@@ -606,31 +606,51 @@ export function DashboardEmptyModule({
   title,
   description,
   compact = false,
-  awaitingLabel,
 }: {
   title: string
   description: string
   compact?: boolean
-  awaitingLabel: string
 }) {
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center rounded-2xl border border-dashed border-primary/25 bg-primary/5 px-6 text-center',
-        compact ? 'min-h-40 py-8' : 'min-h-72 py-12'
+        'flex flex-col items-center justify-center rounded-lg bg-muted/60 px-6 text-center',
+        compact ? 'min-h-36 py-6' : 'min-h-56 py-10'
       )}
     >
-      <span className="grid size-12 place-items-center rounded-xl bg-card text-primary shadow-sm ring-1 ring-primary/15">
-        <DatabaseZap className="size-5" />
-      </span>
-      <h3 className="mt-4 font-semibold text-foreground">{title}</h3>
+      <Inbox className="size-6 text-muted-foreground" aria-hidden="true" />
+      <h3 className="mt-3 font-semibold text-foreground">{title}</h3>
       <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
         {description}
       </p>
-      <span className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-card px-3 py-1.5 text-xs font-bold text-primary ring-1 ring-primary/15">
-        <LockKeyhole className="size-3.5" />
-        {awaitingLabel}
-      </span>
+    </div>
+  )
+}
+
+/** For menu entries whose feature has not been built yet. */
+export function DashboardNotAvailable({
+  title,
+  description,
+  icon: Icon = CircleDashed,
+}: {
+  title: string
+  description: string
+  icon?: React.ComponentType<{ className?: string }>
+}) {
+  const { language } = useLanguage()
+  return (
+    <div className="flex items-start gap-4 rounded-lg border border-border bg-card p-5">
+      <Icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        <DashboardBadge
+          tone="warning"
+          label={language === 'th' ? 'ยังไม่เปิดใช้งาน' : 'Not enabled yet'}
+        />
+        <h2 className="mt-2 font-semibold text-foreground">{title}</h2>
+        <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+          {description}
+        </p>
+      </div>
     </div>
   )
 }
@@ -664,7 +684,7 @@ export function DashboardFilterBar({
   children: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 md:flex-row md:items-center md:justify-between">
+    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 md:flex-row md:items-center md:justify-between">
       {children}
     </div>
   )
@@ -704,11 +724,9 @@ export function DashboardEndpointError({
   return (
     <div
       role="alert"
-      className="flex flex-col gap-4 rounded-2xl border border-destructive/20 bg-destructive/5 p-5 sm:flex-row sm:items-center"
+      className="flex flex-col items-start gap-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card text-destructive ring-1 ring-destructive/15">
-        <AlertCircle className="size-5" />
-      </span>
+      <AlertCircle className="size-5 shrink-0 text-destructive" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-bold text-foreground">
           {title}
@@ -811,7 +829,7 @@ export function DashboardDialog({
 
   return (
     <div
-      className="dashboard-motion fixed inset-0 z-50 grid place-items-center bg-foreground/30 p-4 backdrop-blur-sm"
+      className="dashboard-fade fixed inset-0 z-50 grid place-items-center bg-black/45 p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onOpenChangeRef.current(false)
       }}
@@ -823,7 +841,7 @@ export function DashboardDialog({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
-          'max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-lg',
+          'dashboard-pop max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-lg border border-border bg-card p-5 shadow-lg sm:p-6',
           className
         )}
       >
@@ -850,7 +868,7 @@ export function DashboardDialog({
           </DashboardButton>
         </div>
         <div className="mt-5">{children}</div>
-        {footer ? <div className="mt-6 flex justify-end gap-2">{footer}</div> : null}
+        {footer ? <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div> : null}
       </div>
     </div>
   )
@@ -876,4 +894,186 @@ export function formatNumber(
 ): string {
   if (value === null || value === undefined) return '—'
   return new Intl.NumberFormat(language === 'th' ? 'th-TH' : 'en-US').format(value)
+}
+
+export type DashboardStat = {
+  label: string
+  value: ReactNode
+  detail?: string
+  onClick?: () => void
+}
+
+/** Key figures in one divided block instead of a row of separate cards. */
+export function DashboardStats({ items }: { items: DashboardStat[] }) {
+  return (
+    <div
+      className={cn(
+        'grid gap-px overflow-hidden rounded-lg border border-border bg-border',
+        items.length === 2 && 'sm:grid-cols-2',
+        items.length === 3 && 'sm:grid-cols-3',
+        items.length >= 4 && 'sm:grid-cols-2 xl:grid-cols-4'
+      )}
+    >
+      {items.map((item) => {
+        const content = (
+          <>
+            <span className="block text-sm text-muted-foreground">{item.label}</span>
+            <span className="mt-1 block font-display text-2xl font-bold tabular-nums text-foreground">
+              {item.value}
+            </span>
+            {item.detail ? (
+              <span className="mt-1 block text-xs leading-5 text-muted-foreground">
+                {item.detail}
+              </span>
+            ) : null}
+          </>
+        )
+        return item.onClick ? (
+          <button
+            key={item.label}
+            type="button"
+            onClick={item.onClick}
+            className="bg-card p-4 text-left transition-colors hover:bg-muted focus-visible:ring-inset focus-visible:ring-offset-0"
+          >
+            {content}
+          </button>
+        ) : (
+          <div key={item.label} className="bg-card p-4">
+            {content}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+export type DashboardListItem = {
+  title: string
+  detail?: string
+  value?: ReactNode
+  icon?: React.ComponentType<{ className?: string }>
+  iconClassName?: string
+  onClick?: () => void
+}
+
+/** Divided rows. A row with onClick is a single button that leads somewhere. */
+export function DashboardList({ items }: { items: DashboardListItem[] }) {
+  return (
+    <ul className="divide-y divide-border">
+      {items.map((item, index) => {
+        const Icon = item.icon
+        const content = (
+          <>
+            {Icon ? (
+              <Icon className={cn('size-5 shrink-0 text-muted-foreground', item.iconClassName)} />
+            ) : null}
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-foreground">{item.title}</span>
+              {item.detail ? (
+                <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                  {item.detail}
+                </span>
+              ) : null}
+            </span>
+            {item.value !== undefined ? (
+              <span className="max-w-[45%] shrink-0 break-words text-right text-sm font-semibold text-foreground">
+                {item.value}
+              </span>
+            ) : null}
+          </>
+        )
+        return (
+          <li key={`${item.title}-${index}`}>
+            {item.onClick ? (
+              <button
+                type="button"
+                onClick={item.onClick}
+                className="flex w-full items-center gap-3 rounded-md px-2 py-3 text-left transition-colors hover:bg-muted focus-visible:ring-offset-0"
+              >
+                {content}
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ) : (
+              <div className="flex items-center gap-3 px-2 py-3">{content}</div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+type ToastTone = 'success' | 'error'
+type Toast = { id: number; message: string; tone: ToastTone }
+
+const NO_TOASTS: Toast[] = []
+let toasts: Toast[] = NO_TOASTS
+let nextToastId = 0
+const toastListeners = new Set<() => void>()
+
+function publishToasts(next: Toast[]) {
+  toasts = next
+  toastListeners.forEach((listener) => listener())
+}
+
+function dismissToast(id: number) {
+  publishToasts(toasts.filter((toast) => toast.id !== id))
+}
+
+/**
+ * Short confirmation that survives the module reloading after an action.
+ * Success closes by itself; errors stay until dismissed.
+ */
+export function dashboardToast(message: string, tone: ToastTone = 'success') {
+  const id = (nextToastId += 1)
+  publishToasts([...toasts.filter((toast) => toast.message !== message), { id, message, tone }].slice(-3))
+  if (tone === 'success') window.setTimeout(() => dismissToast(id), 5000)
+}
+
+function subscribeToasts(listener: () => void) {
+  toastListeners.add(listener)
+  return () => {
+    toastListeners.delete(listener)
+  }
+}
+
+/** Mounted once by DashboardShell. */
+export function DashboardToaster() {
+  const { language } = useLanguage()
+  const items = useSyncExternalStore(
+    subscribeToasts,
+    () => toasts,
+    () => NO_TOASTS
+  )
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:w-96"
+    >
+      {items.map((toast) => (
+        <div
+          key={toast.id}
+          data-toast={toast.tone}
+          className="dashboard-enter pointer-events-auto flex w-full items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm text-foreground shadow-lg"
+        >
+          {toast.tone === 'success' ? (
+            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+          ) : (
+            <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+          )}
+          <p className="min-w-0 flex-1 leading-6">{toast.message}</p>
+          <button
+            type="button"
+            onClick={() => dismissToast(toast.id)}
+            aria-label={language === 'th' ? 'ปิดการแจ้งเตือน' : 'Dismiss notification'}
+            className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:size-9"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
 }

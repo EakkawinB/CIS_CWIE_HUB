@@ -38,12 +38,12 @@ export function EligibilityChecker() {
     <section id="eligibility" className="bg-primary py-24 text-primary-foreground">
       <div className="mx-auto max-w-6xl px-5 lg:px-8">
         <SectionHeading
-          eyebrow={t.eligibility.eyebrow}
           title={t.eligibility.title}
           description={t.eligibility.description}
+          inverted
         />
 
-        <div className="mt-12 grid overflow-hidden rounded-3xl border border-primary-foreground/20 bg-background text-foreground lg:grid-cols-[.8fr_1.2fr]">
+        <div className="mt-12 grid overflow-hidden rounded-2xl border border-primary-foreground/20 bg-background text-foreground lg:grid-cols-[.8fr_1.2fr]">
           {/* Left Column - Requirements */}
           <div className="bg-surface p-7 md:p-10">
             <GraduationCap className="size-9 text-primary" />
@@ -66,7 +66,7 @@ export function EligibilityChecker() {
             </div>
 
             <div className="mt-6 rounded-2xl border border-border bg-background p-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-primary">
+              <p className="text-sm font-bold text-primary">
                 {t.eligibility.officialTitle}
               </p>
               <p className="mt-2 text-xs leading-relaxed text-muted-foreground">

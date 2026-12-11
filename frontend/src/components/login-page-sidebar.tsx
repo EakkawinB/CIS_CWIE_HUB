@@ -22,10 +22,7 @@ export function LoginPageSidebar() {
 
       {/* Content */}
       <div className="relative max-w-lg">
-        <span className="text-xs font-bold uppercase tracking-[.2em] text-primary-foreground/65">
-          {t.loginPage.cooperative}
-        </span>
-        <h2 className="mt-5 text-balance font-display text-4xl font-bold leading-tight">
+        <h2 className="text-balance font-display text-4xl font-bold leading-tight">
           {t.loginPage.title}
         </h2>
         <p className="mt-4 text-pretty leading-relaxed text-primary-foreground/75">
@@ -33,7 +30,7 @@ export function LoginPageSidebar() {
         </p>
 
         {/* Registration criteria, stated up front */}
-        <p className="mt-6 inline-flex items-center gap-2 rounded-full border border-primary-foreground/25 px-3 py-1 text-xs font-semibold text-primary-foreground/85">
+        <p className="mt-6 inline-flex items-center gap-2 rounded-lg border border-primary-foreground/25 px-3 py-1 text-xs font-semibold text-primary-foreground/85">
           <ShieldCheck className="size-3.5" />
           {t.loginPage.criteria}
         </p>

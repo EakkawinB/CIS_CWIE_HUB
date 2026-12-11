@@ -7,10 +7,12 @@ import {
   DashboardBadge,
   DashboardButton,
   DashboardInput,
+  DashboardNotAvailable,
   DashboardSelect,
   DashboardTextarea,
   DataTable,
   LoadingState,
+  dashboardToast,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -30,31 +32,6 @@ import {
   StaffPanel,
   StaffPanelTitle,
 } from './staff-module-primitives'
-
-function StaffCapabilityNotice({
-  title,
-  description,
-  icon: Icon,
-}: {
-  title: string
-  description: string
-  icon: typeof Calendar
-}) {
-  return (
-    <div className="rounded-2xl border border-dashed border-primary/25 bg-primary/5 p-5">
-      <div className="flex items-start gap-4">
-        <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-card text-primary ring-1 ring-primary/15">
-          <Icon className="size-5" />
-        </span>
-        <div>
-          <DashboardBadge tone="warning" label="Not available" />
-          <h3 className="mt-3 font-display text-lg font-bold text-foreground">{title}</h3>
-          <p className="mt-1 text-sm leading-6 text-muted-foreground">{description}</p>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 const formatExaminationStatus = createEnumFormatter('examinationStatus')
 
@@ -164,7 +141,7 @@ export function StaffExaminationModule({
           grade: grade.trim() || null,
           status,
         })
-        setFeedback({ tone: 'success', message: isThai ? 'อัปเดตข้อมูลการสอบเรียบร้อยแล้ว' : 'The examination was updated.' })
+        dashboardToast(isThai ? 'อัปเดตข้อมูลการสอบเรียบร้อยแล้ว' : 'The examination was updated.')
       } else {
         if (!internshipId) {
           setFeedback({ tone: 'error', message: isThai ? 'กรุณาเลือกนักศึกษาที่เข้าฝึกงานแล้ว' : 'Select a placed student.' })
@@ -179,7 +156,7 @@ export function StaffExaminationModule({
           grade: grade.trim() || null,
           status,
         })
-        setFeedback({ tone: 'success', message: isThai ? 'กำหนดการสอบเรียบร้อยแล้ว' : 'The examination was scheduled.' })
+        dashboardToast(isThai ? 'กำหนดการสอบเรียบร้อยแล้ว' : 'The examination was scheduled.')
       }
       resetForm()
       await load()
@@ -193,12 +170,12 @@ export function StaffExaminationModule({
   return (
     <div id="staff-examination-module" className="space-y-6">
       <StaffModuleHeader title={isThai ? 'การสอบและการจัดห้องสอบ' : 'Examinations & Room Planning'} description={isThai ? 'กำหนดตารางสอบ บันทึกผลและคะแนนของนักศึกษา' : 'Schedule examinations and record student results.'} action={<DashboardButton type="button" variant="outline" size="md" disabled={loading} onClick={() => void load()}><RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />{isThai ? 'รีเฟรช' : 'Refresh'}</DashboardButton>} />
-      {error ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
-      {feedback ? <div role={feedback.tone === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm ${feedback.tone === 'error' ? 'border-destructive/20 bg-destructive/10 text-destructive' : 'border-success/20 bg-success/10 text-success'}`}>{feedback.message}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
+      {feedback ? <div role={feedback.tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border px-4 py-3 text-sm ${feedback.tone === 'error' ? 'border-destructive/20 bg-destructive/10 text-destructive' : 'border-success/20 bg-success/10 text-success'}`}>{feedback.message}</div> : null}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
         <StaffPanel>
           <StaffPanelTitle title={isThai ? 'ตารางการสอบ' : 'Examination schedule'} description={isThai ? 'ตารางสอบและผลการสอบ' : 'Examination schedules and results.'} action={<Calendar className="size-5 text-primary" />} />
-          {loading ? <LoadingState variant="table" size="md" tone="primary" label={isThai ? 'กำลังโหลดตารางสอบ' : 'Loading examination schedule'} skeleton="table" rows={2} columns={4} className="min-h-[16rem]" /> : examinations.length === 0 && !error ? <StaffEmptyModule compact title={isThai ? 'ยังไม่มีการสอบ' : 'No examinations yet'} description={isThai ? 'เลือกนักศึกษาและกำหนดการสอบจากแบบฟอร์มด้านข้าง' : 'Select a student and schedule an examination using the form beside this list.'} /> : <DataTable caption={isThai ? 'ตารางการสอบ' : 'Examination schedule'}><thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'นักศึกษา' : 'Student'}</th><th className="px-4 py-3">{isThai ? 'กำหนดการสอบ' : 'Schedule'}</th><th className="px-4 py-3">{isThai ? 'ผล / คะแนน' : 'Result / grade'}</th><th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th></tr></thead><tbody className="divide-y divide-border">{examinations.map((examination) => <tr key={examination.examination_id} className="bg-card align-top hover:bg-muted/25"><td className="px-4 py-4"><p className="font-semibold text-foreground">{examination.student_name}</p><p className="mt-1 text-xs text-muted-foreground">{examination.student_code} · {examination.company_name}</p></td><td className="px-4 py-4"><p className="text-foreground">{new Intl.DateTimeFormat(language === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(examination.exam_date))}</p><p className="mt-1 text-xs text-muted-foreground">{examination.location || '—'}</p></td><td className="px-4 py-4 text-sm text-muted-foreground">{examination.result || '—'}<span className="ml-1 font-semibold text-foreground">{examination.grade || ''}</span></td><td className="px-4 py-4 text-right"><div className="flex flex-wrap justify-end gap-2"><DashboardBadge tone={examinationStatusTone(examination.status)} label={formatExaminationStatus(examination.status, language)} /><DashboardButton type="button" variant="ghost" size="sm" onClick={() => startEdit(examination)}><Pencil className="size-4" />{isThai ? 'แก้ไข' : 'Edit'}</DashboardButton></div></td></tr>)}</tbody></DataTable>}
+          {loading ? <LoadingState variant="table" size="md" tone="primary" label={isThai ? 'กำลังโหลดตารางสอบ' : 'Loading examination schedule'} skeleton="table" rows={2} columns={4} className="min-h-[16rem]" /> : examinations.length === 0 && !error ? <StaffEmptyModule compact title={isThai ? 'ยังไม่มีการสอบ' : 'No examinations yet'} description={isThai ? 'เลือกนักศึกษาและกำหนดการสอบจากแบบฟอร์มด้านข้าง' : 'Select a student and schedule an examination using the form beside this list.'} /> : <DataTable stack caption={isThai ? 'ตารางการสอบ' : 'Examination schedule'}><thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'นักศึกษา' : 'Student'}</th><th className="px-4 py-3">{isThai ? 'กำหนดการสอบ' : 'Schedule'}</th><th className="px-4 py-3">{isThai ? 'ผล / คะแนน' : 'Result / grade'}</th><th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th></tr></thead><tbody className="divide-y divide-border">{examinations.map((examination) => <tr key={examination.examination_id} className="bg-card align-top hover:bg-muted/25"><td data-label={isThai ? 'นักศึกษา' : 'Student'} className="px-4 py-4"><p className="font-semibold text-foreground">{examination.student_name}</p><p className="mt-1 text-xs text-muted-foreground">{examination.student_code} · {examination.company_name}</p></td><td data-label={isThai ? 'กำหนดการสอบ' : 'Schedule'} className="px-4 py-4"><p className="text-foreground">{new Intl.DateTimeFormat(language === 'th' ? 'th-TH' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(examination.exam_date))}</p><p className="mt-1 text-xs text-muted-foreground">{examination.location || '—'}</p></td><td data-label={isThai ? 'ผล / คะแนน' : 'Result / grade'} className="px-4 py-4 text-sm text-muted-foreground">{examination.result || '—'}<span className="ml-1 font-semibold text-foreground">{examination.grade || ''}</span></td><td data-label={isThai ? 'สถานะ' : 'Status'} className="px-4 py-4 text-right"><div className="flex flex-wrap justify-end gap-2"><DashboardBadge tone={examinationStatusTone(examination.status)} label={formatExaminationStatus(examination.status, language)} /><DashboardButton type="button" variant="ghost" size="sm" onClick={() => startEdit(examination)}><Pencil className="size-4" />{isThai ? 'แก้ไข' : 'Edit'}</DashboardButton></div></td></tr>)}</tbody></DataTable>}
         </StaffPanel>
         <StaffPanel>
           <StaffPanelTitle title={editing ? (isThai ? 'แก้ไขการสอบ' : 'Edit examination') : (isThai ? 'กำหนดการสอบ' : 'Schedule examination')} description={isThai ? 'เลือกวันและเวลาท้องถิ่นสำหรับการสอบ' : 'Choose the local date and time for the examination.'} action={<Plus className="size-5 text-primary" />} />
@@ -223,10 +200,7 @@ export function StaffEvaluationModule() {
   return (
     <div id="staff-evaluation-module" className="space-y-6">
       <StaffModuleHeader title={isThai ? 'การประเมินผลการฝึกงาน' : 'Workplace Evaluation'} description={isThai ? 'รอบประเมินและผลคะแนนจะแสดงเมื่อมีข้อมูล' : 'Evaluation cycles and results will appear when available.'} />
-      <StaffPanel>
-        <StaffPanelTitle title={isThai ? 'ข้อมูลที่มี' : 'Information'} />
-        <StaffCapabilityNotice icon={Award} title={isThai ? 'ยังไม่มีผลการประเมิน' : 'No evaluation records'} description={isThai ? 'ยังไม่มีรอบประเมิน ผู้สมัคร หรือคะแนนของนักศึกษา' : 'No evaluation cycles, candidates, or scores are available.'} />
-      </StaffPanel>
+      <DashboardNotAvailable icon={Award} title={isThai ? 'ยังไม่มีผลการประเมิน' : 'No evaluation records'} description={isThai ? 'ยังไม่มีรอบประเมิน ผู้สมัคร หรือคะแนนของนักศึกษา' : 'No evaluation cycles, candidates, or scores are available.'} />
     </div>
   )
 }
@@ -237,10 +211,7 @@ export function StaffReportsModule() {
   return (
     <div id="staff-reports-module" className="space-y-6">
       <StaffModuleHeader title={isThai ? 'รายงานและการส่งออกข้อมูล' : 'Reports & Exports'} description={isThai ? 'รายงานเฉพาะเจ้าหน้าที่จะแสดงเมื่อมีข้อมูล' : 'Staff-specific reports will appear when available.'} />
-      <StaffPanel>
-        <StaffPanelTitle title={isThai ? 'ข้อมูลที่มี' : 'Information'} />
-        <StaffCapabilityNotice icon={BarChart3} title={isThai ? 'ยังไม่มีรายงานสำหรับเจ้าหน้าที่' : 'No staff reports'} description={isThai ? 'ขณะนี้ยังไม่มีรายงานสำหรับเจ้าหน้าที่ที่ส่งออกได้' : 'There are no downloadable staff reports available yet.'} />
-      </StaffPanel>
+      <DashboardNotAvailable icon={BarChart3} title={isThai ? 'ยังไม่มีรายงานสำหรับเจ้าหน้าที่' : 'No staff reports'} description={isThai ? 'ขณะนี้ยังไม่มีรายงานสำหรับเจ้าหน้าที่ที่ส่งออกได้' : 'There are no downloadable staff reports available yet.'} />
     </div>
   )
 }
@@ -251,10 +222,7 @@ export function StaffSettingsModule() {
   return (
     <div id="staff-settings-module" className="space-y-6">
       <StaffModuleHeader title={isThai ? 'การตั้งค่าระบบ' : 'System Settings'} description={isThai ? 'การตั้งค่าเฉพาะเจ้าหน้าที่จะแสดงเมื่อมีข้อมูล' : 'Staff-specific settings will appear when available.'} />
-      <StaffPanel>
-        <StaffPanelTitle title={isThai ? 'ข้อมูลที่มี' : 'Information'} />
-        <StaffCapabilityNotice icon={Settings} title={isThai ? 'ยังไม่มีข้อมูลตั้งค่าระบบ' : 'System configuration is unavailable'} description={isThai ? 'ยังไม่มีการตั้งค่าเฉพาะเจ้าหน้าที่' : 'Staff-specific configuration is not available yet.'} />
-      </StaffPanel>
+      <DashboardNotAvailable icon={Settings} title={isThai ? 'ยังไม่มีข้อมูลตั้งค่าระบบ' : 'System configuration is unavailable'} description={isThai ? 'ยังไม่มีการตั้งค่าเฉพาะเจ้าหน้าที่' : 'Staff-specific configuration is not available yet.'} />
     </div>
   )
 }

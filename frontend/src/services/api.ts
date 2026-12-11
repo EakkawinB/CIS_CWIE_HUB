@@ -368,9 +368,12 @@ export interface StudentAdvisorDto {
   advisor_name: string | null;
 }
 
-export async function getEligibleAdvisorStudents(): Promise<EligibleAdvisorStudentDto[]> {
+export async function getEligibleAdvisorStudents(
+  includeAssigned = false
+): Promise<EligibleAdvisorStudentDto[]> {
   const response = await api.get<EligibleAdvisorStudentDto[]>(
-    '/staffs/advisor-assignments/eligible-students'
+    '/staffs/advisor-assignments/eligible-students',
+    { params: includeAssigned ? { include_assigned: true } : undefined }
   );
   return response.data;
 }

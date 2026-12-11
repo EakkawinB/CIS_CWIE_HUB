@@ -18,6 +18,7 @@ import {
   DashboardInput,
   DashboardSelect,
   LoadingState,
+  dashboardToast,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -112,13 +113,13 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
     try {
       if (action === 'suspend') {
         await suspendAdminUser(user.user_id)
-        setFeedback(isThai ? `ระงับบัญชี ${user.email} แล้ว` : `${user.email} was suspended.`)
+        dashboardToast(isThai ? `ระงับบัญชี ${user.email} แล้ว` : `${user.email} was suspended.`)
       } else if (action === 'activate') {
         await activateAdminUser(user.user_id)
-        setFeedback(isThai ? `เปิดใช้งานบัญชี ${user.email} แล้ว` : `${user.email} was activated.`)
+        dashboardToast(isThai ? `เปิดใช้งานบัญชี ${user.email} แล้ว` : `${user.email} was activated.`)
       } else {
         await resetAdminUserOtp(user.user_id)
-        setFeedback(isThai ? `ยกเลิก OTP ของ ${user.email} แล้ว` : `OTP was reset for ${user.email}.`)
+        dashboardToast(isThai ? `ยกเลิก OTP ของ ${user.email} แล้ว` : `OTP was reset for ${user.email}.`)
       }
       await loadUsers()
     } catch (requestError) {
@@ -207,7 +208,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
         }
       />
 
-      <div className="flex w-fit rounded-xl bg-muted p-1" role="tablist" aria-label={isThai ? 'มุมมองผู้ใช้' : 'User views'}>
+      <div className="flex w-fit rounded-lg bg-muted p-1" role="tablist" aria-label={isThai ? 'มุมมองผู้ใช้' : 'User views'}>
         {(['directory', 'rbac'] as const).map((item) => (
           <DashboardButton
             key={item}
@@ -219,7 +220,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
             onClick={() => setSubview(item)}
             className={
               subview === item
-                ? 'bg-card text-foreground shadow-sm'
+                ? 'bg-card text-foreground'
                 : 'text-muted-foreground hover:text-foreground'
             }
           >
@@ -235,12 +236,12 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
       </div>
 
       {error ? (
-        <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
           {error}
         </div>
       ) : null}
       {feedback ? (
-        <div role="status" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">
+        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
           {feedback}
         </div>
       ) : null}
@@ -338,7 +339,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
                                   <MoreHorizontal className="size-4" />
                                   <span className="sr-only">{isThai ? 'เปิดการจัดการบัญชี' : 'Open account actions'}</span>
                                 </summary>
-                                <div className="absolute right-0 z-20 mt-1 min-w-48 rounded-xl border border-border bg-card p-1 shadow-lg">
+                                <div className="absolute right-0 z-20 mt-1 min-w-48 rounded-lg border border-border bg-card p-1 shadow-lg">
                                   {actionsFor(user, isSelf)}
                                 </div>
                               </details>
@@ -354,7 +355,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
                   {users.map((user) => {
                     const isSelf = String(authUser.profile_id) === user.user_id
                     return (
-                      <article key={user.user_id} className="rounded-xl border border-border bg-card p-4">
+                      <article key={user.user_id} className="rounded-lg border border-border bg-card p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <p className="break-all font-semibold text-foreground">{user.email}</p>
@@ -402,7 +403,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
           ) : (
             <div className="space-y-3">
               {roles.map((item) => (
-                <details key={item.role_name} className="rounded-xl border border-border bg-background">
+                <details key={item.role_name} className="rounded-lg border border-border bg-background">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4">
                     <span className="font-semibold text-foreground">{formatRole(item.role_name, language)}</span>
                     <DashboardBadge tone="primary" label={String(item.permissions.length)} />

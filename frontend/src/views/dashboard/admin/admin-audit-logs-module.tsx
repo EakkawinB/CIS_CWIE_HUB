@@ -10,6 +10,7 @@ import {
   DashboardInput,
   DashboardSelect,
   LoadingState,
+  dashboardToast,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -28,6 +29,20 @@ import {
 } from './admin-module-primitives'
 
 const formatAuditStatus = createEnumFormatter('auditStatus')
+
+const TARGET_TYPES: Record<string, [string, string]> = {
+  user: ['ผู้ใช้', 'User'],
+  announcement: ['ประกาศ', 'Announcement'],
+  backup_snapshot: ['ชุดสำรองข้อมูล', 'Backup'],
+  system_settings: ['การตั้งค่าระบบ', 'System settings'],
+}
+
+function targetTypeLabel(value: string, isThai: boolean) {
+  const label = TARGET_TYPES[value]
+  return label ? label[isThai ? 0 : 1] : value
+}
+
+const formatRole = createEnumFormatter('adminRole')
 
 export function AdminAuditLogsModule() {
   const { language } = useLanguage()
@@ -81,7 +96,7 @@ export function AdminAuditLogsModule() {
       anchor.click()
       anchor.remove()
       URL.revokeObjectURL(url)
-      setFeedback(isThai ? 'ส่งออก CSV สำเร็จ' : 'CSV export completed.')
+      dashboardToast(isThai ? 'ส่งออก CSV สำเร็จ' : 'CSV export completed.')
     } catch (requestError) {
       setFeedback(getB5ErrorMessage(requestError, language))
     }
@@ -111,7 +126,7 @@ export function AdminAuditLogsModule() {
       />
 
       {filtersOpen ? (
-        <div className="grid gap-4 rounded-2xl border border-border bg-card p-4 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 rounded-lg border border-border bg-card p-4 md:grid-cols-2 xl:grid-cols-5">
           <DashboardInput
             label={isThai ? 'รหัสการกระทำ' : 'Action code'}
             value={actionCode}
@@ -128,7 +143,7 @@ export function AdminAuditLogsModule() {
           >
             <option value="">{isThai ? 'ทุกประเภท' : 'All target types'}</option>
             {['user', 'announcement', 'backup_snapshot', 'system_settings'].map((item) => (
-              <option key={item} value={item}>{item}</option>
+              <option key={item} value={item}>{targetTypeLabel(item, isThai)}</option>
             ))}
           </DashboardSelect>
           <DashboardSelect
@@ -164,8 +179,8 @@ export function AdminAuditLogsModule() {
         </div>
       ) : null}
 
-      {error ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
-      {feedback ? <div role="status" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">{feedback}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
+      {feedback ? <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{feedback}</div> : null}
 
       <AdminPanel>
         <AdminPanelTitle title={isThai ? 'รายการเหตุการณ์' : 'Event records'} description={`${items.length} ${isThai ? 'รายการเหตุการณ์จากบันทึกการใช้งานจริง' : 'live usage events'}`} action={<ShieldAlert className="size-5 text-primary" />} />
@@ -181,7 +196,7 @@ export function AdminAuditLogsModule() {
             className="min-h-[20rem]"
           />
         ) : items.length === 0 && !error ? (
-          <AdminEmptyModule compact title={isThai ? 'ไม่มี audit record' : 'No audit records'} description={isThai ? 'ปรับตัวกรองหรือรอเหตุการณ์จากระบบ' : 'Adjust the filters or wait for new system activity.'} />
+          <AdminEmptyModule compact title={isThai ? 'ไม่มีบันทึกประวัติ' : 'No audit records'} description={isThai ? 'ปรับตัวกรองหรือรอเหตุการณ์จากระบบ' : 'Adjust the filters or wait for new system activity.'} />
         ) : (
           <>
             <p className="mb-3 text-xs text-muted-foreground md:hidden">
@@ -205,7 +220,7 @@ export function AdminAuditLogsModule() {
                   <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">{new Date(item.created_at).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}</td>
                   <td className="px-4 py-4">
                     <p className="break-all font-mono text-xs text-foreground">{item.actor_user_id ? item.actor_user_id.slice(0, 8) : '—'}</p>
-                    <p className="mt-1 text-muted-foreground">{item.actor_role ?? '—'}</p>
+                    <p className="mt-1 text-muted-foreground">{item.actor_role ? formatRole(item.actor_role, language) : '—'}</p>
                   </td>
                   <td className="px-4 py-4 font-mono text-xs font-semibold">{item.action_code}</td>
                   <td className="px-4 py-4">
@@ -225,7 +240,7 @@ export function AdminAuditLogsModule() {
             </div>
             <div className="grid gap-3 md:hidden">
               {items.map((item) => (
-                <article key={item.audit_id} className="rounded-xl border border-border bg-card p-4">
+                <article key={item.audit_id} className="rounded-lg border border-border bg-card p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-foreground">{item.action_code}</p>
@@ -234,7 +249,7 @@ export function AdminAuditLogsModule() {
                     <DashboardBadge tone={item.status === 'success' ? 'success' : 'destructive'} label={formatAuditStatus(item.status, language)} />
                   </div>
                   <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
-                    <div><dt className="font-semibold text-muted-foreground">{isThai ? 'ผู้ใช้ / บทบาท' : 'Actor / role'}</dt><dd className="mt-1 break-words text-foreground">{item.actor_user_id ? item.actor_user_id.slice(0, 8) : '—'}{item.actor_role ? ` · ${item.actor_role}` : ''}</dd></div>
+                    <div><dt className="font-semibold text-muted-foreground">{isThai ? 'ผู้ใช้ / บทบาท' : 'Actor / role'}</dt><dd className="mt-1 break-words text-foreground">{item.actor_user_id ? item.actor_user_id.slice(0, 8) : '—'}{item.actor_role ? ` · ${formatRole(item.actor_role, language)}` : ''}</dd></div>
                     <div><dt className="font-semibold text-muted-foreground">{isThai ? 'เป้าหมาย' : 'Target'}</dt><dd className="mt-1 break-words text-foreground">{item.target_type ?? '—'}{item.target_id ? ` · ${item.target_id.slice(0, 8)}` : ''}</dd></div>
                     <div className="sm:col-span-2"><dt className="font-semibold text-muted-foreground">{isThai ? 'รายละเอียด' : 'Details'}</dt><dd className="mt-1 break-words text-foreground">{item.details ? `${Object.keys(item.details).length} ${isThai ? 'รายการข้อมูล' : 'recorded fields'}` : '—'}</dd></div>
                   </dl>

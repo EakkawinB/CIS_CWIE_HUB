@@ -50,9 +50,9 @@ export interface LoadingStateProps {
 }
 
 const sizeClasses: Record<LoadingSize, string> = {
-  sm: 'size-2 gap-0.5',
-  md: 'size-2.5 gap-1',
-  lg: 'size-3 gap-1',
+  sm: 'size-4 gap-0.5',
+  md: 'size-5 gap-1',
+  lg: 'size-5 gap-1',
 }
 
 const toneClasses: Record<LoadingTone, string> = {
@@ -111,7 +111,7 @@ export function LoadingIndicator({
   return (
     <span
       className={cn(
-        'loading-pixel-indicator grid shrink-0 place-items-center',
+        'loading-pixel-indicator grid shrink-0 grid-cols-3 place-items-center',
         sizeClasses[size],
         toneClasses[tone],
         className
@@ -264,8 +264,8 @@ export function LoadingState({
         isCompact
           ? 'inline-flex min-h-0 items-center gap-2'
           : 'flex min-h-24 flex-col items-center justify-center gap-4 text-center',
-        variant === 'page' && 'min-h-[24rem]',
-        variant === 'overlay' && 'min-h-[22rem]',
+        variant === 'page' && 'min-h-96',
+        variant === 'overlay' && 'min-h-88',
         className
       )}
       data-variant={variant}

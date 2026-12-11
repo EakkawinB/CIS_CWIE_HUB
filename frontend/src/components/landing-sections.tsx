@@ -1,35 +1,19 @@
 'use client'
 
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { motion } from 'motion/react'
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
 } from '@/components/ui/accordion'
-import {
-  FileCheck2,
-  Handshake,
-  LineChart,
-  ClipboardCheck,
-  BellRing,
-  Languages,
-  UserRound,
-  FileUp,
-  Building2,
-  BriefcaseBusiness,
-  Flag,
-  ArrowRight,
-  Mail,
-  MapPin,
-  Phone,
-} from 'lucide-react'
-import { Reveal, SectionHeading } from './motion-primitives'
+import { Mail, MapPin, Phone } from 'lucide-react'
+import { SectionHeading } from './motion-primitives'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
-import { Counter } from './counter'
+import { getStatisticsOverview, type StatisticsOverviewDto } from '../services/api'
 
 // ==================== Features ====================
 export function Features() {
@@ -37,62 +21,25 @@ export function Features() {
   const t = getTranslation(language)
 
   const features = [
-    [
-      t.features.paperless,
-      FileCheck2,
-      t.features.paperlessDesc,
-    ],
-    [
-      t.features.matching,
-      Handshake,
-      t.features.matchingDesc,
-    ],
-    [
-      t.features.monitoring,
-      LineChart,
-      t.features.monitoringDesc,
-    ],
-    [
-      t.features.evaluation,
-      ClipboardCheck,
-      t.features.evaluationDesc,
-    ],
-    [
-      t.features.notifications,
-      BellRing,
-      t.features.notificationsDesc,
-    ],
-    [
-      t.features.multiLanguage,
-      Languages,
-      t.features.multiLanguageDesc,
-    ],
-  ] as const
+    [t.features.matching, t.features.matchingDesc],
+    [t.features.paperless, t.features.paperlessDesc],
+    [t.features.monitoring, t.features.monitoringDesc],
+    [t.features.evaluation, t.features.evaluationDesc],
+    [t.features.multiLanguage, t.features.multiLanguageDesc],
+  ]
 
   return (
-    <section id="why" className="bg-surface py-24">
-      <div className="mx-auto max-w-7xl px-5 lg:px-8">
-        <SectionHeading
-          eyebrow={t.features.eyebrow}
-          title={t.features.title}
-          description={t.features.description}
-        />
-
-        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map(([title, Icon, description], i) => (
-            <Reveal key={title} delay={i * 0.05}>
-              <article className="group h-full rounded-2xl border border-border bg-background p-6 transition-colors hover:border-primary/40">
-                <div className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                  <Icon className="size-5" />
-                </div>
-                <h3 className="mt-5 font-display text-lg font-bold">{title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {description}
-                </p>
-              </article>
-            </Reveal>
+    <section id="why" className="bg-surface py-20">
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 lg:grid-cols-[.7fr_1.3fr] lg:px-8">
+        <SectionHeading title={t.features.title} description={t.features.description} />
+        <dl className="divide-y divide-border border-y border-border">
+          {features.map(([title, description]) => (
+            <div key={title} className="grid gap-1 py-5 md:grid-cols-[16rem_1fr] md:gap-8">
+              <dt className="font-display font-bold">{title}</dt>
+              <dd className="text-sm leading-relaxed text-muted-foreground">{description}</dd>
+            </div>
           ))}
-        </div>
+        </dl>
       </div>
     </section>
   )
@@ -103,41 +50,20 @@ export function Workflow() {
   const { language } = useLanguage()
   const t = getTranslation(language)
 
-  const iconComponents = [UserRound, FileUp, Handshake, FileCheck2, Building2, BriefcaseBusiness, LineChart, ClipboardCheck, Flag]
-
-  const steps = t.workflow.steps.map((step, index) => ({
-    label: step,
-    icon: iconComponents[index],
-  }))
-
   return (
-    <section id="workflow" className="py-24">
-      <div className="mx-auto max-w-6xl px-5 lg:px-8">
-        <SectionHeading
-          eyebrow={t.workflow.eyebrow}
-          title={t.workflow.title}
-          description={t.workflow.description}
-        />
-
-        <div className="relative mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="absolute top-7 right-10 left-10 hidden h-px bg-border lg:block" />
-
-          {steps.map(({label, icon: Icon}, i) => (
-            <Reveal key={label} delay={i * 0.04}>
-              <div className="relative flex items-center gap-4 rounded-2xl border border-border bg-background p-4">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Icon className="size-4" />
-                </span>
-                <div>
-                  <span className="text-xs font-bold text-secondary">
-                    STEP {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <h3 className="text-sm font-semibold">{label}</h3>
-                </div>
-              </div>
-            </Reveal>
+    <section id="workflow" className="py-20">
+      <div className="mx-auto max-w-5xl px-5 lg:px-8">
+        <SectionHeading title={t.workflow.title} description={t.workflow.description} />
+        <ol className="mt-8 gap-x-12 sm:columns-2 lg:columns-3">
+          {t.workflow.steps.map((step, index) => (
+            <li key={step} className="flex break-inside-avoid gap-4 border-t border-border py-4">
+              <span className="w-6 shrink-0 font-display font-bold tabular-nums text-primary">
+                {index + 1}
+              </span>
+              <span className="font-medium">{step}</span>
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
     </section>
   )
@@ -147,27 +73,42 @@ export function Workflow() {
 export function Statistics() {
   const { language } = useLanguage()
   const t = getTranslation(language)
+  const [overview, setOverview] = useState<StatisticsOverviewDto | null>(null)
 
-  const stats = [
-    ['30', t.statistics.students],
-    ['20', t.statistics.advisors],
-    ['15', t.statistics.companies],
-    ['100', t.statistics.paperless],
+  useEffect(() => {
+    let active = true
+    getStatisticsOverview()
+      .then((data) => {
+        if (active) setOverview(data)
+      })
+      // No figures are better than invented ones: the band stays hidden.
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (!overview) return null
+
+  const stats: [number, string][] = [
+    [overview.total_students, t.statistics.students],
+    [overview.total_advisors, t.statistics.advisors],
+    [overview.total_companies, t.statistics.companies],
   ]
+  if (stats.every(([value]) => !value)) return null
 
   return (
-    <section className="bg-primary py-20 text-primary-foreground">
-      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-px overflow-hidden rounded-2xl border border-primary-foreground/20 bg-primary-foreground/20 px-5 md:grid-cols-4">
-        {stats.map(([n, l]) => (
-          <Reveal key={l} className="bg-primary p-8 text-center transition-colors hover:bg-primary/90">
-            <strong className="font-display text-4xl md:text-5xl">
-              <Counter end={parseInt(n)} duration={2.5} />
-              {l === t.statistics.paperless ? '%' : '+'}
-            </strong>
-            <p className="mt-2 text-sm text-primary-foreground/70">{l}</p>
-          </Reveal>
+    <section className="bg-primary py-14 text-primary-foreground">
+      <dl className="mx-auto grid max-w-5xl gap-8 px-5 sm:grid-cols-3 lg:px-8">
+        {stats.map(([value, label]) => (
+          <div key={label} className="flex flex-col-reverse">
+            <dt className="mt-1 text-sm text-primary-foreground/80">{label}</dt>
+            <dd className="font-display text-4xl font-bold tabular-nums">
+              {value.toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}
+            </dd>
+          </div>
         ))}
-      </div>
+      </dl>
     </section>
   )
 }
@@ -179,16 +120,15 @@ export function FAQ() {
 
   const faqs = [
     [t.faq.q1, t.faq.a1],
-    [t.faq.q2, t.faq.a2],
     [t.faq.q3, t.faq.a3],
     [t.faq.q4, t.faq.a4],
     [t.faq.q5, t.faq.a5],
   ]
 
   return (
-    <section id="faq" className="bg-surface py-24">
+    <section id="faq" className="bg-surface py-20">
       <div className="mx-auto max-w-3xl px-5">
-        <SectionHeading eyebrow={t.faq.eyebrow} title={t.faq.title} />
+        <SectionHeading title={t.faq.title} />
 
         <Accordion className="mt-10" defaultValue={['item-0']} multiple>
           {faqs.map(([q, a], i) => (
@@ -214,21 +154,17 @@ export function CTA() {
 
   return (
     <section className="px-5 py-20">
-      <Reveal className="mx-auto max-w-6xl overflow-hidden rounded-3xl bg-primary px-6 py-14 text-center text-primary-foreground md:px-16 md:py-20">
-        <span className="text-xs font-bold uppercase tracking-[.2em] text-primary-foreground/70">
-          {t.cta.eyebrow}
-        </span>
-        <h2 className="mx-auto mt-4 max-w-3xl text-balance font-display text-3xl font-bold md:text-5xl">
+      <div className="mx-auto max-w-6xl rounded-2xl bg-primary px-6 py-12 text-primary-foreground md:px-12">
+        <h2 className="max-w-3xl text-balance font-display text-3xl font-bold md:text-4xl">
           {t.cta.title}
         </h2>
-        <p className="mt-4 text-primary-foreground/75">{t.cta.subtitle}</p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <p className="mt-3 text-primary-foreground/80">{t.cta.subtitle}</p>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
           <Link
             href="/login"
             className="inline-flex items-center gap-2 rounded-lg bg-background px-6 py-3 text-sm font-semibold text-primary transition-colors hover:opacity-90"
           >
             {t.cta.loginNow}
-            <ArrowRight className="size-4" />
           </Link>
           <Link
             href="/login?mode=register"
@@ -237,7 +173,7 @@ export function CTA() {
             {t.nav.register}
           </Link>
         </div>
-      </Reveal>
+      </div>
     </section>
   )
 }

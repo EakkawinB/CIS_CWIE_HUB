@@ -8,6 +8,7 @@ import {
   DashboardButton,
   DashboardInput,
   LoadingState,
+  dashboardToast,
 } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 import {
@@ -94,7 +95,7 @@ export function AdminSystemConfigModule() {
       })
       setSettings(updated)
       setPublicMaintenance(updated.maintenance_mode)
-      setFeedback(isThai ? 'บันทึกค่าตั้งค่าแล้ว (ยังไม่ apply กับ runtime)' : 'Settings saved (not applied to runtime).')
+      dashboardToast(isThai ? 'บันทึกค่าแล้ว แต่ยังไม่มีผลกับระบบที่ทำงานอยู่' : 'Settings saved. They are not yet applied to the running system.')
     } catch (requestError) {
       setFeedback(getB5ErrorMessage(requestError, language))
     } finally {
@@ -115,21 +116,21 @@ export function AdminSystemConfigModule() {
         }
       />
 
-      <div className="flex flex-col gap-4 rounded-2xl border border-warning/30 bg-warning/5 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 rounded-lg border border-warning/30 bg-warning/5 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-card text-warning ring-1 ring-warning/20">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-card text-warning ring-1 ring-warning/20">
             <AlertTriangle className="size-5" />
           </span>
           <div>
             <h3 className="text-sm font-bold text-foreground">{isThai ? 'ค่าเหล่านี้ถูกจัดเก็บเท่านั้น' : 'These settings are stored only'}</h3>
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">{isThai ? 'โหมดบำรุงรักษา อายุ OTP และขนาดไฟล์อัปโหลดยังไม่ถูกนำไปใช้กับ runtime จนกว่าจะมีการเปลี่ยนแปลงที่ผ่านการตรวจสอบแยก' : 'Maintenance mode, OTP TTL, and upload size are not applied to runtime until a separately reviewed change wires them.'}</p>
+            <p className="mt-1 text-sm leading-6 text-muted-foreground">{isThai ? 'ค่าโหมดบำรุงรักษา อายุ OTP และขนาดไฟล์อัปโหลดถูกบันทึกไว้ แต่ยังไม่มีผลกับระบบที่ทำงานอยู่' : 'Maintenance mode, OTP lifetime, and upload size are saved but not yet applied to the running system.'}</p>
           </div>
         </div>
         <DashboardBadge tone="warning" label={isThai ? 'จัดเก็บเท่านั้น' : 'Stored only'} />
       </div>
 
-      {error ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
-      {feedback ? <div role="status" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">{feedback}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
+      {feedback ? <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">{feedback}</div> : null}
 
       <AdminPanel>
         <AdminPanelTitle title={isThai ? 'ค่าระบบที่จัดเก็บ' : 'Stored system values'} description={settings?.updated_at ? `${isThai ? 'อัปเดตเมื่อ' : 'Updated at'} ${new Date(settings.updated_at).toLocaleString(language === 'th' ? 'th-TH' : 'en-GB')}` : (isThai ? 'รอข้อมูลเพิ่มเติม' : 'Awaiting information')} action={<ServerCog className="size-5 text-primary" />} />
@@ -144,13 +145,13 @@ export function AdminSystemConfigModule() {
           />
         ) : (
           <form onSubmit={(event) => void save(event)} className="space-y-5">
-            <div className="flex items-center justify-between gap-4 rounded-2xl border border-border bg-muted/30 p-4">
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/50 p-4">
               <div>
                 <p className="text-sm font-bold text-foreground">{isThai ? 'โหมดบำรุงรักษา' : 'Maintenance mode'}</p>
                 <p className="mt-1 text-xs leading-5 text-muted-foreground">{isThai ? 'ค่าสาธารณะจากระบบจริง' : 'Live public value'}</p>
               </div>
               <div className="flex items-center gap-3">
-                <DashboardBadge tone={publicMaintenance ? 'destructive' : 'success'} label={publicMaintenance === null ? '—' : String(publicMaintenance)} />
+                <DashboardBadge tone={publicMaintenance ? 'destructive' : 'success'} label={publicMaintenance === null ? '—' : publicMaintenance ? (isThai ? 'เปิดอยู่' : 'On') : (isThai ? 'ปิดอยู่' : 'Off')} />
                 <button
                   type="button"
                   role="switch"

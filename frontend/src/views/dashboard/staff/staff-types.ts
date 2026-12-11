@@ -28,6 +28,8 @@ export type StaffWorkspaceData = {
   assignments: AdvisorAssignmentDto[] | null
   activeAdvisors: ActiveAdvisorDto[] | null
   eligibleStudents: EligibleAdvisorStudentDto[] | null
+  /** Every placed student (with or without advisor); used by the exam form. */
+  placedStudents: EligibleAdvisorStudentDto[] | null
   applications: StaffApplicationListResponseDto | null
   registrations: RegistrationRequestDto[] | null
   companies: CompanyResponseDto[] | null

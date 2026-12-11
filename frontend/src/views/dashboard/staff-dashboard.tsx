@@ -175,6 +175,7 @@ export function StaffDashboardView() {
       assignments,
       activeAdvisors,
       eligibleStudents,
+      placedStudents,
       applications,
       registrations,
       companies,
@@ -185,6 +186,7 @@ export function StaffDashboardView() {
       capture('advisor assignments', getAdvisorAssignments(), language),
       capture('active advisors', getActiveAdvisors(), language),
       capture('eligible students', getEligibleAdvisorStudents(), language),
+      capture('placed students', getEligibleAdvisorStudents(true), language),
       capture('applications', getStaffApplications(1, 100), language),
       capture('registration requests', getRegistrationRequests('pending'), language),
       capture('companies', getAllCompanies(), language),
@@ -197,6 +199,7 @@ export function StaffDashboardView() {
     if (assignments.error) errors.assignments = assignments.error
     if (activeAdvisors.error) errors.activeAdvisors = activeAdvisors.error
     if (eligibleStudents.error) errors.eligibleStudents = eligibleStudents.error
+    if (placedStudents.error) errors.placedStudents = placedStudents.error
     if (applications.error) errors.applications = applications.error
     if (registrations.error) errors.registrations = registrations.error
     if (companies.error) errors.companies = companies.error
@@ -209,6 +212,7 @@ export function StaffDashboardView() {
       assignments: assignments.value,
       activeAdvisors: activeAdvisors.value,
       eligibleStudents: eligibleStudents.value,
+      placedStudents: placedStudents.value,
       applications: applications.value,
       registrations: registrations.value,
       companies: companies.value,
@@ -266,14 +270,14 @@ export function StaffDashboardView() {
         content = <StaffMentorsModule />
         break
       case 'advisors':
-        content = <StaffAdvisorsModule data={data} />
+        content = <StaffAdvisorsModule data={data} onRefresh={loadDashboard} />
         break
       case 'documents':
         content = <StaffDocumentsModule data={data} />
         break
       case 'examination':
         content = (
-          <StaffExaminationModule eligibleStudents={data.eligibleStudents ?? []} />
+          <StaffExaminationModule eligibleStudents={data.placedStudents ?? []} />
         )
         break
       case 'evaluation':

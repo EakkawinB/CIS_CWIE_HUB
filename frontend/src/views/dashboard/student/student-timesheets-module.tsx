@@ -2,15 +2,12 @@
 
 import { useState, type FormEvent } from 'react'
 import {
-  CheckCircle2,
   Clock,
   RefreshCw,
   Send,
-  XCircle,
 } from 'lucide-react'
 
 import { useLanguage } from '@/lib/language-context'
-import { cn } from '@/lib/utils'
 import {
   getPhase2BErrorMessage,
   submitStudentTimesheet,
@@ -25,6 +22,7 @@ import {
   DashboardTextarea,
   DataTable,
   LoadingState,
+  dashboardToast,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 
@@ -57,7 +55,7 @@ function statusTone(status: TimesheetStatus) {
 
 function InlineError({ message }: { message: string }) {
   return (
-    <div className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
+    <div className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
       {message}
     </div>
   )
@@ -81,7 +79,7 @@ export function StudentTimesheetsModule({
   const [totalHours, setTotalHours] = useState('')
   const [description, setDescription] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
+  const [feedback, setFeedback] = useState<{ tone: 'error'; message: string } | null>(null)
   const [weekStartError, setWeekStartError] = useState<string | undefined>()
   const [weekEndError, setWeekEndError] = useState<string | undefined>()
   const [hoursError, setHoursError] = useState<string | undefined>()
@@ -137,12 +135,9 @@ export function StudentTimesheetsModule({
         total_hours: hours,
         description: description.trim() || null,
       })
-      setFeedback({
-        tone: 'success',
-        message: isThai
+      dashboardToast(isThai
           ? 'ส่งใบลงเวลาเรียบร้อยแล้ว และอยู่ระหว่างการตรวจของพี่เลี้ยง'
-          : 'Your timesheet was submitted and is awaiting mentor review.',
-      })
+          : 'Your timesheet was submitted and is awaiting mentor review.')
       setWeekStartDate('')
       setWeekEndDate('')
       setTotalHours('')
@@ -168,37 +163,15 @@ export function StudentTimesheetsModule({
             : 'Submit weekly work hours and track the mentor’s review status.'
         }
         action={
-          <button
-            type="button"
-            onClick={() => void onRefresh()}
-            disabled={loading}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground transition hover:bg-muted disabled:opacity-60"
-          >
-            <RefreshCw className={cn('size-4', loading && 'animate-spin')} />
+          <DashboardButton variant="outline" size="md" onClick={() => void onRefresh()} disabled={loading}>
+            <RefreshCw className="size-4" />
             {isThai ? 'รีเฟรช' : 'Refresh'}
-          </button>
+          </DashboardButton>
         }
       />
 
       {error ? <InlineError message={error} /> : null}
-      {feedback ? (
-        <div
-          className={cn(
-            'flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs leading-5',
-            feedback.tone === 'success'
-              ? 'border-emerald-600/20 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
-              : 'border-destructive/20 bg-destructive/10 text-destructive'
-          )}
-          role={feedback.tone === 'error' ? 'alert' : 'status'}
-        >
-          {feedback.tone === 'success' ? (
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
-          ) : (
-            <XCircle className="mt-0.5 size-4 shrink-0" />
-          )}
-          <span>{feedback.message}</span>
-        </div>
-      ) : null}
+      {feedback ? <InlineError message={feedback.message} /> : null}
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
         <StudentPanel className="min-w-0">
@@ -234,7 +207,7 @@ export function StudentTimesheetsModule({
               }
             />
           ) : (
-            <DataTable caption={isThai ? 'ประวัติใบลงเวลา' : 'Submitted timesheets'}>
+            <DataTable stack caption={isThai ? 'ประวัติใบลงเวลา' : 'Submitted timesheets'}>
               <thead className="bg-muted/40 text-xs font-bold text-muted-foreground">
                 <tr>
                   <th className="px-4 py-3">{isThai ? 'ช่วงวันที่' : 'Week'}</th>
@@ -246,19 +219,19 @@ export function StudentTimesheetsModule({
               <tbody className="divide-y divide-border">
                 {timesheets.map((timesheet) => (
                   <tr key={timesheet.timesheet_id} className="bg-card align-top transition hover:bg-muted/25">
-                    <td className="px-4 py-4 font-medium text-foreground">
+                    <td data-label={isThai ? 'ช่วงวันที่' : 'Week'} className="px-4 py-4 font-medium text-foreground">
                       {formatDate(timesheet.week_start_date, language)} – {formatDate(timesheet.week_end_date, language)}
                     </td>
-                    <td className="px-4 py-4 font-bold text-foreground">{timesheet.total_hours}</td>
-                    <td className="max-w-xs px-4 py-4 text-muted-foreground">
+                    <td data-label={isThai ? 'ชั่วโมง' : 'Hours'} className="px-4 py-4 font-bold text-foreground">{timesheet.total_hours}</td>
+                    <td data-label={isThai ? 'รายละเอียด' : 'Description'} className="max-w-xs px-4 py-4 text-muted-foreground">
                       <p>{timesheet.description ?? '—'}</p>
                       {timesheet.review_note ? (
-                        <p className="mt-2 border-l-2 border-primary/30 pl-2 text-foreground/80">
+                        <p className="mt-2 rounded-md bg-muted px-2 py-1 text-foreground">
                           {isThai ? 'คำอธิบาย: ' : 'Note: '}{timesheet.review_note}
                         </p>
                       ) : null}
                     </td>
-                    <td className="px-4 py-4 text-right">
+                    <td data-label={isThai ? 'สถานะ' : 'Status'} className="px-4 py-4 text-right">
                       <DashboardBadge tone={statusTone(timesheet.status)} label={formatTimesheetStatus(timesheet.status, language)} />
                     </td>
                   </tr>

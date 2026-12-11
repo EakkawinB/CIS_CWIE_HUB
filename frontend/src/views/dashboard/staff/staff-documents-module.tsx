@@ -9,6 +9,7 @@ import {
   DashboardInput,
   LoadingState,
 } from '@/components/dashboard/dashboard-primitives'
+import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
 import {
   getStudentResumeDownloadForStaff,
@@ -22,6 +23,9 @@ import {
   StaffPanelTitle,
 } from './staff-module-primitives'
 import type { StaffWorkspaceData } from './staff-types'
+
+const formatDocumentStatus = createEnumFormatter('documentStatus')
+const formatDocumentType = createEnumFormatter('documentType')
 
 export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
   const { language } = useLanguage()
@@ -68,7 +72,7 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
     <div id="staff-documents-module" className="space-y-6">
       <StaffModuleHeader
         title={isThai ? 'เอกสารนักศึกษา' : 'Student Documents'}
-        description={isThai ? 'เปิด Resume ของนักศึกษาแบบ GET เท่านั้น โดยไม่มีการแก้ไขไฟล์' : 'Open student resumes with GET-only access and no document mutation.'}
+        description={isThai ? 'เปิดดู Resume ของนักศึกษาได้ แต่แก้ไขไฟล์ไม่ได้' : 'View student resumes. Files cannot be changed here.'}
       />
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)]">
@@ -114,16 +118,16 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
                 className="min-h-40"
               />
             ) : error ? (
-              <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>
+              <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">{error}</div>
             ) : resume ? (
-              <div className="rounded-xl border border-border bg-muted/30 p-4">
+              <div className="rounded-lg bg-muted/50 p-4">
                 <div className="flex items-start justify-between gap-4">
-                  <div><p className="font-semibold text-foreground">{resume.document_type || 'resume'}</p><p className="mt-1 text-xs text-muted-foreground">{resume.status} · {resume.uploaded_at ? new Date(resume.uploaded_at).toLocaleDateString(isThai ? 'th-TH' : 'en-GB') : '—'}</p></div>
+                  <div><p className="font-semibold text-foreground">{formatDocumentType(resume.document_type || 'resume', language)}</p><p className="mt-1 text-xs text-muted-foreground">{formatDocumentStatus(resume.status, language)} · {resume.uploaded_at ? new Date(resume.uploaded_at).toLocaleDateString(isThai ? 'th-TH' : 'en-GB') : '—'}</p></div>
                   <DashboardButton type="button" size="md" onClick={() => void handleDownload()}><Download className="size-4" />{isThai ? 'เปิดไฟล์' : 'Open file'}</DashboardButton>
                 </div>
               </div>
             ) : (
-              <div className="rounded-xl border border-dashed border-border bg-muted/30 p-5 text-sm text-muted-foreground">
+              <div className="rounded-lg border border-dashed border-border bg-muted/30 p-5 text-sm text-muted-foreground">
                 {isThai ? 'เลือกรหัสนักศึกษาแล้วกดโหลด Resume เพื่อดูข้อมูล' : 'Choose a student code and select Load resume to view the record.'}
               </div>
             )}
@@ -134,12 +138,12 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
           <StaffPanelTitle title={isThai ? 'ขอบเขตการเข้าถึง' : 'Access scope'} action={<FileText className="size-5 text-primary" />} />
           <div className="space-y-3 text-sm leading-6 text-muted-foreground">
             <p>{isThai ? 'เจ้าหน้าที่ดู Resume ได้ แต่ไม่สามารถแก้เนื้อหาหรืออัปโหลดแทนนักศึกษาได้' : 'Staff can review resumes but cannot edit contents or upload on behalf of students.'}</p>
-            <div className="rounded-xl bg-muted/40 px-3 py-2 text-xs text-foreground">{selectedCode ? (isThai ? `กำลังดู Resume ของรหัส ${selectedCode}` : `Viewing resume for ${selectedCode}`) : (isThai ? 'เลือกรหัสนักศึกษาเพื่อดู Resume' : 'Select a student code to view a resume')}</div>
+            <div className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-foreground">{selectedCode ? (isThai ? `กำลังดู Resume ของรหัส ${selectedCode}` : `Viewing resume for ${selectedCode}`) : (isThai ? 'เลือกรหัสนักศึกษาเพื่อดู Resume' : 'Select a student code to view a resume')}</div>
           </div>
         </StaffPanel>
       </div>
 
-      <div className="rounded-2xl border border-dashed border-primary/25 bg-primary/5 p-5 text-sm leading-6 text-muted-foreground">
+      <div className="rounded-lg border border-border bg-muted/50 p-5 text-sm leading-6 text-muted-foreground">
         <DashboardBadge tone="warning" label={isThai ? 'ข้อจำกัดขอบเขต' : 'Scope limitation'} />
         <p className="mt-3">
           {isThai

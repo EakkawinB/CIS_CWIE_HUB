@@ -139,6 +139,14 @@ export const enumFormatters: EnumRegistry = {
       uploaded: { en: 'Uploaded', th: 'อัปโหลดแล้ว' },
       verified: { en: 'Verified', th: 'ยืนยันแล้ว' },
       active: { en: 'Active', th: 'ใช้งานอยู่' },
+      submitted: { en: 'Submitted', th: 'ส่งแล้ว' },
+    },
+    fallback: identityFallback,
+  },
+  documentType: {
+    values: {
+      resume: { en: 'Resume', th: 'Resume' },
+      transcript: { en: 'Transcript', th: 'Transcript' },
     },
     fallback: identityFallback,
   },

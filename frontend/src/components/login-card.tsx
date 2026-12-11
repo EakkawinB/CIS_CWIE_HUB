@@ -301,10 +301,7 @@ export function LoginCard() {
         onBackToLogin={handleBackToLogin}
       />
 
-      <motion.div
-        initial={{ opacity: 0, y: 20, filter: 'blur(6px)' }}
-        animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-        transition={{ duration: 0.6 }}
+      <div
         className="w-full max-w-md rounded-2xl border border-border bg-card p-7 shadow-lg md:p-9"
       >
         {/* Back to Home Link */}
@@ -423,10 +420,7 @@ export function LoginCard() {
 
         {/* Form */}
         <div className="mt-8">
-          <motion.form
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.3 }}
+          <form
             onSubmit={handleSendOTP}
             data-login-form
           >
@@ -453,7 +447,7 @@ export function LoginCard() {
             >
               {isSendingOtp ? (
                 <>
-                  <LoadingIndicator size="sm" tone="primary" />
+                  <LoadingIndicator size="sm" tone="primary" className="text-primary-foreground" />
                   {t.login.connecting}
                 </>
               ) : (
@@ -463,7 +457,7 @@ export function LoginCard() {
                 </>
               )}
             </button>
-          </motion.form>
+          </form>
         </div>
 
         {/* Divider */}
@@ -503,7 +497,7 @@ export function LoginCard() {
         </p>
         </>
         )}
-      </motion.div>
+      </div>
     </>
   )
 }

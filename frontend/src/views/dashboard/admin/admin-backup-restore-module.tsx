@@ -16,6 +16,7 @@ import {
   DashboardButton,
   DashboardDialog,
   LoadingState,
+  dashboardToast,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
@@ -79,7 +80,8 @@ export function AdminBackupRestoreModule() {
         setItems(response.items)
         const latest = response.items[0]
         if (latest?.status === 'completed') {
-          setFeedback(isThai ? 'สำรองข้อมูลเสร็จสมบูรณ์' : 'Backup completed.')
+          setFeedback(null)
+          dashboardToast(isThai ? 'สำรองข้อมูลเสร็จสมบูรณ์' : 'Backup completed.')
           return
         }
         if (latest?.status === 'failed') {
@@ -107,7 +109,7 @@ export function AdminBackupRestoreModule() {
       anchor.click()
       anchor.remove()
       URL.revokeObjectURL(url)
-      setFeedback(isThai ? `ดาวน์โหลด ${formatArtifact(artifact, language)} สำเร็จ` : `${formatArtifact(artifact, language)} downloaded.`)
+      dashboardToast(isThai ? `ดาวน์โหลด ${formatArtifact(artifact, language)} สำเร็จ` : `${formatArtifact(artifact, language)} downloaded.`)
     } catch (requestError) {
       setFeedback(getB5ErrorMessage(requestError, language))
     }
@@ -156,14 +158,14 @@ export function AdminBackupRestoreModule() {
         }
       />
 
-      {error ? <div role="alert" className="rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
-      {feedback ? <div role="status" aria-live="polite" className="rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">{feedback}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{error}</div> : null}
+      {feedback ? <div role="status" aria-live="polite" className="rounded-lg border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-primary">{feedback}</div> : null}
 
       <section className="grid gap-4 md:grid-cols-3">
         {statusCards.map((card) => {
           const Icon = card.icon
           return (
-            <div key={card.title} className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+            <div key={card.title} className="rounded-lg border border-border bg-card p-5">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-semibold text-muted-foreground">{card.title}</p>
                 <Icon className="size-4 text-primary" />
@@ -189,11 +191,11 @@ export function AdminBackupRestoreModule() {
             className="min-h-[16rem]"
           />
         ) : items.length === 0 && !error ? (
-          <AdminEmptyModule compact title={isThai ? 'ยังไม่มีชุดสำรองข้อมูล' : 'No backup snapshots'} description={isThai ? 'สร้าง snapshot จาก test/runtime จริงเพื่อดาวน์โหลด artifact' : 'Create a snapshot against the real runtime to download artifacts.'} />
+          <AdminEmptyModule compact title={isThai ? 'ยังไม่มีชุดสำรองข้อมูล' : 'No backup snapshots'} description={isThai ? 'กด “สร้างชุดสำรอง” แล้วดาวน์โหลดไฟล์ได้จากรายการนี้' : 'Create a backup, then download its files from this list.'} />
         ) : (
           <div className="space-y-4">
             {items.map((item) => (
-              <article key={item.backup_id} className="rounded-2xl border border-border bg-background p-4">
+              <article key={item.backup_id} className="rounded-lg border border-border bg-background p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">

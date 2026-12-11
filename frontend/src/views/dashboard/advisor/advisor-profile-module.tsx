@@ -9,6 +9,7 @@ import {
   UserRound,
 } from 'lucide-react'
 
+import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
 import type { AdvisorProfileResponseDto } from '@/src/services/api'
 
@@ -17,6 +18,8 @@ import {
   AdvisorPanel,
   AdvisorPanelTitle,
 } from './advisor-module-primitives'
+
+const formatRole = createEnumFormatter('adminRole')
 
 export function AdvisorProfileModule({
   profile,
@@ -42,12 +45,12 @@ export function AdvisorProfileModule({
 
       <AdvisorPanel>
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <span className="grid size-20 shrink-0 place-items-center rounded-2xl bg-primary font-display text-2xl font-bold text-primary-foreground shadow-lg shadow-primary/15">
+          <span className="grid size-20 shrink-0 place-items-center rounded-lg bg-primary font-display text-2xl font-bold text-primary-foreground shadow-lg shadow-primary/15">
             {(profile.first_name?.[0] || authEmail[0] || 'A').toUpperCase()}
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold uppercase tracking-[0.1em] text-primary ring-1 ring-primary/15">
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary ring-1 ring-primary/15">
                 {isThai ? 'อาจารย์ที่ปรึกษา' : 'Advisor'}
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-700 ring-1 ring-emerald-600/15 dark:text-emerald-300">
@@ -82,18 +85,18 @@ export function AdvisorProfileModule({
             {
               icon: UserRound,
               label: isThai ? 'บทบาท' : 'Role',
-              value: 'advisor',
+              value: formatRole('advisor', language),
             },
           ].map((field) => {
             const Icon = field.icon
             return (
               <div
                 key={field.label}
-                className="flex items-start gap-3 rounded-xl bg-muted/45 p-4"
+                className="flex items-start gap-3 rounded-lg bg-muted/45 p-4"
               >
                 <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
                 <div className="min-w-0">
-                  <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {field.label}
                   </p>
                   <p className="mt-1 break-words font-mono text-xs font-semibold text-foreground">
@@ -116,7 +119,7 @@ export function AdvisorProfileModule({
                 : 'Office, research specialty, and sign-in history details are not available.'
             }
           />
-          <div className="rounded-xl border border-dashed border-primary/25 bg-primary/5 p-4 text-sm leading-6 text-muted-foreground">
+          <div className="rounded-lg border border-border bg-muted/50 p-4 text-sm leading-6 text-muted-foreground">
             {isThai
               ? 'ข้อมูลเพิ่มเติม เช่น ห้องทำงาน ความเชี่ยวชาญ หรือประวัติการเข้าสู่ระบบ จะแสดงเมื่อมีข้อมูลให้ตรวจสอบ'
               : 'Office, research specialty, and sign-in history details will appear when available.'}

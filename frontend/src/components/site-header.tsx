@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { Bell, Menu, Moon, Sun, X } from 'lucide-react'
+import { Menu, Moon, Sun, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
@@ -34,7 +34,6 @@ export function SiteHeader() {
   }, [menuOpen])
 
   const links = [
-    { href: '#announcements', label: t.nav.announcements },
     { href: '#eligibility', label: t.nav.eligibility },
     { href: '#workflow', label: t.nav.workflow },
     { href: '#faq', label: t.nav.faq },
@@ -94,14 +93,6 @@ export function SiteHeader() {
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
           >
             {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </button>
-
-          {/* Notifications */}
-          <button
-            className="rounded-lg p-2 transition-colors hover:bg-accent"
-            aria-label="Notifications"
-          >
-            <Bell className="size-4" />
           </button>
 
           {/* Status */}

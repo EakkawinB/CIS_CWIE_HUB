@@ -466,7 +466,7 @@ export function OTPVerificationModal({
                 >
                   {isVerifying ? (
                     <>
-                      <LoadingIndicator size="sm" tone="primary" />
+                      <LoadingIndicator size="sm" tone="primary" className="text-primary-foreground" />
                       {tModal.verifying}
                     </>
                   ) : (

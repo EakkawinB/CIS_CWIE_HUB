@@ -2,7 +2,15 @@
 
 import { ArrowRight, BriefcaseBusiness, CheckCircle2, FileCheck2, FileText, GraduationCap, UserRound } from 'lucide-react'
 
-import { DashboardBadge, DashboardButton, DashboardPanel, DashboardPanelTitle } from '@/components/dashboard/dashboard-primitives'
+import {
+  DashboardBadge,
+  DashboardButton,
+  DashboardPanel,
+  DashboardPanelTitle,
+  DashboardList,
+  DashboardModuleHeader,
+  DashboardStats,
+} from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
 import type { DocumentResponseDto, ResumeResponseDto, StudentAdvisorDto, StudentProfileResponseDto } from '@/src/services/api'
@@ -11,6 +19,7 @@ import type { CompanyBrowse } from '@/src/types/company'
 import type { StudentTab } from './student-types'
 
 const formatDocumentStatus = createEnumFormatter('documentStatus')
+const formatDocumentType = createEnumFormatter('documentType')
 
 export function StudentDashboardOverview({ profile, documents, resume, advisor, companies, onNavigate }: { profile: StudentProfileResponseDto; documents: DocumentResponseDto[]; resume: ResumeResponseDto | null; advisor: StudentAdvisorDto; companies: CompanyBrowse[]; onNavigate: (tab: StudentTab) => void }) {
   const { language } = useLanguage(); const isThai = language === 'th'
@@ -19,9 +28,85 @@ export function StudentDashboardOverview({ profile, documents, resume, advisor, 
   const profileCompletion = Math.round((profileFields.filter((value)=>value!==null&&value!==undefined&&value!=='').length/profileFields.length)*100)
   const openPositions = companies.flatMap((company)=>company.positions.map((position)=>({...position,companyName:company.company_name})))
   const readiness=[{icon:UserRound,title:isThai?'ข้อมูลนักศึกษา':'Student profile',value:`${profileCompletion}%`,detail:isThai?'จากข้อมูลโปรไฟล์ที่กรอกไว้':'Based on your completed profile details',complete:profileCompletion===100},{icon:FileCheck2,title:'Resume',value:resume?formatDocumentStatus(resume.status,language):(isThai?'ยังไม่มี':'Not uploaded'),detail:resume?.uploaded_at?(isThai?'บันทึกล่าสุด':'Last updated'):(isThai?'ยังไม่พบ Resume':'No resume found'),complete:Boolean(resume)},{icon:GraduationCap,title:isThai?'อาจารย์ที่ปรึกษา':'Advisor',value:advisor.advisor_name||(isThai?'ยังไม่มีข้อมูล':'Not assigned'),detail:isThai?'อาจารย์ที่ปรึกษาของคุณ':'Your assigned advisor',complete:Boolean(advisor.advisor_name)}]
-  return <div id="student-dashboard-overview" className="space-y-6">
-    <section className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8"><div className="relative flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between"><div><DashboardBadge tone="primary" label={isThai?'พื้นที่นักศึกษา':'Student workspace'}/><h2 className="mt-5 max-w-3xl font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">{displayName||(isThai?'สวัสดี':'Welcome')}</h2><p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">{isThai?'ติดตามความพร้อมของเอกสาร ที่ปรึกษา และโอกาสฝึกงาน':'Track document readiness, your advisor, and available internship opportunities.'}</p><div className="mt-6 flex flex-wrap gap-2"><span className="rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-muted-foreground">{profile.student_id||(isThai?'ไม่มีรหัสนักศึกษา':'No student ID')}</span><span className="rounded-full bg-muted px-3 py-1.5 text-xs font-semibold text-muted-foreground">{profile.major||(isThai?'ไม่ระบุสาขา':'Major not specified')}</span>{profile.gpax!==null?<span className="rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">GPAX {profile.gpax}</span>:null}</div></div><div className="grid min-w-0 gap-3 sm:grid-cols-3 lg:w-[30rem]">{[{label:isThai?'ความครบถ้วนโปรไฟล์':'Profile completion',value:`${profileCompletion}%`},{label:isThai?'เอกสาร':'Documents',value:documents.length},{label:isThai?'ตำแหน่งที่เปิด':'Open positions',value:openPositions.length}].map((metric)=><div key={metric.label} className="rounded-2xl border border-border bg-background p-4"><p className="text-xs font-semibold text-muted-foreground">{metric.label}</p><p className="mt-2 font-display text-3xl font-bold text-foreground">{metric.value}</p></div>)}</div></div></section>
-    <DashboardPanel><DashboardPanelTitle title={isThai?'ความพร้อมก่อนเริ่มหลักสูตร':'CWIE readiness'} description={isThai?'สถานะจากข้อมูลนักศึกษา เอกสาร และที่ปรึกษาเท่านั้น':'Only student, document, and advisor records are included.'}/><div className="grid gap-4 md:grid-cols-3">{readiness.map((item)=>{const Icon=item.icon;return <div key={item.title} className="rounded-2xl border border-border bg-muted/25 p-4"><div className="flex items-start justify-between gap-4"><span className={`grid size-10 place-items-center rounded-xl ${item.complete?'bg-primary text-primary-foreground':'bg-card text-muted-foreground ring-1 ring-border'}`}><Icon className="size-4"/></span>{item.complete?<CheckCircle2 className="size-4 text-success"/>:null}</div><p className="mt-4 text-sm font-bold text-foreground">{item.title}</p><p className="mt-1 break-words font-semibold text-primary">{item.value}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.detail}</p></div>})}</div></DashboardPanel>
-    <section className="grid gap-5 xl:grid-cols-3"><DashboardPanel><DashboardPanelTitle title={isThai?'สถานะเอกสาร':'Document status'} action={<DashboardButton type="button" variant="ghost" size="sm" onClick={()=>onNavigate('documents')}>{isThai?'ดูทั้งหมด':'View all'}<ArrowRight className="size-4"/></DashboardButton>}/><div className="space-y-3">{documents.length===0?<p className="text-sm text-muted-foreground">{isThai?'ยังไม่มีเอกสารในบัญชีของคุณ':'No documents are available for your account.'}</p>:documents.slice(0,4).map((document)=><div key={document.id} className="flex items-center justify-between gap-3 border-b border-border pb-3 last:border-0"><div className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-primary"/><span className="truncate text-sm font-medium text-foreground">{document.document_type||(isThai?'เอกสาร':'Document')}</span></div><DashboardBadge tone="neutral" label={formatDocumentStatus(document.status,language)}/></div>)}</div></DashboardPanel><DashboardPanel><DashboardPanelTitle title={isThai?'อาจารย์ที่ปรึกษา':'Advisor'}/><div className="rounded-2xl bg-muted/35 p-4"><span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary"><GraduationCap className="size-5"/></span><p className="mt-4 text-sm font-bold text-foreground">{advisor.advisor_name||(isThai?'ยังไม่มีข้อมูลที่ปรึกษา':'No advisor assigned')}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{isThai?'อาจารย์ที่ปรึกษาของคุณ':'Your assigned advisor.'}</p></div></DashboardPanel><DashboardPanel><DashboardPanelTitle title={isThai?'โอกาสฝึกงานที่เปิด':'Open opportunities'} action={<DashboardButton type="button" variant="ghost" size="sm" onClick={()=>onNavigate('companies')}>{isThai?'ดูทั้งหมด':'View all'}<ArrowRight className="size-4"/></DashboardButton>}/><div className="space-y-3">{openPositions.length===0?<p className="text-sm text-muted-foreground">{isThai?'ยังไม่มีตำแหน่งที่เปิดอยู่':'No open positions right now.'}</p>:openPositions.slice(0,4).map((position)=><div key={position.position_id} className="flex gap-3"><BriefcaseBusiness className="mt-0.5 size-4 shrink-0 text-primary"/><div className="min-w-0"><p className="truncate text-sm font-semibold text-foreground">{position.position_name}</p><p className="truncate text-xs text-muted-foreground">{position.companyName}</p></div></div>)}</div></DashboardPanel></section>
-  </div>
+  const meta = [
+    profile.student_id || (isThai ? 'ไม่มีรหัสนักศึกษา' : 'No student ID'),
+    profile.major || (isThai ? 'ไม่ระบุสาขา' : 'Major not specified'),
+    profile.gpax !== null ? `GPAX ${profile.gpax}` : null,
+  ].filter(Boolean)
+  const readinessTargets: (StudentTab | null)[] = ['profile', 'documents', null]
+
+  return (
+    <div id="student-dashboard-overview" className="space-y-6">
+      <DashboardModuleHeader
+        title={displayName || (isThai ? 'สวัสดี' : 'Welcome')}
+        description={meta.join(' · ')}
+      />
+
+      <DashboardStats
+        items={[
+          { label: isThai ? 'ความครบถ้วนโปรไฟล์' : 'Profile completion', value: `${profileCompletion}%` },
+          { label: isThai ? 'เอกสาร' : 'Documents', value: documents.length, onClick: () => onNavigate('documents') },
+          { label: isThai ? 'ตำแหน่งที่เปิด' : 'Open positions', value: openPositions.length, onClick: () => onNavigate('companies') },
+        ]}
+      />
+
+      <DashboardPanel>
+        <DashboardPanelTitle
+          title={isThai ? 'ความพร้อมก่อนเริ่มหลักสูตร' : 'CWIE readiness'}
+          description={isThai ? 'สถานะจากข้อมูลนักศึกษา เอกสาร และที่ปรึกษาเท่านั้น' : 'Only student, document, and advisor records are included.'}
+        />
+        <DashboardList
+          items={readiness.map((item, index) => {
+            const target = readinessTargets[index]
+            return {
+              title: item.title,
+              detail: item.detail,
+              value: item.value,
+              icon: item.complete ? CheckCircle2 : item.icon,
+              iconClassName: item.complete ? 'text-success' : undefined,
+              onClick: target ? () => onNavigate(target) : undefined,
+            }
+          })}
+        />
+      </DashboardPanel>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <DashboardPanel>
+          <DashboardPanelTitle
+            title={isThai ? 'สถานะเอกสาร' : 'Document status'}
+            action={<DashboardButton variant="ghost" size="sm" onClick={() => onNavigate('documents')}>{isThai ? 'ดูทั้งหมด' : 'View all'}<ArrowRight className="size-4" /></DashboardButton>}
+          />
+          {documents.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{isThai ? 'ยังไม่มีเอกสารในบัญชีของคุณ' : 'No documents are available for your account.'}</p>
+          ) : (
+            <DashboardList
+              items={documents.slice(0, 4).map((document) => ({
+                title: document.document_type ? formatDocumentType(document.document_type, language) : isThai ? 'เอกสาร' : 'Document',
+                icon: FileText,
+                value: <DashboardBadge tone="neutral" label={formatDocumentStatus(document.status, language)} />,
+              }))}
+            />
+          )}
+        </DashboardPanel>
+
+        <DashboardPanel>
+          <DashboardPanelTitle
+            title={isThai ? 'โอกาสฝึกงานที่เปิด' : 'Open opportunities'}
+            action={<DashboardButton variant="ghost" size="sm" onClick={() => onNavigate('companies')}>{isThai ? 'ดูทั้งหมด' : 'View all'}<ArrowRight className="size-4" /></DashboardButton>}
+          />
+          {openPositions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{isThai ? 'ยังไม่มีตำแหน่งที่เปิดอยู่' : 'No open positions right now.'}</p>
+          ) : (
+            <DashboardList
+              items={openPositions.slice(0, 4).map((position) => ({
+                title: position.position_name,
+                detail: position.companyName,
+                icon: BriefcaseBusiness,
+              }))}
+            />
+          )}
+        </DashboardPanel>
+      </div>
+    </div>
+  )
 }

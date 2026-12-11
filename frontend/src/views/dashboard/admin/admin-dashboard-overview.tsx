@@ -1,7 +1,6 @@
 'use client'
 
 import {
-  ArrowUpRight,
   Bell,
   Building2,
   FileCheck2,
@@ -12,11 +11,13 @@ import {
 } from 'lucide-react'
 
 import {
-  DashboardBadge,
   DashboardButton,
   DashboardPanel,
   DashboardPanelTitle,
   formatNumber,
+  DashboardList,
+  DashboardModuleHeader,
+  DashboardStats,
 } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 import type { StatisticsOverviewDto } from '@/src/services/api'
@@ -72,109 +73,41 @@ export function AdminDashboardOverview({
 
   return (
     <div id="admin-dashboard-overview" className="space-y-6">
-      <section className="relative overflow-hidden rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8">
-        <div className="relative flex flex-col gap-7 xl:flex-row xl:items-end xl:justify-between">
-          <div className="max-w-3xl">
-            <DashboardBadge tone="primary" label={isThai ? 'พื้นที่ผู้ดูแลระบบ' : 'Administration workspace'} />
-            <h2 className="mt-5 font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-              {isThai
-                ? 'ระบบบริหารโครงสร้างพื้นฐาน CWIE Hub'
-                : 'CWIE Hub System Infrastructure Control'}
-            </h2>
-            <p className="mt-3 max-w-2xl text-sm leading-7 text-muted-foreground">
-              {isThai
-                ? 'ภาพรวมสำหรับผู้ดูแลระบบ โดยแสดงสถิติและงานที่ต้องดำเนินการ'
-                : 'Administration overview with key metrics and actionable work.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2.5">
-            <DashboardButton
-              type="button"
-              variant="primary"
-              size="lg"
-              onClick={() => onNavigate('users')}
-            >
+      <DashboardModuleHeader
+        title={isThai ? 'ระบบบริหารโครงสร้างพื้นฐาน CWIE Hub' : 'CWIE Hub System Infrastructure Control'}
+        description={isThai ? 'ภาพรวมสำหรับผู้ดูแลระบบ โดยแสดงสถิติและงานที่ต้องดำเนินการ' : 'Administration overview with key metrics and actionable work.'}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <DashboardButton size="lg" onClick={() => onNavigate('users')}>
               <ShieldCheck className="size-4" />
               {isThai ? 'จัดการผู้ใช้' : 'Manage access'}
             </DashboardButton>
-            <DashboardButton
-              type="button"
-              variant="outline"
-              size="lg"
-              onClick={() => onNavigate('announcements')}
-            >
+            <DashboardButton variant="outline" size="lg" onClick={() => onNavigate('announcements')}>
               <Bell className="size-4" />
               {isThai ? 'ประกาศระบบ' : 'Broadcast'}
             </DashboardButton>
           </div>
-        </div>
-      </section>
+        }
+      />
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((metric) => {
-          const Icon = metric.icon
-          return (
-            <DashboardButton
-              key={metric.label}
-              type="button"
-              variant="ghost"
-              size="lg"
-              onClick={() => onNavigate(metric.tab)}
-              className="h-auto justify-start rounded-2xl border border-border bg-card p-5 text-left shadow-sm hover:border-primary/25 hover:bg-card"
-            >
-              <div className="flex w-full items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                    {metric.label}
-                  </p>
-                  <p className="mt-2 font-display text-3xl font-bold tracking-tight text-foreground">
-                    {metric.value}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{metric.detail}</p>
-                </div>
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-                  <Icon className="size-5" />
-                </span>
-              </div>
-            </DashboardButton>
-          )
-        })}
-      </section>
+      <DashboardStats
+        items={metrics.map((metric) => ({
+          label: metric.label,
+          value: metric.value,
+          detail: metric.detail,
+          onClick: metric.tab === 'dashboard' ? undefined : () => onNavigate(metric.tab),
+        }))}
+      />
 
       <DashboardPanel>
-        <DashboardPanelTitle
-          title={isThai ? 'คิวงานผู้ดูแลระบบ' : 'Administration queues'}
-          description={
-            isThai
-              ? 'จำนวนงานในแต่ละหมวดของผู้ดูแลระบบ'
-              : 'Number of items in each administration queue.'
-          }
-          action={<ArrowUpRight className="size-5 text-primary" />}
+        <DashboardPanelTitle title={isThai ? 'คิวงานผู้ดูแลระบบ' : 'Administration queues'} />
+        <DashboardList
+          items={[
+            { icon: Users, title: isThai ? 'บัญชีผู้ใช้' : 'User accounts', value: summary.users, onClick: () => onNavigate('users') },
+            { icon: Megaphone, title: isThai ? 'ประกาศ' : 'Announcements', value: summary.announcements, onClick: () => onNavigate('announcements') },
+            { icon: ShieldCheck, title: isThai ? 'เหตุการณ์ตรวจสอบ' : 'Audit events', value: summary.auditLogs, onClick: () => onNavigate('audit-logs') },
+          ]}
         />
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            { label: isThai ? 'บัญชีผู้ใช้' : 'User accounts', value: summary.users, tab: 'users' as AdminTab },
-            { label: isThai ? 'ประกาศ' : 'Announcements', value: summary.announcements, tab: 'announcements' as AdminTab },
-            { label: isThai ? 'เหตุการณ์ตรวจสอบ' : 'Audit events', value: summary.auditLogs, tab: 'audit-logs' as AdminTab },
-          ].map((item) => (
-            <DashboardButton
-              key={item.label}
-              type="button"
-              variant="ghost"
-              size="lg"
-              onClick={() => onNavigate(item.tab)}
-              className="h-auto justify-start rounded-2xl border border-border bg-background p-5 text-left hover:border-primary/25 hover:bg-primary/5"
-            >
-              <p className="text-xs font-semibold text-muted-foreground">{item.label}</p>
-              <p className="mt-2 font-display text-3xl font-bold text-foreground">{item.value}</p>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-primary">
-                {isThai ? 'เปิดโมดูล' : 'Open module'}
-                <ArrowUpRight className="size-3.5" />
-              </span>
-            </DashboardButton>
-          ))}
-        </div>
       </DashboardPanel>
     </div>
   )
