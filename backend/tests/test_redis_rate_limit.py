@@ -212,6 +212,31 @@ class AuthRateLimitTests(unittest.TestCase):
         )
         self.assertIn("Retry-After", limited.headers)
 
+    def test_verify_otp_email_limit_is_per_client_ip(self):
+        """S3: one IP burning the email limiter must not block another IP."""
+        fake = FakeRedis()
+        attacker = TestClient(self.app, client=("203.0.113.9", 5000))
+        owner = TestClient(self.app, client=("198.51.100.7", 5000))
+        body = {"email": "student@example.com", "otp": "000000"}
+        with (
+            patch("app.core.rate_limit.get_redis", new=AsyncMock(return_value=fake)),
+            patch.object(
+                auth_router,
+                "_VERIFY_OTP_EMAIL_LIMITER",
+                RedisFixedWindowLimiter(2, 900, "test:verify-email-ip"),
+            ),
+            patch.object(auth_router, "get_lock_ttl", new=AsyncMock(return_value=0)) as lock,
+            patch.object(auth_router, "_lookup_role", return_value=("student", "65010001")),
+            patch.object(auth_router, "verify_otp", new=AsyncMock(return_value=False)) as verify,
+        ):
+            for _ in range(2):
+                self.assertEqual(attacker.post("/auth/verify-otp", json=body).status_code, 400)
+            self.assertEqual(attacker.post("/auth/verify-otp", json=body).status_code, 429)
+            self.assertEqual(owner.post("/auth/verify-otp", json=body).status_code, 400)
+
+        lock.assert_any_await("student@example.com", "198.51.100.7")
+        self.assertEqual(verify.await_args.kwargs["client_ip"], "198.51.100.7")
+
     def test_verify_otp_ip_limit_returns_429(self):
         fake = FakeRedis()
         with (

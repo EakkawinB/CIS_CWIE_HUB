@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_role
@@ -23,10 +23,13 @@ router = APIRouter(tags=["Advisor Assignments"])
     response_model=list[EligibleStudentResponse],
 )
 def get_eligible_students(
+    include_assigned: bool = Query(default=False),
     current_user: dict = Depends(require_role("staff")),
     db: Session = Depends(get_db),
 ):
-    return advisor_assignment_service.list_eligible_students(db, current_user)
+    return advisor_assignment_service.list_eligible_students(
+        db, current_user, include_assigned=include_assigned
+    )
 
 
 @router.get(

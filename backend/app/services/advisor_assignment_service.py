@@ -108,20 +108,27 @@ def _to_assignment_response(
 def list_eligible_students(
     db: Session,
     current_user: dict,
+    include_assigned: bool = False,
 ) -> list[EligibleStudentResponse]:
+    """Placed students. By default only those still waiting for an advisor.
+
+    ``include_assigned=True`` also returns students that already have an
+    advisor (needed by the examination form, which applies to every placed
+    internship).
+    """
     _get_staff_for_user(db, current_user)
-    assigned_student_ids = db.query(AdvisorStudentAssignment.student_id)
-    internships = (
+    query = (
         _internship_query(db)
         .join(Internship.application)
         .filter(
             StudentApplication.status == "accepted",
             Internship.status == "placed",
-            ~Internship.student_id.in_(assigned_student_ids),
         )
-        .order_by(Internship.student_id)
-        .all()
     )
+    if not include_assigned:
+        assigned_student_ids = db.query(AdvisorStudentAssignment.student_id)
+        query = query.filter(~Internship.student_id.in_(assigned_student_ids))
+    internships = query.order_by(Internship.student_id).all()
     return [_to_eligible_student(item) for item in internships]
 
 

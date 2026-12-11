@@ -259,6 +259,7 @@ def create_student_timesheet(
             Timesheet.internship_id == internship.internship_id,
             Timesheet.week_start_date <= data.week_end_date,
             Timesheet.week_end_date >= data.week_start_date,
+            Timesheet.status != "rejected",
         )
         .first()
     )
@@ -268,16 +269,37 @@ def create_student_timesheet(
             detail="Timesheet week overlaps an existing entry",
         )
 
-    row = Timesheet(
-        student_id=student.id,
-        internship_id=internship.internship_id,
-        week_start_date=data.week_start_date,
-        week_end_date=data.week_end_date,
-        total_hours=data.total_hours,
-        description=data.description,
-        status="pending",
+    # A rejected week is resubmitted in place (same row) so the unique
+    # (internship, week_start_date) constraint is not violated.
+    row = (
+        db.query(Timesheet)
+        .filter(
+            Timesheet.internship_id == internship.internship_id,
+            Timesheet.week_start_date == data.week_start_date,
+            Timesheet.status == "rejected",
+        )
+        .with_for_update()
+        .first()
     )
-    db.add(row)
+    if row is not None:
+        row.week_end_date = data.week_end_date
+        row.total_hours = data.total_hours
+        row.description = data.description
+        row.status = "pending"
+        row.review_note = None
+        row.reviewed_by = None
+        row.reviewed_at = None
+    else:
+        row = Timesheet(
+            student_id=student.id,
+            internship_id=internship.internship_id,
+            week_start_date=data.week_start_date,
+            week_end_date=data.week_end_date,
+            total_hours=data.total_hours,
+            description=data.description,
+            status="pending",
+        )
+        db.add(row)
     try:
         db.commit()
     except IntegrityError:

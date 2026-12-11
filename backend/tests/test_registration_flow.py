@@ -192,8 +192,18 @@ class RegistrationFlowTests(unittest.TestCase):
             gpax=3.1,
             **STUDENT_YEAR_KWARGS,
         )
+        taken_student = Student(
+            id=6,
+            student_id="65010006",
+            email="taken@example.com",
+            first_name="Taken",
+            last_name="Email",
+            gpax=3.0,
+            **STUDENT_YEAR_KWARGS,
+        )
         db.add_all(
             [
+                taken_student,
                 staff_user,
                 staff,
                 taken,
@@ -215,7 +225,10 @@ class RegistrationFlowTests(unittest.TestCase):
         )
         return {"Authorization": f"Bearer {token}"}
 
-    def _form(self, student_code="65010001", email="new1@example.com"):
+    def _form(self, student_code="65010001", email=None):
+        if email is None:
+            # Registration email must match the email on the student record.
+            email = f"student{int(student_code[-2:])}@example.com"
         return {
             "student_code": student_code,
             "full_name": "Test Student",
@@ -266,7 +279,7 @@ class RegistrationFlowTests(unittest.TestCase):
 
     def test_gpax_below_threshold_is_forbidden(self):
         response, upload = self._create_request(
-            self._form(student_code="65010002", email="low@example.com")
+            self._form(student_code="65010002")
         )
 
         self.assertEqual(response.status_code, 403, response.text)
@@ -276,7 +289,7 @@ class RegistrationFlowTests(unittest.TestCase):
 
     def test_null_gpax_is_forbidden(self):
         response, upload = self._create_request(
-            self._form(student_code="65010003", email="nogpax@example.com")
+            self._form(student_code="65010003")
         )
 
         self.assertEqual(response.status_code, 403, response.text)
@@ -296,9 +309,37 @@ class RegistrationFlowTests(unittest.TestCase):
         upload.assert_called_once()
         self.delete_mock.assert_called_once()
 
+    def test_email_not_matching_student_record_is_rejected(self):
+        """S4: outsider cannot register someone else's student code."""
+        response, upload = self._create_request(
+            self._form(email="attacker@example.com")
+        )
+        self.assertEqual(response.status_code, 404, response.text)
+        db = self.SessionLocal()
+        self.assertEqual(db.query(RegistrationRequest).count(), 0)
+        db.close()
+        self.delete_mock.assert_called_once()
+
+    def test_email_match_ignores_case_and_whitespace(self):
+        response, _ = self._create_request(
+            self._form(email="  Student1@Example.COM ")
+        )
+        self.assertEqual(response.status_code, 201, response.text)
+
+    def test_unknown_code_and_wrong_email_are_indistinguishable(self):
+        """S5: no enumeration of student codes or GPAX via status codes."""
+        unknown, _ = self._create_request(
+            self._form(student_code="99999999", email="x@example.com")
+        )
+        wrong_email_low_gpax, _ = self._create_request(
+            self._form(student_code="65010002", email="x@example.com")
+        )
+        self.assertEqual(unknown.status_code, wrong_email_low_gpax.status_code)
+        self.assertEqual(unknown.json(), wrong_email_low_gpax.json())
+
     def test_existing_user_email_is_409(self):
         response, upload = self._create_request(
-            self._form(email="taken@example.com")
+            self._form(student_code="65010006", email="taken@example.com")
         )
 
         self.assertEqual(response.status_code, 409, response.text)
@@ -306,13 +347,15 @@ class RegistrationFlowTests(unittest.TestCase):
         self.delete_mock.assert_called_once()
 
     def test_pending_email_is_409(self):
-        first, _ = self._create_request(
-            self._form(email="shared@example.com")
-        )
+        db = self.SessionLocal()
+        db.get(Student, 4).email = "student1@example.com"
+        db.commit()
+        db.close()
+        first, _ = self._create_request()
         self.assertEqual(first.status_code, 201, first.text)
 
         second, upload = self._create_request(
-            self._form(student_code="65010004", email="shared@example.com")
+            self._form(student_code="65010004", email="student1@example.com")
         )
 
         self.assertEqual(second.status_code, 409, second.text)
@@ -328,7 +371,7 @@ class RegistrationFlowTests(unittest.TestCase):
         self.assertEqual(first.status_code, 201, first.text)
 
         second, upload = self._create_request(
-            self._form(email="another@example.com")
+            self._form()
         )
 
         self.assertEqual(second.status_code, 409, second.text)
@@ -425,20 +468,16 @@ class RegistrationFlowTests(unittest.TestCase):
             self.assertEqual(first.status_code, 201, first.text)
 
             second, _ = self._create_request(
-                self._form(email="second@example.com")
+                self._form()
             )
 
         self.assertEqual(second.status_code, 429, second.text)
         self.assertEqual(second.headers.get("Retry-After"), "600")
 
     def test_pagination_keeps_array_and_defaults_to_all(self):
-        for code, email in (
-            ("65010001", "page1@example.com"),
-            ("65010004", "page4@example.com"),
-            ("65010005", "page5@example.com"),
-        ):
+        for code in ("65010001", "65010004", "65010005"):
             created, _ = self._create_request(
-                self._form(student_code=code, email=email)
+                self._form(student_code=code)
             )
             self.assertEqual(created.status_code, 201, created.text)
 
@@ -495,7 +534,7 @@ class RegistrationFlowTests(unittest.TestCase):
         user = db.get(User, request.user_id)
         student = db.get(Student, 1)
         self.assertIsNotNone(user)
-        self.assertEqual(user.email, "new1@example.com")
+        self.assertEqual(user.email, "student1@example.com")
         self.assertEqual(user.role, "student")
         self.assertTrue(user.is_active)
         self.assertEqual(student.user_id, user.user_id)
@@ -506,7 +545,7 @@ class RegistrationFlowTests(unittest.TestCase):
         # The OTP login path resolves the new user through users.role and the
         # student row linked by user_id.
         db = self.SessionLocal()
-        resolved = _lookup_role("new1@example.com", db)
+        resolved = _lookup_role("student1@example.com", db)
         db.close()
         self.assertEqual(resolved, ("student", "65010001"))
 
@@ -550,7 +589,7 @@ class RegistrationFlowTests(unittest.TestCase):
         self.assertEqual(approve_after.status_code, 409, approve_after.text)
 
     def test_input_cannot_choose_role_or_password(self):
-        data = self._form(student_code="65010004", email="rolehack@example.com")
+        data = self._form(student_code="65010004")
         data.update({"role": "admin", "password": "chosen-by-client"})
         created, _ = self._create_request(data)
         self.assertEqual(created.status_code, 201, created.text)

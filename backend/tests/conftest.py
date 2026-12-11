@@ -21,3 +21,21 @@ os.environ["EMAIL_TRANSPORT"] = "resend"
 
 # Manual smoke scripts skip under pytest unless explicitly enabled.
 os.environ.setdefault("CWIE_RUN_SMOKE_TESTS", "0")
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _skip_active_account_check(request, monkeypatch):
+    """Most tests mint tokens for users that are not seeded in their DB.
+
+    They bypass the per-request is_active lookup unless the test class sets
+    ``real_account_check = True`` (see tests/test_active_account.py).
+    """
+    if getattr(request.cls, "real_account_check", False):
+        return
+    from app.core import dependencies
+
+    monkeypatch.setattr(dependencies, "_require_active_account", lambda db, payload: None)
+

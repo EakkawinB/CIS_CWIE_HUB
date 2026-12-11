@@ -24,7 +24,7 @@ from app.schemas.admin import (
     RbacMatrixResponse,
     RbacRoleResponse,
 )
-from app.services.otp_service import revoke_otp
+from app.services.otp_service import clear_lockout, revoke_otp
 
 
 def list_users(
@@ -96,6 +96,7 @@ async def reset_user_otp(db: Session, user_id: UUID) -> User:
     user = get_user(db, user_id)
     role = normalize_role(user.role) or user.role
     await revoke_otp(user.email, role)
+    await clear_lockout(user.email)
     return user
 
 

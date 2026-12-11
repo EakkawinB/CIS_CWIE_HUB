@@ -106,10 +106,23 @@ class FakeRedis:
         self.data[key] = [value, self.clock() + seconds]
         return True
 
-    async def delete(self, key):
+    async def delete(self, *keys):
         self._check()
-        self._purge(key)
-        return 1 if self.data.pop(key, None) is not None else 0
+        removed = 0
+        for key in keys:
+            self._purge(key)
+            if self.data.pop(key, None) is not None:
+                removed += 1
+        return removed
+
+    async def scan_iter(self, match=None):
+        import fnmatch
+
+        self._check()
+        for key in list(self.data):
+            self._purge(key)
+            if key in self.data and (match is None or fnmatch.fnmatchcase(key, match)):
+                yield key
 
     async def ping(self):
         self._check()

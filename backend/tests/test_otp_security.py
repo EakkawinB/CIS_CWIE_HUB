@@ -193,6 +193,21 @@ class OtpLockoutTests(unittest.TestCase):
             )
         self.assertEqual(len(self.email.lockout_messages), 1)
 
+    def test_admin_clear_lockout_unlocks_account(self):
+        """S3: reset-otp must lift an active lock, not only revoke the code."""
+        for _ in range(5):
+            try:
+                _run(otp_service.verify_otp("a@example.com", "student", "000000"))
+            except otp_service.OTPLockedError:
+                pass
+        self.assertGreater(_run(otp_service.get_lock_ttl("a@example.com")), 0)
+
+        _run(otp_service.clear_lockout("a@example.com"))
+
+        self.assertEqual(_run(otp_service.get_lock_ttl("a@example.com")), 0)
+        self.assertNotIn("otp:fail:a@example.com", self.fake_redis.data)
+        self.assertNotIn("otp:lock-notified:a@example.com", self.fake_redis.data)
+
     def test_lockout_email_marker_prevents_duplicate(self):
         _run(
             otp_service._send_lockout_notice_once(

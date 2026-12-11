@@ -159,6 +159,7 @@ def create_student_diary(
             WeeklyDiary.internship_id == internship.internship_id,
             WeeklyDiary.week_start_date <= data.week_end_date,
             WeeklyDiary.week_end_date >= data.week_start_date,
+            WeeklyDiary.status != "rejected",
         )
         .first()
     )
@@ -168,17 +169,39 @@ def create_student_diary(
             detail="Diary week overlaps an existing entry",
         )
 
-    row = WeeklyDiary(
-        student_id=student.id,
-        internship_id=internship.internship_id,
-        week_start_date=data.week_start_date,
-        week_end_date=data.week_end_date,
-        work_content=data.work_content,
-        problems=data.problems,
-        total_hours=data.total_hours,
-        status="pending",
+    # A rejected week is resubmitted in place (same row) so the unique
+    # (internship, week_start_date) constraint is not violated.
+    row = (
+        db.query(WeeklyDiary)
+        .filter(
+            WeeklyDiary.internship_id == internship.internship_id,
+            WeeklyDiary.week_start_date == data.week_start_date,
+            WeeklyDiary.status == "rejected",
+        )
+        .with_for_update()
+        .first()
     )
-    db.add(row)
+    if row is not None:
+        row.week_end_date = data.week_end_date
+        row.work_content = data.work_content
+        row.problems = data.problems
+        row.total_hours = data.total_hours
+        row.status = "pending"
+        row.review_note = None
+        row.reviewed_by = None
+        row.reviewed_at = None
+    else:
+        row = WeeklyDiary(
+            student_id=student.id,
+            internship_id=internship.internship_id,
+            week_start_date=data.week_start_date,
+            week_end_date=data.week_end_date,
+            work_content=data.work_content,
+            problems=data.problems,
+            total_hours=data.total_hours,
+            status="pending",
+        )
+        db.add(row)
     try:
         db.commit()
     except IntegrityError:

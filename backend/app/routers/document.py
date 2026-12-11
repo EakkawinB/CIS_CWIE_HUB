@@ -126,8 +126,8 @@ def upload_resume(
     if not student:
         raise HTTPException(status_code=404, detail="ไม่พบข้อมูลนักศึกษา")
 
-    if _find_resume(db, student.id):
-        raise HTTPException(status_code=409, detail="มี Resume อยู่แล้ว")
+    # An existing resume is replaced (new file stored, then old file removed).
+    existing = _find_resume(db, student.id)
 
     extension = Path(file.filename or "").suffix.lower()
     if file.content_type != "application/pdf" or extension != ".pdf":
@@ -167,15 +167,23 @@ def upload_resume(
         )
 
     now = datetime.now(timezone.utc)
-    resume = Document(
-        student_id=student.id,
-        document_type=RESUME_TYPE,
-        file_url=storage_path,
-        status="submitted",
-        uploaded_at=now,
-        updated_at=now
-    )
-    db.add(resume)
+    old_path = existing.file_url if existing is not None else None
+    if existing is not None:
+        resume = existing
+        resume.file_url = storage_path
+        resume.status = "submitted"
+        resume.uploaded_at = now
+        resume.updated_at = now
+    else:
+        resume = Document(
+            student_id=student.id,
+            document_type=RESUME_TYPE,
+            file_url=storage_path,
+            status="submitted",
+            uploaded_at=now,
+            updated_at=now
+        )
+        db.add(resume)
 
     try:
         db.commit()
@@ -193,6 +201,12 @@ def upload_resume(
         except Exception:
             pass
         raise HTTPException(status_code=500, detail="ไม่สามารถบันทึก Resume ได้")
+
+    if old_path and old_path != storage_path:
+        try:
+            delete_file(old_path)
+        except Exception:
+            pass
 
     db.refresh(resume)
     return resume

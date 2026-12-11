@@ -2,18 +2,43 @@ from fastapi import Depends, HTTPException, status, Security
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials, HTTPBasic, HTTPBasicCredentials
 from typing import Dict, Any, Optional, Callable
 
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
 from app.core.rbac import normalize_role, role_has_permission
 from app.core.security import verify_token
+from app.database import get_db
+from app.models.user import User
 
 # Make security optional - don't require auth header
 security = HTTPBearer(auto_error=False)
 
 
+def _require_active_account(db: Session, payload: Dict[str, Any]) -> None:
+    """Reject tokens whose account is missing or suspended (checked in DB)."""
+    email = str(payload.get("email") or "").strip().lower()
+    user = (
+        db.query(User).filter(func.lower(User.email) == email).first()
+        if email
+        else None
+    )
+    if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 def get_current_user(
     credentials: Optional[HTTPAuthorizationCredentials] = Security(security),
+    db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """
     ดึงข้อมูล current user จาก JWT token (required)
+
+    นอกจากตรวจลายเซ็น token แล้ว ยังตรวจใน DB ทุก request ว่าบัญชียังมีอยู่และ
+    is_active (บัญชีที่ถูกระงับต้องใช้ token เดิมไม่ได้ทันที)
     
     Returns:
         Dict: Token payload ที่มี sub, email, role, exp
@@ -37,6 +62,8 @@ def get_current_user(
             detail="Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    _require_active_account(db, payload)
 
     return payload
 

@@ -266,13 +266,17 @@ class AdminCoreTests(unittest.TestCase):
         with patch(
             "app.services.admin_service.revoke_otp",
             new=AsyncMock(return_value=None),
-        ):
+        ), patch(
+            "app.services.admin_service.clear_lockout",
+            new=AsyncMock(return_value=None),
+        ) as cleared:
             response = self.client.post(
                 f"/admin/users/{TARGET_USER_ID}/reset-otp",
                 headers=self._admin_headers(),
             )
         self.assertEqual(response.status_code, 200, response.text)
         self.assertIn("ยกเลิก OTP", response.json()["message"])
+        cleared.assert_awaited_once_with("target@example.test")
         logs = self._audit("admin.user.reset_otp")
         self.assertEqual(len(logs), 1)
         self.assertNotIn("otp", logs[0].details or {})

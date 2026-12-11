@@ -376,6 +376,41 @@ class B4RecordsTests(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 422, response.text)
 
+    def test_rejected_diary_can_be_resubmitted_for_same_week(self):
+        """B4: a rejected week is editable by resubmitting; no new overlap 409."""
+        from datetime import datetime, timezone
+
+        from app.models.weekly_diary import WeeklyDiary
+
+        first = self._submit_diary()
+        self.assertEqual(first.status_code, 201, first.text)
+        db = self.SessionLocal()
+        row = db.query(WeeklyDiary).one()
+        row.status = "rejected"
+        row.review_note = "add detail"
+        row.reviewed_at = datetime.now(timezone.utc)
+        db.commit()
+        db.close()
+
+        again = self.client.post(
+            "/students/me/diaries",
+            json=self._diary(work_content="revised content"),
+            headers=self._student_headers(),
+        )
+        self.assertEqual(again.status_code, 201, again.text)
+        self.assertEqual(again.json()["status"], "pending")
+        self.assertIsNone(again.json()["reviewed_at"])
+        self.assertEqual(again.json()["diary_id"], first.json()["diary_id"])
+
+        db = self.SessionLocal()
+        self.assertEqual(db.query(WeeklyDiary).count(), 1)
+        self.assertEqual(db.query(WeeklyDiary).one().work_content, "revised content")
+        db.close()
+
+        # a pending/approved week still blocks a duplicate
+        dup = self._submit_diary()
+        self.assertEqual(dup.status_code, 409, dup.text)
+
     def test_student_without_placed_internship_cannot_submit(self):
         response = self._submit_diary("65010005")
         self.assertEqual(response.status_code, 409, response.text)

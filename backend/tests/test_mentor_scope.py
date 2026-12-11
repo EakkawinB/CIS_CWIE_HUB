@@ -346,6 +346,31 @@ class MentorScopeTests(unittest.TestCase):
         overlap = self._submit(start="2026-01-08", end="2026-01-14")
         self.assertEqual(overlap.status_code, 409, overlap.text)
 
+    def test_rejected_timesheet_can_be_resubmitted_for_same_week(self):
+        """B4: a rejected week is editable by resubmitting."""
+        from app.models.timesheet import Timesheet
+
+        first = self._submit()
+        self.assertEqual(first.status_code, 201, first.text)
+        db = self.SessionLocal()
+        row = db.query(Timesheet).one()
+        row.status = "rejected"
+        row.review_note = "fix hours"
+        db.commit()
+        db.close()
+
+        again = self._submit()
+        self.assertEqual(again.status_code, 201, again.text)
+        self.assertEqual(again.json()["status"], "pending")
+
+        db = self.SessionLocal()
+        self.assertEqual(db.query(Timesheet).count(), 1)
+        self.assertEqual(db.query(Timesheet).one().status, "pending")
+        db.close()
+
+        dup = self._submit()
+        self.assertEqual(dup.status_code, 409, dup.text)
+
     def test_timesheet_validation_is_422(self):
         for payload in (
             {

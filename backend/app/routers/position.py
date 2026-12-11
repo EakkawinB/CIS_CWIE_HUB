@@ -167,7 +167,8 @@ def delete_position(
             detail="Position not found",
         )
 
-    db.delete(position)
+    # Soft delete: applications/internships still reference this row.
+    position.status = "closed"
     db.commit()
 
     return None

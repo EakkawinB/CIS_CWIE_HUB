@@ -59,8 +59,13 @@ _REQUEST_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
 _VERIFY_OTP_IP_LIMITER = RedisFixedWindowLimiter(
     limit=150, window_seconds=15 * 60, prefix="auth:verify-otp:ip"
 )
+# Per (email, client IP): one IP cannot exhaust the budget of the real owner.
 _VERIFY_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
     limit=10, window_seconds=15 * 60, prefix="auth:verify-otp:email"
+)
+# Ceiling over all IPs for one email (distributed guessing).
+_VERIFY_OTP_EMAIL_TOTAL_LIMITER = RedisFixedWindowLimiter(
+    limit=200, window_seconds=15 * 60, prefix="auth:verify-otp:email-total"
 )
 
 _AUTH_UNAVAILABLE = (
@@ -280,12 +285,15 @@ async def verify_otp_route(
 
     client_ip = request.client.host if request.client else "unknown"
     await _enforce_rate_limit(_VERIFY_OTP_IP_LIMITER, client_ip)
-    await _enforce_rate_limit(_VERIFY_OTP_EMAIL_LIMITER, email)
+    await _enforce_rate_limit(
+        _VERIFY_OTP_EMAIL_LIMITER, f"{email}|{client_ip}"
+    )
+    await _enforce_rate_limit(_VERIFY_OTP_EMAIL_TOTAL_LIMITER, email)
 
     # Lockout check runs before the account lookup so a locked email gets the
     # same 429 whether or not it exists.
     try:
-        lock_ttl = await get_lock_ttl(email)
+        lock_ttl = await get_lock_ttl(email, client_ip)
     except RedisUnavailableError as e:
         raise HTTPException(
             status_code=503,
@@ -305,7 +313,7 @@ async def verify_otp_route(
         # Count the failure too so lockout behaviour does not reveal whether
         # the email exists.
         try:
-            lock_ttl = await record_failed_attempt(email)
+            lock_ttl = await record_failed_attempt(email, client_ip)
         except RedisUnavailableError as e:
             raise HTTPException(
                 status_code=503,
@@ -328,7 +336,8 @@ async def verify_otp_route(
         is_valid = await verify_otp(
             email=email,
             role=role,
-            otp=data.otp
+            otp=data.otp,
+            client_ip=client_ip,
         )
     except OTPLockedError as e:
         raise HTTPException(

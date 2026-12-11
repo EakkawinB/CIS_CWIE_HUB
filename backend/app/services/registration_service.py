@@ -123,6 +123,16 @@ def _pending_email_exists(db: Session, email: str) -> bool:
     )
 
 
+_REGISTRATION_NOT_FOUND = (
+    "ไม่พบข้อมูลนักศึกษาที่ตรงกับรหัสและอีเมลนี้ กรุณาติดต่อเจ้าหน้าที่"
+)
+
+
+def _email_matches_student(student: Student, email: str) -> bool:
+    expected = (student.email or "").strip().lower()
+    return bool(expected) and expected == email.strip().lower()
+
+
 def create_registration(
     db: Session,
     student_code: str,
@@ -174,10 +184,13 @@ def create_registration(
 
     try:
         student = _find_student_by_code(db, student_code)
-        if student is None:
+        # Unknown code and "email does not belong to this student" must be
+        # indistinguishable, otherwise outsiders can enumerate student codes
+        # and register on behalf of someone else.
+        if student is None or not _email_matches_student(student, email):
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="ไม่พบรหัสนักศึกษาในระบบ",
+                detail=_REGISTRATION_NOT_FOUND,
             )
 
         # Lock and re-read only after the upload finished.

@@ -233,7 +233,13 @@ def delete_company(
             detail="Company not found"
         )
 
-    db.delete(company)
+    # Soft delete: keep the row so positions, applications and internships
+    # that reference it stay valid. Its positions are closed so nobody can
+    # apply to them.
+    company.is_active = False
+    db.query(Position).filter(
+        Position.company_id == company_id
+    ).update({Position.status: "closed"}, synchronize_session=False)
     db.commit()
 
     return {
