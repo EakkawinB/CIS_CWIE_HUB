@@ -1,0 +1,250 @@
+'use client'
+
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { Lock, TimerOff, X } from 'lucide-react'
+import { BlockingPopup } from '@/components/feedback/blocking-popup'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { toast } from '@/components/ui/toast'
+import { ApiError, authApi } from '@/lib/api'
+import { translateError } from '@/lib/auth-errors'
+import { authCopy } from '@/lib/copy/auth'
+import { useLanguage } from '@/lib/language-context'
+import { fetchOtpPolicy, type OtpPolicy } from '@/lib/public-api'
+
+export interface VerifiedLogin {
+  email: string
+  role: string
+  profile_id: number | string
+  access_token: string
+}
+
+const EMPTY = ['', '', '', '', '', '']
+// Only used to pace the resend button if the policy cannot be read.
+const RESEND_FALLBACK_SECONDS = 30
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+const minutes = (seconds: number) => Math.round(seconds / 60)
+
+/** The current moment and the one `seconds` later, read together. */
+function lockWindow(seconds: number) {
+  const now = Date.now()
+  return { now, until: now + seconds * 1000 }
+}
+
+const primary = 'min-h-11 w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50'
+const quiet = 'min-h-11 w-full rounded-lg px-5 text-sm font-semibold text-primary-text hover:bg-muted disabled:text-muted-foreground'
+
+interface OtpDialogProps {
+  email: string
+  onClose: () => void
+  onVerified: (login: VerifiedLogin) => void
+}
+
+/** Mounted while a code is pending, so every state starts fresh each time. */
+export function OtpDialog({ email, onClose, onVerified }: OtpDialogProps) {
+  const { language } = useLanguage()
+  const t = authCopy[language]
+  const inputs = useRef<(HTMLInputElement | null)[]>([])
+  const [digits, setDigits] = useState(EMPTY)
+  const [policy, setPolicy] = useState<OtpPolicy | null>(null)
+  const [sentAt, setSentAt] = useState(() => Date.now())
+  const [now, setNow] = useState(() => Date.now())
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [verifying, setVerifying] = useState(false)
+  const [resending, setResending] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    // Without the policy the screen simply shows no numbers.
+    fetchOtpPolicy().then(
+      (loaded) => active && setPolicy(loaded),
+      () => {}
+    )
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+    }
+  }, [])
+
+  const elapsed = Math.max(0, Math.floor((now - sentAt) / 1000))
+  const expiresLeft = policy ? Math.max(0, policy.expires_seconds - elapsed) : null
+  const resendLeft = Math.max(0, (policy?.resend_seconds ?? RESEND_FALLBACK_SECONDS) - elapsed)
+  const lockLeft = lockedUntil === null ? 0 : Math.max(0, Math.ceil((lockedUntil - now) / 1000))
+  const complete = digits.every(Boolean)
+  const view = lockLeft > 0 ? 'locked' : expiresLeft === 0 ? 'expired' : 'entry'
+
+  const restart = () => {
+    setDigits(EMPTY)
+    setError(null)
+    setSentAt(Date.now())
+    setNow(Date.now())
+    inputs.current[0]?.focus()
+  }
+
+  const resend = async () => {
+    if (resending) return
+    setResending(true)
+    setError(null)
+    try {
+      await authApi.requestOtp(email)
+      restart()
+      toast.info(t.resent)
+    } catch (failure) {
+      setError(translateError(failure, language))
+    } finally {
+      setResending(false)
+    }
+  }
+
+  const verify = async () => {
+    if (!complete || verifying) return
+    setVerifying(true)
+    setError(null)
+    try {
+      const { role, profile_id, access_token } = await authApi.verifyOtp(email, digits.join(''))
+      if (!role || !profile_id || !access_token) throw new Error('verify-otp answered without a session')
+      onVerified({ email, role, profile_id, access_token })
+      // The popup stays up while the browser moves to the next page.
+    } catch (failure) {
+      setVerifying(false)
+      const key = failure instanceof ApiError ? failure.message : ''
+      if (failure instanceof ApiError && key === 'login.errors.otpLocked') {
+        const seconds = failure.retryAfterSeconds ?? policy?.lock_seconds
+        if (seconds) {
+          const lock = lockWindow(seconds)
+          setNow(lock.now)
+          setLockedUntil(lock.until)
+          return
+        }
+      }
+      const wrong = key === 'login.errors.otpInvalid' || key === 'login.errors.invalidOTP' || key === 'login.errors.otpExpired'
+      setError(wrong ? t.wrongCode : translateError(failure, language))
+    }
+  }
+
+  const write = (from: number, text: string) => {
+    const typed = text.replace(/\D/g, '').slice(0, 6 - from).split('')
+    setDigits((current) => {
+      const next = [...current]
+      if (typed.length === 0) next[from] = ''
+      typed.forEach((digit, offset) => (next[from + offset] = digit))
+      return next
+    })
+    if (typed.length > 0) inputs.current[Math.min(from + typed.length, 5)]?.focus()
+  }
+
+  const onKeyDown = (index: number, event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Backspace' && !digits[index] && index > 0) {
+      event.preventDefault()
+      write(index - 1, '')
+      inputs.current[index - 1]?.focus()
+    } else if (event.key === 'ArrowLeft' && index > 0) {
+      event.preventDefault()
+      inputs.current[index - 1]?.focus()
+    } else if (event.key === 'ArrowRight' && index < 5) {
+      event.preventDefault()
+      inputs.current[index + 1]?.focus()
+    } else if (event.key === 'Enter') {
+      event.preventDefault()
+      void verify()
+    }
+  }
+
+  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    event.preventDefault()
+    write(0, event.clipboardData.getData('text'))
+  }
+
+  const first = () => inputs.current[0] ?? true
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !verifying && onClose()}>
+      <DialogContent data-testid="otp-dialog" initialFocus={first} className="sm:w-[min(420px,calc(100vw-2rem))]">
+        <DialogClose aria-label={t.close} className="absolute right-2 top-2 grid size-11 place-items-center rounded-lg hover:bg-muted">
+          <X className="size-4" aria-hidden />
+        </DialogClose>
+
+        {view === 'entry' && (
+          <div className="space-y-4">
+            <DialogTitle className="pr-10 text-lg font-bold">{t.codeTitle}</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{t.codeSent(email)}</DialogDescription>
+            <div className="grid grid-cols-6 gap-2" role="group" aria-label={t.codeTitle}>
+              {digits.map((digit, index) => (
+                <input
+                  key={index}
+                  ref={(node) => {
+                    inputs.current[index] = node
+                  }}
+                  value={digit}
+                  aria-label={t.digit(index + 1)}
+                  aria-invalid={error ? true : undefined}
+                  inputMode="numeric"
+                  autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                  onChange={(event) => write(index, event.target.value.slice(digit ? -1 : 0))}
+                  onKeyDown={(event) => onKeyDown(index, event)}
+                  onPaste={onPaste}
+                  onFocus={(event) => event.target.select()}
+                  className="h-12 min-w-0 rounded-lg border border-input bg-card text-center text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive"
+                />
+              ))}
+            </div>
+            {error && (
+              <p role="alert" className="text-sm font-semibold text-destructive">
+                {error}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {[
+                expiresLeft === null ? null : t.expiresIn(clock(expiresLeft)),
+                resendLeft > 0 ? t.resendIn(clock(resendLeft)) : null,
+                policy ? t.lockRule(policy.max_attempts, minutes(policy.lock_seconds)) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            <button type="button" onClick={verify} disabled={!complete || verifying} className={primary}>
+              {t.verify}
+            </button>
+            <button type="button" onClick={resend} disabled={resendLeft > 0 || resending} className={quiet}>
+              {t.resend}
+            </button>
+          </div>
+        )}
+
+        {view === 'expired' && policy && (
+          <div className="flex flex-col items-center gap-3 pt-4 text-center">
+            <TimerOff className="size-8 text-primary-text" strokeWidth={1.5} aria-hidden />
+            <DialogTitle className="text-lg font-bold">{t.expiredTitle}</DialogTitle>
+            <DialogDescription className="text-sm text-muted-foreground">{t.expiredBody(minutes(policy.expires_seconds))}</DialogDescription>
+            {error && (
+              <p role="alert" className="text-sm font-semibold text-destructive">
+                {error}
+              </p>
+            )}
+            <button type="button" onClick={resend} disabled={resending} className={primary}>
+              {t.resend}
+            </button>
+          </div>
+        )}
+
+        {view === 'locked' && (
+          <div className="flex flex-col items-center gap-3 pt-4 text-center">
+            <Lock className="size-8 text-destructive" strokeWidth={1.5} aria-hidden />
+            <DialogTitle className="text-lg font-bold">{t.lockedTitle}</DialogTitle>
+            <p className="text-3xl font-bold tabular-nums" role="timer">
+              {clock(lockLeft)}
+            </p>
+            {policy && <DialogDescription className="text-sm text-muted-foreground">{t.lockedBody(policy.max_attempts, minutes(policy.lock_seconds))}</DialogDescription>}
+            <button type="button" onClick={onClose} className={primary}>
+              {t.back}
+            </button>
+          </div>
+        )}
+
+        <BlockingPopup open={verifying} kind="otp" message={t.verifying} onRetry={() => setVerifying(false)} onClose={() => setVerifying(false)} />
+      </DialogContent>
+    </Dialog>
+  )
+}

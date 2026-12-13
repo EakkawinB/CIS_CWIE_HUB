@@ -17,7 +17,9 @@ export class ApiError extends Error {
   constructor(
     public statusCode: number,
     message: string,
-    public detail?: string
+    public detail?: string,
+    /** From the Retry-After header of a 429. */
+    public retryAfterSeconds?: number
   ) {
     super(message)
     this.name = 'ApiError'
@@ -104,7 +106,8 @@ async function request<T>(
       const errorDetail = errorData.detail || errorData.message
       const errorKey = getErrorKey(response.status, errorDetail)
 
-      throw new ApiError(response.status, errorKey, errorDetail)
+      const retryAfter = Number(response.headers.get('Retry-After')) || undefined
+      throw new ApiError(response.status, errorKey, errorDetail, retryAfter)
     }
 
     return await response.json()

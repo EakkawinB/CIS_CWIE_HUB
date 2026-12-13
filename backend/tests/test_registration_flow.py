@@ -69,6 +69,8 @@ test_app.include_router(staff_registration_router.router)
 ACADEMIC_YEAR_ID = UUID("c0000000-0000-4000-8000-000000000003")
 STAFF_ID = UUID("b0000000-0000-4000-8000-000000000002")
 STAFF_EMAIL = "staff@example.com"
+from app.config import settings
+
 UPLOAD_TARGET = "app.services.registration_service.upload_file"
 DELETE_TARGET = "app.services.registration_service.delete_file"
 SIGN_TARGET = "app.services.registration_service.create_signed_download_url"
@@ -102,6 +104,12 @@ class RegistrationFlowTests(unittest.TestCase):
                 db.close()
 
         test_app.dependency_overrides[get_db] = override_get_db
+        # Off in production until module 3; these tests exercise the flow itself.
+        self.enabled_patcher = patch.object(
+            settings, "PUBLIC_REGISTRATION_ENABLED", True
+        )
+        self.enabled_patcher.start()
+        self.addCleanup(self.enabled_patcher.stop)
         self.client = TestClient(test_app)
         self.addCleanup(test_app.dependency_overrides.pop, get_db, None)
         self.addCleanup(self.engine.dispose)
@@ -252,6 +260,19 @@ class RegistrationFlowTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # public submission
     # ------------------------------------------------------------------
+    def test_disabled_by_default_and_nothing_is_uploaded(self):
+        self.assertFalse(
+            type(settings).model_fields["PUBLIC_REGISTRATION_ENABLED"].default
+        )
+        with (
+            patch.object(settings, "PUBLIC_REGISTRATION_ENABLED", False),
+            patch(UPLOAD_TARGET) as upload,
+        ):
+            response = self._post()
+
+        self.assertEqual(response.status_code, 404, response.text)
+        upload.assert_not_called()
+
     def test_valid_request_is_accepted_without_token(self):
         response, upload = self._create_request()
 

@@ -256,5 +256,18 @@ class PublicApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/public/landing").status_code, 200)
 
 
+class CorsTests(unittest.TestCase):
+    def test_the_browser_may_read_how_long_a_lock_lasts(self):
+        from app.main import app
+
+        response = TestClient(app).get(
+            "/", headers={"Origin": "http://localhost:3000"}
+        )
+
+        self.assertIn(
+            "Retry-After", response.headers["access-control-expose-headers"]
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

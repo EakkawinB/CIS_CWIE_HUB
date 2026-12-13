@@ -31,6 +31,10 @@ class Settings(BaseSettings):
 
     FRONTEND_URL: str | None = None
 
+    # POST /registrations takes an upload from anyone. It stays off until the
+    # signed-in registration form of module 3 replaces it.
+    PUBLIC_REGISTRATION_ENABLED: bool = False
+
     # KMUTNB ICIT SSO (OAuth 2.0 authorization-code flow).
     # The client secret stays on the server; the browser only ever sees the
     # authorization URL and the short-lived app JWT handed back by /auth/sso/callback.

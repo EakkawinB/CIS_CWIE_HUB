@@ -1,59 +1,53 @@
 'use client'
 
-import { LoginCard } from '@/components/login-card'
-import { LoginPageSidebar } from '@/components/login-page-sidebar'
-import { LoadingScreen } from '@/components/loading-screen'
-import { LanguageSwitcher } from '@/components/language-switcher'
-import { LanguageProvider } from '@/lib/language-context'
 import Image from 'next/image'
-import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { MotionConfig } from 'motion/react'
+import { ArrowLeft, Moon, Sun } from 'lucide-react'
+import { AuthCard } from '@/components/auth/auth-card'
+import { LanguageSwitcher } from '@/components/language-switcher'
+import { ThemeProvider, useTheme } from '@/components/theme-provider'
+import { authCopy } from '@/lib/copy/auth'
+import { useLanguage } from '@/lib/language-context'
 
-export default function LoginPage() {
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    // Simulate loading time
-    const timer = setTimeout(() => setIsLoading(false), 800)
-    return () => clearTimeout(timer)
-  }, [])
-
-  if (isLoading) {
-    return <LoadingScreen onComplete={() => setIsLoading(false)} />
-  }
+function TopBar() {
+  const { language } = useLanguage()
+  const { theme, toggleTheme } = useTheme()
+  const t = authCopy[language]
 
   return (
-    <LanguageProvider>
-      <main className="min-h-screen bg-surface">
-        <div className="grid min-h-screen lg:grid-cols-2">
-          {/* Language Switcher - Top Right */}
-          <div className="fixed top-5 right-5 z-50">
-            <LanguageSwitcher />
-          </div>
-          {/* Left Section - Branding and Benefits (Desktop Only) */}
-          <LoginPageSidebar />
+    <header className="flex items-center justify-between gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6">
+      <Link href="/" className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+        <ArrowLeft className="size-4" aria-hidden />
+        <span className="hidden min-[360px]:inline">{t.backHome}</span>
+        <span className="sr-only min-[360px]:hidden">{t.backHome}</span>
+      </Link>
+      <div className="flex items-center gap-1">
+        <LanguageSwitcher />
+        <button type="button" onClick={toggleTheme} className="grid size-11 place-items-center rounded-lg hover:bg-muted" aria-label={theme === 'dark' ? t.light : t.dark}>
+          {theme === 'dark' ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+        </button>
+      </div>
+    </header>
+  )
+}
 
-          {/* Right Section - Login Card */}
-          <section className="relative flex flex-col items-center justify-center px-5 py-10">
-            {/* Compact brand for small screens: the sidebar is desktop only */}
-            <div className="mb-6 flex items-center gap-3 lg:hidden">
-              <Image
-                src="/cis-kmutnb-logo.png"
-                alt="Official CIS KMUTNB logo"
-                width={76}
-                height={54}
-                className="h-12 w-auto object-contain"
-                priority
-              />
-              <span className="border-l border-border pl-3">
-                <strong className="block text-sm">CIS CWIE Hub</strong>
-                <span className="block text-xs text-muted-foreground">KMUTNB</span>
-              </span>
+export default function LoginPage() {
+  return (
+    <ThemeProvider>
+      <MotionConfig reducedMotion="user">
+        <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
+          <div aria-hidden className="landing-bg" />
+          <TopBar />
+          <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-6">
+            <div className="flex items-center gap-3">
+              <Image src="/cis-kmutnb-logo.png" alt="" width={76} height={54} className="h-12 w-auto object-contain" priority />
+              <strong className="border-l border-border pl-3">CIS CWIE Hub</strong>
             </div>
-
-            <LoginCard />
-          </section>
+            <AuthCard />
+          </main>
         </div>
-      </main>
-    </LanguageProvider>
+      </MotionConfig>
+    </ThemeProvider>
   )
 }

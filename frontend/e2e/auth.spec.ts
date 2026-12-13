@@ -1,0 +1,158 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { collectPageErrors, reply, stubApi } from './helpers'
+
+// Deliberately unlike the real values: the screen must show what the API says.
+const POLICY = { expires_seconds: 120, max_attempts: 7, lock_seconds: 720, resend_seconds: 3 }
+const VERIFIED = { access_token: 'test-token', role: 'student', profile_id: '1' }
+const EMAIL = 's0000000000000@email.kmutnb.ac.th'
+const LOCKED = 'คุณป้อนรหัส OTP ผิดหลายครั้ง บัญชีนี้ถูกล็อกชั่วคราว กรุณาลองอีกครั้งภายหลัง'
+const WRONG = 'OTP ไม่ถูกต้องหรือหมดอายุแล้ว'
+
+async function open(page: Page, path = '/login', replies: Record<string, unknown> = {}) {
+  await stubApi(page, {
+    '/public/otp-policy': POLICY,
+    '/auth/request-otp': { message: 'sent' },
+    '/auth/verify-otp': VERIFIED,
+    ...replies,
+  })
+  await page.goto(path)
+}
+
+async function requestCode(page: Page) {
+  await page.getByLabel('อีเมล').fill(EMAIL)
+  await page.getByRole('button', { name: 'ส่งรหัส OTP' }).click()
+  const dialog = page.getByTestId('otp-dialog')
+  await expect(dialog.locator('input')).toHaveCount(6)
+  return dialog
+}
+
+async function typeCode(page: Page) {
+  await page.getByTestId('otp-dialog').locator('input').first().click()
+  await page.keyboard.type('123456')
+}
+
+test('signs in with an email code and reaches the student area', async ({ page }) => {
+  const errors = collectPageErrors(page)
+  await open(page)
+  const dialog = await requestCode(page)
+  await typeCode(page)
+  // Checked before leaving: the dashboard behind the redirect only sees stub data.
+  expect(errors).toEqual([])
+
+  await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
+
+  await page.waitForURL('**/student**')
+  expect(await page.evaluate(() => localStorage.getItem('cis_cwie_token'))).toBe('test-token')
+})
+
+test('shows the numbers from the server, not built-in ones', async ({ page }) => {
+  await open(page)
+  const dialog = await requestCode(page)
+
+  await expect(dialog).toContainText(EMAIL)
+  await expect(dialog).toContainText(/รหัสหมดอายุใน [12]:\d\d/)
+  await expect(dialog).toContainText('ใส่ผิดครบ 7 ครั้ง ล็อก 12 นาที')
+  await expect(dialog.getByRole('button', { name: 'ขอรหัสใหม่' })).toBeEnabled({ timeout: 6000 })
+})
+
+test('says the code is wrong without claiming how many tries are left', async ({ page }) => {
+  await open(page, '/login', { '/auth/verify-otp': reply({ detail: WRONG }, 400) })
+  const dialog = await requestCode(page)
+  await typeCode(page)
+
+  await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
+
+  await expect(dialog.getByRole('alert')).toContainText('รหัสไม่ถูกต้อง')
+  await expect(dialog).not.toContainText('เหลือ')
+})
+
+test('switches to an expired screen when the code runs out', async ({ page }) => {
+  await open(page, '/login', { '/public/otp-policy': { ...POLICY, expires_seconds: 2 } })
+  const dialog = await requestCode(page)
+
+  await expect(dialog.getByText('รหัสหมดอายุแล้ว')).toBeVisible({ timeout: 6000 })
+  await dialog.getByRole('button', { name: 'ขอรหัสใหม่' }).click()
+  await expect(dialog.locator('input')).toHaveCount(6)
+})
+
+test('counts down a lock using the time the server gives', async ({ page }) => {
+  await open(page, '/login', { '/auth/verify-otp': reply({ detail: LOCKED }, 429, { 'Retry-After': '600' }) })
+  const dialog = await requestCode(page)
+  await typeCode(page)
+
+  await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
+
+  await expect(dialog.getByText('ล็อกการเข้าสู่ระบบชั่วคราว')).toBeVisible()
+  await expect(dialog).toContainText(/10:00|9:5\d/)
+})
+
+test('blocks the screen while a slow verification runs', async ({ page }) => {
+  await open(page)
+  await page.route('**/auth/verify-otp', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.fulfill({ json: VERIFIED, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
+  })
+  const dialog = await requestCode(page)
+  await typeCode(page)
+
+  await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
+
+  await expect(page.getByText('กำลังยืนยันรหัส OTP…')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByText('กำลังยืนยันรหัส OTP…')).toBeVisible()
+})
+
+test('opens the register side from the link and offers no public upload', async ({ page }) => {
+  await open(page, '/login?mode=register')
+
+  await expect(page.getByRole('radio', { name: 'ลงทะเบียน' })).toBeChecked()
+  await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
+  await expect(page.getByRole('listitem')).toContainText(['รับรหัส OTP ทางอีเมลมหาวิทยาลัย', 'กรอก GPAX', 'รอเจ้าหน้าที่ภาควิชาอนุมัติ'])
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
+  await expect(await requestCode(page)).toContainText(EMAIL)
+})
+
+test('moves between sign-in and register with the arrow keys', async ({ page }) => {
+  await open(page)
+  await page.getByRole('radio', { name: 'เข้าสู่ระบบ' }).focus()
+
+  await page.keyboard.press('ArrowRight')
+
+  await expect(page.getByRole('radio', { name: 'ลงทะเบียน' })).toBeChecked()
+  await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
+})
+
+test('has a theme button next to the language switcher', async ({ page }) => {
+  await open(page)
+
+  await page.getByRole('button', { name: 'ใช้ธีมมืด' }).click()
+
+  await expect(page.locator('html')).toHaveClass(/dark/)
+})
+
+test('explains a failed SSO return', async ({ page }) => {
+  await open(page, '/login/sso#error=no_account')
+
+  await expect(page.getByRole('main').getByRole('alert')).toBeVisible()
+  await expect(page.getByRole('link', { name: /เข้าสู่ระบบ/ })).toHaveAttribute('href', '/login')
+})
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`sign-in, register and the code dialog have no WCAG violation in ${colorScheme}`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+    const check = async () => {
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([])
+    }
+
+    await open(page)
+    await expect(page.getByRole('button', { name: 'ส่งรหัส OTP' })).toBeVisible()
+    await check()
+    await page.getByRole('radio', { name: 'ลงทะเบียน' }).check()
+    await check()
+    await requestCode(page)
+    await page.waitForTimeout(400)
+    await check()
+  })
+}

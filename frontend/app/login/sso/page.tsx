@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { AlertCircle, ArrowLeft, ShieldCheck } from 'lucide-react'
-import { LoadingIndicator } from '@/components/loading-state'
+import { ArrowLeft } from 'lucide-react'
+import { BrandLoader } from '@/components/feedback/brand-loader'
+import { ErrorState } from '@/components/feedback/states'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 import { homeRouteForRole } from '@/lib/rbac'
 
-// Same storage contract as the OTP flow in src/components/login-card.tsx.
+// Same storage contract as the OTP flow in src/components/auth/auth-card.tsx.
 const AUTH_STORAGE_KEY = 'cis_cwie_auth'
 const TOKEN_STORAGE_KEY = 'cis_cwie_token'
 
@@ -96,45 +97,23 @@ export default function SsoCallbackPage() {
     ? ssoErrors[ERROR_KEYS[errorCode] ?? 'unknown'] ?? ssoErrors.unknown
     : null
 
+  if (!errorMessage) {
+    return <BrandLoader step={t.login.sso.completing} />
+  }
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-surface px-5 py-10">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-7 shadow-lg md:p-9">
-        {errorMessage ? (
-          <>
-            <div className="flex size-12 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-              <AlertCircle className="size-5" />
-            </div>
-            <h1 className="mt-5 font-display text-2xl font-bold">
-              {t.login.sso.failedTitle}
-            </h1>
-            <div role="alert" aria-live="assertive" className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {errorMessage}
-            </div>
-            <Link
-              href="/login"
-              className="mt-6 inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90"
-            >
-              <ArrowLeft className="size-4" />
-              {t.login.sso.backToLogin}
-            </Link>
-          </>
-        ) : (
-          <>
-            <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-              <ShieldCheck className="size-5" />
-            </div>
-            <div role="status" aria-live="polite" aria-busy="true" className="mt-5">
-              <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
-                <LoadingIndicator size="md" tone="primary" />
-                {t.login.sso.completing}
-              </h1>
-            </div>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              {t.login.sso.wait}
-            </p>
-          </>
-        )}
-      </div>
+    <main className="grid min-h-dvh place-items-center bg-background px-4 py-10">
+      <ErrorState
+        className="w-full max-w-md"
+        title={t.login.sso.failedTitle}
+        body={errorMessage}
+        action={
+          <Link href="/login" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground hover:opacity-90">
+            <ArrowLeft className="size-4" aria-hidden />
+            {t.login.sso.backToLogin}
+          </Link>
+        }
+      />
     </main>
   )
 }

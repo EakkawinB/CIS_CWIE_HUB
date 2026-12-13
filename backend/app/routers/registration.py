@@ -11,6 +11,7 @@ from fastapi import (
 from pydantic import EmailStr
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.core.rate_limit import (
     RateLimitBackendUnavailable,
     RedisFixedWindowLimiter,
@@ -23,9 +24,17 @@ from app.services.registration_service import (
 )
 
 
+def _require_enabled() -> None:
+    if not settings.PUBLIC_REGISTRATION_ENABLED:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Not Found"
+        )
+
+
 router = APIRouter(
     prefix="/registrations",
     tags=["Registrations"],
+    dependencies=[Depends(_require_enabled)],
 )
 
 
