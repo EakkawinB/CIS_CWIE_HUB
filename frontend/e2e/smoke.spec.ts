@@ -1,25 +1,5 @@
-import { expect, test, type Page } from '@playwright/test'
-
-/** Answers every API call, so the smoke tests need no backend. */
-async function stubApi(page: Page, replies: Record<string, unknown> = {}) {
-  await page.route(/\/\/(localhost|127\.0\.0\.1):8000\//, (route) => {
-    const { pathname } = new URL(route.request().url())
-    return route.fulfill({
-      json: replies[pathname] ?? {},
-      headers: {
-        'access-control-allow-origin': '*',
-        'access-control-allow-headers': '*',
-        'access-control-allow-methods': '*',
-      },
-    })
-  })
-}
-
-function collectPageErrors(page: Page) {
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(String(error)))
-  return errors
-}
+import { expect, test } from '@playwright/test'
+import { collectPageErrors, stubApi } from './helpers'
 
 test('landing page renders', async ({ page }) => {
   const errors = collectPageErrors(page)
@@ -39,6 +19,8 @@ test('login with an email OTP reaches the student area', async ({ page }) => {
     '/auth/verify-otp': { access_token: 'test-token', role: 'student', profile_id: '1' },
   })
 
+  // The labels below are the English ones; Thai is the default.
+  await page.addInitScript(() => localStorage.setItem('i18nextLng', 'en'))
   await page.goto('/login')
   await page.locator('input[type="email"]').fill('s0000000000000@email.kmutnb.ac.th')
   await page.locator('form button[type="submit"]').click()

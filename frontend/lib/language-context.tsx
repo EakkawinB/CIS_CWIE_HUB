@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore, ReactNode } from 'react'
 import type { Language } from './translations'
 import i18n from './i18n'
 
@@ -11,30 +11,31 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined)
 
+const DEFAULT_LANGUAGE: Language = 'th'
+
+function subscribe(onChange: () => void) {
+  i18n.on('languageChanged', onChange)
+  return () => i18n.off('languageChanged', onChange)
+}
+
+const currentLanguage = (): Language => (i18n.language?.startsWith('en') ? 'en' : DEFAULT_LANGUAGE)
+
+// The server has no saved choice, so it always renders Thai.
+const serverLanguage = (): Language => DEFAULT_LANGUAGE
+
+function setLanguage(lang: Language) {
+  i18n.changeLanguage(lang)
+  localStorage.setItem('language', lang)
+  localStorage.setItem('i18nextLng', lang)
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>('en')
-  const [, setMounted] = useState(false)
+  const language = useSyncExternalStore(subscribe, currentLanguage, serverLanguage)
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the saved language after mount to avoid a hydration mismatch; revisit in feat/landing-login
-    setMounted(true)
-    // Load language from i18n after initialization
-    const currentLang = (i18n.language || 'en') as Language
-    setLanguageState(currentLang)
-    document.documentElement.lang = currentLang
-  }, [])
+    document.documentElement.lang = language
+  }, [language])
 
-  const setLanguage = (lang: Language) => {
-    setLanguageState(lang)
-    i18n.changeLanguage(lang)
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('language', lang)
-      localStorage.setItem('i18nextLng', lang)
-      document.documentElement.lang = lang
-    }
-  }
-
-  // Provide context to children regardless of mounted state
   return (
     <LanguageContext.Provider value={{ language, setLanguage }}>
       {children}
@@ -48,7 +49,7 @@ export function useLanguage() {
   // Return default value if context is not available (during SSR/initial render)
   if (!context) {
     return {
-      language: 'en' as Language,
+      language: DEFAULT_LANGUAGE,
       setLanguage: () => {},
     }
   }

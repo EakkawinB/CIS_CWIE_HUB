@@ -20,7 +20,8 @@ if (!i18n.isInitialized) {
     .use(LanguageDetector)
     .init({
       resources,
-      fallbackLng: 'en',
+      // Thai first: the browser's language is not consulted (docs/ui-guide.md).
+      fallbackLng: 'th',
       supportedLngs: SUPPORTED_LANGUAGES,
       ns: ['translation'],
       defaultNS: 'translation',
@@ -28,7 +29,7 @@ if (!i18n.isInitialized) {
         escapeValue: false, // React already protects from XSS
       },
       detection: {
-        order: ['localStorage', 'navigator'],
+        order: ['localStorage'],
         caches: ['localStorage'],
       },
     })

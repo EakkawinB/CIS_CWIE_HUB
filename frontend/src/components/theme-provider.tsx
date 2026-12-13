@@ -6,7 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react'
 
@@ -32,11 +32,6 @@ function readStoredTheme(): Theme | null {
   return null
 }
 
-function prefersDark(): boolean {
-  if (typeof window === 'undefined') return false
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
-}
-
 function applyTheme(theme: Theme) {
   const root = document.documentElement
   root.classList.toggle('dark', theme === 'dark')
@@ -44,17 +39,20 @@ function applyTheme(theme: Theme) {
   root.style.colorScheme = theme
 }
 
-export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('light')
+// The <html> class is the source of truth: the bootstrap script in app/layout.tsx
+// sets it before the first paint.
+function subscribeToTheme(onChange: () => void) {
+  const observer = new MutationObserver(onChange)
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  return () => observer.disconnect()
+}
 
-  // Apply the stored / system theme on mount.
-  useEffect(() => {
-    const initial = readStoredTheme() ?? (prefersDark() ? 'dark' : 'light')
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the saved theme after mount to avoid a hydration mismatch; revisit in feat/landing-login
-    setThemeState(initial)
-    applyTheme(initial)
-    document.documentElement.dataset.theme = initial
-  }, [])
+const currentTheme = (): Theme => (document.documentElement.classList.contains('dark') ? 'dark' : 'light')
+
+const serverTheme = (): Theme => 'light'
+
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const theme = useSyncExternalStore(subscribeToTheme, currentTheme, serverTheme)
 
   // Follow the OS while the visitor has not picked a theme explicitly.
   useEffect(() => {
@@ -63,9 +61,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     const onChange = (event: MediaQueryListEvent) => {
       if (readStoredTheme()) return
-      const next: Theme = event.matches ? 'dark' : 'light'
-      setThemeState(next)
-      applyTheme(next)
+      applyTheme(event.matches ? 'dark' : 'light')
     }
 
     media.addEventListener('change', onChange)
@@ -73,7 +69,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setTheme = useCallback((next: Theme) => {
-    setThemeState(next)
     applyTheme(next)
     try {
       window.localStorage.setItem(STORAGE_KEY, next)

@@ -1,13 +1,15 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { Plus_Jakarta_Sans, Inter, Noto_Sans_Thai } from 'next/font/google'
+import { IBM_Plex_Sans_Thai } from 'next/font/google'
 import { LanguageProvider } from '@/lib/language-context'
 import { AuthProvider } from '@/lib/auth-context'
 import './globals.css'
 
-const _display = Plus_Jakarta_Sans({ subsets: ['latin'], variable: '--font-display' })
-const _sans = Inter({ subsets: ['latin'], variable: '--font-sans' })
-const _thai = Noto_Sans_Thai({ subsets: ['thai', 'latin'], variable: '--font-thai' })
+const plex = IBM_Plex_Sans_Thai({
+  subsets: ['thai', 'latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-plex',
+})
 
 export const metadata: Metadata = {
   title: 'CIS CWIE Hub | Cooperative & Work-Integrated Education',
@@ -17,8 +19,10 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light',
-  themeColor: '#7B1145',
+  colorScheme: 'light dark',
+  themeColor: '#7B1C3E',
+  // lets env(safe-area-inset-*) keep bars clear of notches
+  viewportFit: 'cover',
 }
 
 const themeBootstrap = `
@@ -42,8 +46,8 @@ export default function RootLayout({
 }>) {
   return (
     <html
-      lang="en"
-      className={`${_display.variable} ${_sans.variable} ${_thai.variable} bg-background`}
+      lang="th"
+      className={`${plex.variable} bg-background`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
