@@ -14,7 +14,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-import { DashboardToaster } from '@/components/dashboard/dashboard-primitives'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTheme } from '@/components/theme-provider'
 import { useAuth } from '@/lib/auth-context'
@@ -352,7 +351,6 @@ export function DashboardShell({
           </div>
         </main>
       </div>
-      <DashboardToaster />
     </div>
   )
 }

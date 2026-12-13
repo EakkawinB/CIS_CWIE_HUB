@@ -5,16 +5,15 @@ import { useLayoutEffect,
   useEffect,
   useId,
   useRef,
-  useSyncExternalStore,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react'
+import { toast } from '@/components/ui/toast'
 import {
   AlertCircle,
-  CheckCircle2,
   ChevronRight,
   CircleDashed,
   DatabaseZap,
@@ -1004,77 +1003,7 @@ export function DashboardList({ items }: { items: DashboardListItem[] }) {
   )
 }
 
-type ToastTone = 'success' | 'error'
-type Toast = { id: number; message: string; tone: ToastTone }
-
-const NO_TOASTS: Toast[] = []
-let toasts: Toast[] = NO_TOASTS
-let nextToastId = 0
-const toastListeners = new Set<() => void>()
-
-function publishToasts(next: Toast[]) {
-  toasts = next
-  toastListeners.forEach((listener) => listener())
-}
-
-function dismissToast(id: number) {
-  publishToasts(toasts.filter((toast) => toast.id !== id))
-}
-
-/**
- * Short confirmation that survives the module reloading after an action.
- * Success closes by itself; errors stay until dismissed.
- */
-export function dashboardToast(message: string, tone: ToastTone = 'success') {
-  const id = (nextToastId += 1)
-  publishToasts([...toasts.filter((toast) => toast.message !== message), { id, message, tone }].slice(-3))
-  if (tone === 'success') window.setTimeout(() => dismissToast(id), 5000)
-}
-
-function subscribeToasts(listener: () => void) {
-  toastListeners.add(listener)
-  return () => {
-    toastListeners.delete(listener)
-  }
-}
-
-/** Mounted once by DashboardShell. */
-export function DashboardToaster() {
-  const { language } = useLanguage()
-  const items = useSyncExternalStore(
-    subscribeToasts,
-    () => toasts,
-    () => NO_TOASTS
-  )
-
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col items-end gap-2 sm:left-auto sm:w-96"
-    >
-      {items.map((toast) => (
-        <div
-          key={toast.id}
-          data-toast={toast.tone}
-          className="dashboard-enter pointer-events-auto flex w-full items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm text-foreground shadow-lg"
-        >
-          {toast.tone === 'success' ? (
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
-          ) : (
-            <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
-          )}
-          <p className="min-w-0 flex-1 leading-6">{toast.message}</p>
-          <button
-            type="button"
-            onClick={() => dismissToast(toast.id)}
-            aria-label={language === 'th' ? 'ปิดการแจ้งเตือน' : 'Dismiss notification'}
-            className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground pointer-coarse:size-9"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-      ))}
-    </div>
-  )
+/** Kept for the dashboard modules; the shared toaster in app/layout.tsx draws them. */
+export function dashboardToast(message: string, tone: 'success' | 'error' = 'success') {
+  toast[tone](message)
 }

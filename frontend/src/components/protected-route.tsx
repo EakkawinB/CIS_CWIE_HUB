@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/auth-context'
 import { normalizeRole, type AppRole } from '../../lib/rbac'
 import { useLanguage } from '../../lib/language-context'
 import { getTranslation } from '../../lib/translations'
-import { LoadingScreen } from '../components/loading-screen'
+import { BrandLoader } from './feedback/brand-loader'
 
 interface ProtectedRouteProps {
   children: ReactNode
@@ -61,7 +61,7 @@ export function ProtectedRoute({
   }, [isLoading, isAuthenticated, allowed, router, pathname])
 
   if (isLoading) {
-    return <LoadingScreen label={t.authBoundary.loading} />
+    return <BrandLoader step={t.authBoundary.loading} />
   }
 
   if (!isAuthenticated) {

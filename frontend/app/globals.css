@@ -233,3 +233,20 @@
     filter: none !important;
   }
 }
+
+/* Brand loader and blocking popup (docs/ui-guide.md, loading) */
+/* Waits under 200ms never show the loader. */
+.brand-loader { animation: brand-loader-in 220ms ease-out 200ms both; }
+.brand-loader-bar { animation: brand-loader-bar 1.6s ease-in-out infinite; transform-origin: left; }
+.brand-loader-case { left: 0; animation: brand-loader-travel 3.2s ease-in-out infinite; }
+.brand-loader-done { animation: brand-loader-done 320ms ease-out both; }
+.popup-digit { animation: popup-digit 1.5s ease-in-out infinite; }
+@keyframes brand-loader-in { from { opacity: 0; } }
+@keyframes brand-loader-bar { 0% { transform: scaleX(0); } 60% { transform: scaleX(0.7); } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes brand-loader-travel { 0%, 100% { left: 0; translate: 0; } 50% { left: 100%; translate: -100%; } }
+@keyframes brand-loader-done { from { opacity: 0; scale: 0.9; } }
+@keyframes popup-digit { 0%, 20% { opacity: 0.25; } 40%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .brand-loader-bar, .brand-loader-done, .popup-digit { animation: none; }
+  .brand-loader-case { animation: none; left: 50%; translate: -50%; }
+}

@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { IBM_Plex_Sans_Thai } from 'next/font/google'
+import { Toaster } from '@/components/ui/toast'
 import { LanguageProvider } from '@/lib/language-context'
 import { AuthProvider } from '@/lib/auth-context'
 import './globals.css'
@@ -58,6 +59,7 @@ export default function RootLayout({
         <LanguageProvider>
           <AuthProvider>
             {children}
+            <Toaster />
             {process.env.NODE_ENV === 'production' && <Analytics />}
           </AuthProvider>
         </LanguageProvider>
