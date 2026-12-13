@@ -45,6 +45,21 @@ test('shows real positions and companies', async ({ page }) => {
   await expect(page.locator('#companies').getByText('ดาต้าเวิร์คส์')).toBeVisible()
 })
 
+test('shows a logo from another host', async ({ page }) => {
+  const errors = collectPageErrors(page)
+  // a 1x1 PNG, so the test does not leave the machine
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+  await page.route('https://logos.example.org/**', (route) => route.fulfill({ body: pixel, contentType: 'image/png' }))
+
+  await open(page, { ...LANDING, companies: [{ company_id: 'c1', company_name: 'ดาต้าเวิร์คส์', logo_url: 'https://logos.example.org/dataworks.png' }] })
+
+  const logo = page.locator('#companies').getByRole('img', { name: 'ดาต้าเวิร์คส์' })
+  await logo.scrollIntoViewIfNeeded()
+  await expect(logo).toHaveAttribute('src', 'https://logos.example.org/dataworks.png')
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+  expect(errors).toEqual([])
+})
+
 test('keeps both data sections when there is nothing to show', async ({ page }) => {
   await open(page, EMPTY)
 
