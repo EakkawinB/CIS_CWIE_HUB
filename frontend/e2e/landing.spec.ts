@@ -259,6 +259,19 @@ test.describe('on a desktop', () => {
     await expect(page.locator('#hero').getByRole('img', { name: 'ตัวอย่างหน้าจอ สหกิจของฉัน' })).toBeVisible()
   })
 
+  test('keeps the preview card readable with text at twice the size', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 800 })
+    await open(page)
+    await page.addStyleTag({ content: 'html { font-size: 200% }' })
+    const card = page.locator('#hero [data-preview-card]')
+    await expect(card).toBeVisible()
+
+    // The floating note must sit below every row, however tall the rows grow.
+    const lastRow = (await card.locator('li').last().boundingBox())!
+    const note = (await card.getByText('อาจารย์ที่ปรึกษาตรวจ diary แล้ว').boundingBox())!
+    expect(note.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height)
+  })
+
   test('lays the steps out in one row, and FAQ and the closing banner side by side', async ({ page }) => {
     await open(page)
 

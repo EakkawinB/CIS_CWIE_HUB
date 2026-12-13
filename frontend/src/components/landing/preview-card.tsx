@@ -16,7 +16,7 @@ export function PreviewCard() {
   const p = t.preview
 
   return (
-    <div data-preview-card role="img" aria-label={p.label} className="preview-float relative mx-auto max-w-md pb-5 text-left">
+    <div data-preview-card role="img" aria-label={p.label} className="preview-float mx-auto max-w-md text-left">
       <div className="glass rounded-2xl border p-5 shadow-xl">
         <div className="flex items-baseline justify-between gap-3">
           <p className="text-lg font-bold">{p.title}</p>
@@ -46,7 +46,8 @@ export function PreviewCard() {
           })}
         </ul>
       </div>
-      <p className="absolute -left-4 bottom-0 flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold shadow-lg">
+      {/* Overlaps only the card's padding, so it never covers a row. */}
+      <p className="relative -ml-4 -mt-3 flex w-fit items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold shadow-lg">
         <CircleCheck className="size-4 text-success" aria-hidden />
         {p.note}
       </p>
