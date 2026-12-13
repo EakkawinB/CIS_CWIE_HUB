@@ -72,13 +72,25 @@ def update_settings(
     data: SystemSettingsUpdate,
 ) -> tuple[SystemSettingsResponse, dict]:
     row = db.get(SystemSetting, 1)
+    payload = data.model_dump(exclude_unset=True)
+
+    # The sign-in screen shows the stored OTP values while the OTP runtime
+    # still uses its own constants, so a change here would make the screen lie.
+    current_ttl = (
+        DEFAULT_OTP_TTL_SECONDS if row is None else row.otp_ttl_seconds
+    )
+    if payload.get("otp_ttl_seconds", current_ttl) != current_ttl:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="OTP settings are fixed for now",
+        )
+
     created = row is None
     if row is None:
         row = SystemSetting(id=1)
         db.add(row)
         db.flush()
 
-    payload = data.model_dump(exclude_unset=True)
     changed: dict[str, dict] = {}
     for field, value in payload.items():
         old = getattr(row, field)

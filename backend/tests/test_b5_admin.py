@@ -385,14 +385,13 @@ class B5AdminTests(unittest.TestCase):
             "/admin/settings",
             json={
                 "maintenance_mode": True,
-                "otp_ttl_seconds": 240,
                 "max_upload_size_mb": 50,
             },
             headers=self.admin_headers,
         )
         self.assertEqual(updated.status_code, 200, updated.text)
         self.assertEqual(updated.json()["maintenance_mode"], True)
-        self.assertEqual(updated.json()["otp_ttl_seconds"], 240)
+        self.assertEqual(updated.json()["otp_ttl_seconds"], 180)
         self.assertEqual(updated.json()["max_upload_size_mb"], 50)
         self.assertEqual(updated.json()["updated_by"], str(ADMIN_USER_ID))
 
@@ -432,6 +431,36 @@ class B5AdminTests(unittest.TestCase):
         )
         self.assertNotIn("system_setting", service_source)
         self.assertNotIn("system_setting", auth_source)
+
+    def test_settings_refuses_otp_changes_until_the_backend_reads_them(self):
+        def patch_settings(payload):
+            return self.client.patch(
+                "/admin/settings", json=payload, headers=self.admin_headers
+            )
+
+        refused = patch_settings(
+            {"otp_ttl_seconds": 240, "maintenance_mode": True}
+        )
+        self.assertEqual(refused.status_code, 409, refused.text)
+        current = self.client.get(
+            "/admin/settings", headers=self.admin_headers
+        ).json()
+        self.assertEqual(current["otp_ttl_seconds"], 180)
+        self.assertFalse(current["maintenance_mode"])
+        with self.SessionLocal() as db:
+            self.assertEqual(
+                db.query(AuditLog)
+                .filter(AuditLog.action_code == "admin.settings.update")
+                .count(),
+                0,
+            )
+
+        # Sending the value that is already set is not a change.
+        unchanged = patch_settings(
+            {"otp_ttl_seconds": 180, "maintenance_mode": True}
+        )
+        self.assertEqual(unchanged.status_code, 200, unchanged.text)
+        self.assertTrue(unchanged.json()["maintenance_mode"])
 
     def test_settings_validation_and_rbac(self):
         for payload in (

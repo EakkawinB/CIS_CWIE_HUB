@@ -37,7 +37,6 @@ export function AdminSystemConfigModule() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
-  const [otpError, setOtpError] = useState<string | undefined>()
   const [uploadError, setUploadError] = useState<string | undefined>()
 
   const load = useCallback(async () => {
@@ -66,21 +65,14 @@ export function AdminSystemConfigModule() {
   }, [load])
 
   const validate = () => {
-    const parsedOtp = Number(otpTtl)
     const parsedUpload = Number(uploadSize)
-    const nextOtpError = !Number.isFinite(parsedOtp) || parsedOtp < 30 || parsedOtp > 3600
-      ? isThai
-        ? 'ต้องอยู่ระหว่าง 30–3600 วินาที'
-        : 'Enter a value between 30 and 3600 seconds.'
-      : undefined
     const nextUploadError = !Number.isFinite(parsedUpload) || parsedUpload < 1 || parsedUpload > 1024
       ? isThai
         ? 'ต้องอยู่ระหว่าง 1–1024 MB'
         : 'Enter a value between 1 and 1024 MB.'
       : undefined
-    setOtpError(nextOtpError)
     setUploadError(nextUploadError)
-    return !nextOtpError && !nextUploadError
+    return !nextUploadError
   }
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
@@ -91,7 +83,6 @@ export function AdminSystemConfigModule() {
     try {
       const updated = await updateSystemSettings({
         maintenance_mode: maintenanceMode,
-        otp_ttl_seconds: Number(otpTtl),
         max_upload_size_mb: Number(uploadSize),
       })
       setSettings(updated)
@@ -169,12 +160,9 @@ export function AdminSystemConfigModule() {
               <DashboardInput
                 label={isThai ? 'อายุ OTP (วินาที)' : 'OTP TTL (seconds)'}
                 type="number"
-                min={30}
-                max={3600}
                 value={otpTtl}
-                onChange={(event) => setOtpTtl(event.target.value)}
-                error={otpError}
-                hint={isThai ? 'ช่วงที่ระบบรองรับ: 30–3600 วินาที' : 'Supported range: 30–3600 seconds.'}
+                readOnly
+                hint={isThai ? 'ยังแก้ไม่ได้ ระบบ OTP ยังไม่ใช้ค่าจากหน้านี้' : 'Not editable yet: sign-in does not read this value.'}
                 size="lg"
               />
               <DashboardInput
