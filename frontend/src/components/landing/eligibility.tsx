@@ -84,6 +84,8 @@ function ResultTicket({ rows, headingRef, onEdit }: { rows: Row[]; headingRef: R
   const { user, isAuthenticated } = useAuth()
   const signedIn = isAuthenticated && user !== null
   const passed = rows.every((row) => row.state !== 'short')
+  // Registration cannot open until every rule is announced (R3): no invitation before that.
+  const invite = !signedIn && rows.every((row) => row.state !== 'unset')
   const Head = passed ? Check : X
 
   return (
@@ -101,7 +103,7 @@ function ResultTicket({ rows, headingRef, onEdit }: { rows: Row[]; headingRef: R
           <h3 ref={headingRef} tabIndex={-1} className={cn('text-lg font-bold outline-none', passed ? 'text-success' : 'text-warning')}>
             {passed ? e.passTitle : e.failTitle}
           </h3>
-          <p className="text-sm text-muted-foreground">{passed ? (signedIn ? e.passBodySignedIn : e.passBody) : e.failBody}</p>
+          <p className="text-sm text-muted-foreground">{passed ? (invite ? e.passBody : e.passRecheck) : e.failBody}</p>
         </div>
       </div>
 

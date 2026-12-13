@@ -155,7 +155,7 @@ test('names the short rule and by how much, then lets the visitor edit and pass'
 
   await checkEligibility(page, '2.25', '90')
   await expect(result).toContainText('ผ่านเกณฑ์เบื้องต้น')
-  await expect(result).toContainText('เจ้าหน้าที่ภาควิชาจะตรวจอีกครั้ง')
+  await expect(result).toContainText('ลงทะเบียนได้เลย เจ้าหน้าที่ภาควิชาจะตรวจอีกครั้ง')
   await expect(result).not.toContainText('ขาดอีก')
   await expect(section.getByRole('link', { name: 'ลงทะเบียน' })).toHaveAttribute('href', '/login?mode=register')
 })
@@ -173,6 +173,9 @@ test('checks only the thresholds that are set and says which are not', async ({ 
   await expect(result).toContainText('GPAX ไม่ต่ำกว่า 2.25')
   await expect(result).toContainText('เกณฑ์หน่วยกิตยังไม่ประกาศ')
   await expect(result).not.toContainText('หน่วยกิตสะสมไม่ต่ำกว่า')
+  await expect(result).toContainText('เจ้าหน้าที่ภาควิชาจะตรวจอีกครั้ง')
+  await expect(result).not.toContainText('ลงทะเบียนได้เลย')
+  await expect(section.getByRole('link', { name: 'ลงทะเบียน' })).toHaveAttribute('href', '/login?mode=register')
 })
 
 test('never claims a pass when no threshold is set', async ({ page }) => {
