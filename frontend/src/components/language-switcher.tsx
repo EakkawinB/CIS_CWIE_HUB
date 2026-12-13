@@ -16,8 +16,7 @@ export function LanguageSwitcher() {
     <button
       onClick={handleToggle}
       // Fixed width keeps the header row identical in both languages
-      className="relative flex w-[4.75rem] items-center rounded-full border border-border bg-muted p-0.5 cursor-pointer"
-      aria-label={language === 'en' ? 'Switch to Thai' : 'เปลี่ยนเป็นภาษาอังกฤษ'}
+      className="relative flex w-[4.75rem] items-center rounded-full border border-border bg-muted p-0.5 cursor-pointer before:absolute before:inset-x-0 before:-inset-y-2"
     >
       {/* sliding thumb */}
       <span
@@ -43,6 +42,8 @@ export function LanguageSwitcher() {
       >
         TH
       </span>
+      {/* appended, so the button's name still begins with what is visible */}
+      <span className="sr-only">{language === 'en' ? 'Switch to Thai' : 'เปลี่ยนเป็นภาษาอังกฤษ'}</span>
     </button>
   )
 }

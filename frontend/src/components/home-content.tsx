@@ -1,32 +1,39 @@
 'use client'
 
-import { SiteHeader } from '@/components/site-header'
-import { Hero } from '@/components/hero'
-import { EligibilityChecker } from '@/components/eligibility-checker'
+import { MotionConfig } from 'motion/react'
 import { ThemeProvider } from '@/components/theme-provider'
-import {
-  Features,
-  Workflow,
-  Statistics,
-  FAQ,
-  CTA,
-  Footer,
-} from '@/components/landing-sections'
+import { Cta, Faq, Footer } from '@/components/landing/closing'
+import { Companies } from '@/components/landing/companies'
+import { useLanding } from '@/components/landing/data'
+import { Eligibility } from '@/components/landing/eligibility'
+import { Hero } from '@/components/landing/hero'
+import { Navbar } from '@/components/landing/navbar'
+import { Positions } from '@/components/landing/positions'
+import { Roles } from '@/components/landing/roles'
+import { Steps } from '@/components/landing/steps'
 
 export function HomeContent() {
+  const [landing, retry] = useLanding()
+
   return (
     <ThemeProvider>
-      <main className="overflow-hidden bg-background">
-        <SiteHeader />
-        <Hero />
-        <EligibilityChecker />
-        <Features />
-        <Workflow />
-        <Statistics />
-        <FAQ />
-        <CTA />
+      <MotionConfig reducedMotion="user">
+      <div className="relative isolate min-h-dvh overflow-x-clip">
+        <div aria-hidden className="landing-bg" />
+        <Navbar />
+        <main>
+          <Hero />
+          <Roles />
+          <Steps />
+          <Positions landing={landing} retry={retry} />
+          <Companies landing={landing} retry={retry} />
+          <Eligibility landing={landing} retry={retry} />
+          <Faq />
+          <Cta />
+        </main>
         <Footer />
-      </main>
+      </div>
+      </MotionConfig>
     </ThemeProvider>
   )
 }

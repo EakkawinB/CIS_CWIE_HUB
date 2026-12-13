@@ -250,3 +250,60 @@
   .brand-loader-bar, .brand-loader-done, .popup-digit { animation: none; }
   .brand-loader-case { animation: none; left: 50%; translate: -50%; }
 }
+
+/* Landing and sign-in only: glass cards over drifting colour (docs/ui-guide.md 1) */
+.glass {
+  background-color: color-mix(in srgb, var(--card) 80%, transparent);
+  border-color: color-mix(in srgb, var(--border) 85%, transparent);
+  backdrop-filter: blur(14px);
+}
+.landing-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.landing-bg::before,
+.landing-bg::after {
+  content: '';
+  position: absolute;
+  width: 42rem;
+  height: 42rem;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.22;
+  background: var(--primary);
+}
+.landing-bg::before { top: -16rem; left: -14rem; animation: blob-drift 13s ease-in-out infinite alternate; }
+.landing-bg::after { right: -18rem; bottom: -18rem; animation: blob-drift 17s ease-in-out infinite alternate-reverse; }
+.light-sweep::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  animation: light-sweep 4s ease-in-out infinite;
+}
+/* draws in from the left, then leaves to the right */
+.rotating-underline {
+  background: linear-gradient(var(--primary), var(--primary)) left bottom / 0 2px no-repeat;
+  animation: rotating-underline 2.5s ease-out both;
+}
+.marquee { animation: marquee 40s linear infinite; }
+.marquee:hover { animation-play-state: paused; }
+@keyframes blob-drift { to { transform: translate(6rem, 4rem) scale(1.1); } }
+@keyframes light-sweep { 0%, 60% { left: -60%; } 100% { left: 120%; } }
+@keyframes rotating-underline {
+  0% { background-size: 0 2px; background-position: left bottom; }
+  25%, 75% { background-size: 100% 2px; background-position: left bottom; }
+  76% { background-size: 100% 2px; background-position: right bottom; }
+  100% { background-size: 0 2px; background-position: right bottom; }
+}
+@keyframes marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .landing-bg::before, .landing-bg::after, .marquee { animation: none; }
+  .light-sweep::after { display: none; }
+  .rotating-underline { animation: none; background-size: 100% 2px; }
+}
