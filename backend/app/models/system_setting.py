@@ -33,6 +33,18 @@ class SystemSetting(Base):
             "max_upload_size_mb BETWEEN 1 AND 1024",
             name="ck_system_settings_upload_size",
         ),
+        CheckConstraint(
+            "otp_max_attempts BETWEEN 1 AND 20",
+            name="ck_system_settings_otp_max_attempts",
+        ),
+        CheckConstraint(
+            "otp_lock_seconds BETWEEN 60 AND 86400",
+            name="ck_system_settings_otp_lock_seconds",
+        ),
+        CheckConstraint(
+            "otp_resend_seconds BETWEEN 0 AND 3600",
+            name="ck_system_settings_otp_resend_seconds",
+        ),
     )
 
     id = Column(Integer, primary_key=True, default=1)
@@ -53,6 +65,24 @@ class SystemSetting(Base):
         nullable=False,
         default=10,
         server_default="10",
+    )
+    otp_max_attempts = Column(
+        Integer,
+        nullable=False,
+        default=5,
+        server_default="5",
+    )
+    otp_lock_seconds = Column(
+        Integer,
+        nullable=False,
+        default=900,
+        server_default="900",
+    )
+    otp_resend_seconds = Column(
+        Integer,
+        nullable=False,
+        default=30,
+        server_default="30",
     )
     updated_by = Column(
         UUID(as_uuid=True),

@@ -291,6 +291,9 @@ class AuthorizationSourceContractTests(unittest.TestCase):
             "registration.py",
             "sso.py",
             "system.py",
+            # public.py serves the landing and sign-in pages: read-only,
+            # rate limited, and its schemas list every exposed field.
+            "public.py",
         }
         for path, source in self._router_sources():
             if path.name in exempt:

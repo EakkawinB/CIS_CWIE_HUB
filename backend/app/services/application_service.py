@@ -2,7 +2,6 @@ from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -13,6 +12,7 @@ from app.models.internship import Internship
 from app.models.position import Position
 from app.models.staff import Staff
 from app.models.student import Student
+from app.services.position_capacity import occupies_a_place, placed_count
 from app.core.identity import (
     get_advisor_for_user as resolve_advisor_for_user,
     get_staff_for_user as resolve_staff_for_user,
@@ -122,9 +122,9 @@ def _ensure_position_capacity(
     if position.capacity is None:
         return position
 
-    active_internships = db.query(func.count(Internship.internship_id)).filter(
+    active_internships = db.query(placed_count()).filter(
         Internship.position_id == position.position_id,
-        or_(Internship.status.is_(None), Internship.status != "closed"),
+        occupies_a_place(),
     ).scalar()
     if (active_internships or 0) >= position.capacity:
         db.rollback()

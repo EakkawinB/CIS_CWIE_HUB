@@ -29,6 +29,7 @@ from app.routers import (
     system,
     backup,
     sso,
+    public,
 )
 
 
@@ -142,3 +143,4 @@ app.include_router(examination.router)
 app.include_router(announcement.router)
 app.include_router(system.router)
 app.include_router(backup.router)
+app.include_router(public.router)

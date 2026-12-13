@@ -1,0 +1,73 @@
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import UUID
+
+from app.database import Base
+
+
+class CwieSetting(Base):
+    """Staff-managed values, one row per academic year.
+
+    A NULL threshold means that rule has not been set yet.
+    """
+
+    __tablename__ = "cwie_settings"
+    __table_args__ = (
+        CheckConstraint("min_gpax BETWEEN 0 AND 4", name="ck_cwie_settings_min_gpax"),
+        CheckConstraint(
+            "min_earned_credits >= 0",
+            name="ck_cwie_settings_min_earned_credits",
+        ),
+        UniqueConstraint(
+            "academic_year_id",
+            name="uq_cwie_settings_academic_year_id",
+        ),
+        Index("ix_cwie_settings_updated_by", "updated_by"),
+    )
+
+    cwie_setting_id = Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=text("gen_random_uuid()"),
+    )
+    academic_year_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "academic_years.year_id",
+            name="cwie_settings_academic_year_id_fkey",
+            ondelete="RESTRICT",
+        ),
+        nullable=False,
+    )
+    min_gpax = Column(Numeric(3, 2), nullable=True)
+    min_earned_credits = Column(Integer, nullable=True)
+    updated_by = Column(
+        UUID(as_uuid=True),
+        ForeignKey(
+            "users.user_id",
+            name="cwie_settings_updated_by_fkey",
+            ondelete="SET NULL",
+        ),
+        nullable=True,
+    )
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )

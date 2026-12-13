@@ -27,5 +27,6 @@ from app.models.examination import Examination
 from app.models.announcement import Announcement
 from app.models.system_setting import SystemSetting
 from app.models.backup_snapshot import BackupSnapshot
+from app.models.cwie_setting import CwieSetting
 
 __all__ = ["Student", "AdvisorStudentAssignment"]
