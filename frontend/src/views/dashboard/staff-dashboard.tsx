@@ -226,6 +226,7 @@ export function StaffDashboardView() {
   }, [language])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads staff data on mount; restructure when module 4 rebuilds this screen
     void loadDashboard()
   }, [loadDashboard])
 

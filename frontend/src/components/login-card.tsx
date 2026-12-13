@@ -96,6 +96,7 @@ export function LoginCard() {
   // Deep link support: /login?mode=register opens the registration tab directly
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the ?mode= parameter after mount to avoid a hydration mismatch; revisit in feat/landing-login
     if (params.get('mode') === 'register') setMode('register')
   }, [])
 

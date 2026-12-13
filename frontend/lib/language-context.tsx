@@ -16,6 +16,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [, setMounted] = useState(false)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the saved language after mount to avoid a hydration mismatch; revisit in feat/landing-login
     setMounted(true)
     // Load language from i18n after initialization
     const currentLang = (i18n.language || 'en') as Language

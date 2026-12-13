@@ -88,6 +88,7 @@ function useTimeoutMessage(
   })
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- clears the timeout flag when the duration changes; rewrite with the shared loader in feat/landing-login
     setTimedOut(false)
     if (!timeoutMs) return
     const timer = window.setTimeout(() => {

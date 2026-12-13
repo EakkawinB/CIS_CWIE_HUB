@@ -81,6 +81,7 @@ export function AdminAuditLogsModule() {
   }, [language, query])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads audit logs on mount; restructure when module 10 rebuilds this screen
     void load()
   }, [load])
 

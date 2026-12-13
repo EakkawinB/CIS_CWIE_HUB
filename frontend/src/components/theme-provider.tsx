@@ -50,6 +50,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Apply the stored / system theme on mount.
   useEffect(() => {
     const initial = readStoredTheme() ?? (prefersDark() ? 'dark' : 'light')
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the saved theme after mount to avoid a hydration mismatch; revisit in feat/landing-login
     setThemeState(initial)
     applyTheme(initial)
     document.documentElement.dataset.theme = initial

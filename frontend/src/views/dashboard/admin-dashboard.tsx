@@ -168,6 +168,7 @@ export function AdminDashboardView() {
   }, [isThai])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads admin data on mount; restructure when module 10 rebuilds this screen
     void loadDashboard()
   }, [loadDashboard])
 

@@ -100,6 +100,7 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
   }, [language])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads accounts on mount; restructure when module 2 rebuilds this screen
     if (subview === 'directory') void loadUsers()
     else void loadRbac()
   }, [loadRbac, loadUsers, subview])

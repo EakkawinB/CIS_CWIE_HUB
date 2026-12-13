@@ -196,6 +196,7 @@ export function StudentDashboardView() {
   }, [isThai])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads student data on mount; restructure when module 6 rebuilds this screen
     void loadDashboard()
     void loadTimesheets()
   }, [loadDashboard, loadTimesheets])

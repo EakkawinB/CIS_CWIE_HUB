@@ -103,6 +103,7 @@ export function AdminAnnouncementsModule() {
   }, [isActive, language, priority, search, target])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads announcements on mount; restructure when module 9 rebuilds this screen
     void load()
   }, [load])
 

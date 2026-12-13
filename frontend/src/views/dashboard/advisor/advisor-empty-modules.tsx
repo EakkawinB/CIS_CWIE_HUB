@@ -68,6 +68,7 @@ export function AdvisorDiaryReviewModule() {
   }, [filter, language])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads diaries on mount; restructure when module 6 rebuilds this screen
     void load()
   }, [load])
 

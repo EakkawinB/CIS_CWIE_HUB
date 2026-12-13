@@ -64,6 +64,7 @@ export function AdminBackupRestoreModule() {
   }, [language])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads backups on mount; restructure when module 10 rebuilds this screen
     void load()
   }, [load])
 

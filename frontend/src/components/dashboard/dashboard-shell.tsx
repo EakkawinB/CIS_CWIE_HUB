@@ -116,6 +116,7 @@ export function DashboardShell({
   useTabInUrl(navigation, activeItemId, onItemChange)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the saved sidebar state after mount to avoid a hydration mismatch; revisit in module 2 (role switcher)
     setCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'collapsed')
     const timer = window.setTimeout(() => setAnimate(true), 50)
     return () => window.clearTimeout(timer)

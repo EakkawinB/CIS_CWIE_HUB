@@ -95,6 +95,7 @@ export function StaffExaminationModule({
   }, [language])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads examinations on mount; restructure when module 8 rebuilds this screen
     void load()
   }, [load])
 

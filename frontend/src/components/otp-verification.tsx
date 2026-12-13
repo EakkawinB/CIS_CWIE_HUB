@@ -59,6 +59,7 @@ export function OTPVerificationModal({
   // Initialize countdown when modal opens
   useEffect(() => {
     if (isOpen && !isResendActive) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- resets the form when the dialog opens; rewritten in feat/landing-login
       setTimeLeft(30)
       setOtp(['', '', '', '', '', ''])
       setErrorMessage('')
@@ -71,6 +72,7 @@ export function OTPVerificationModal({
         clearInterval(countdownIntervalRef.current)
       }
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- adding isResendActive would clear the typed code when resend unlocks; rewritten in feat/landing-login
   }, [isOpen])
 
   // Countdown timer
@@ -78,6 +80,7 @@ export function OTPVerificationModal({
     if (!isOpen) return
 
     if (timeLeft <= 0) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- unlocks resend when the countdown ends; rewritten in feat/landing-login
       setIsResendActive(true)
       if (countdownIntervalRef.current) {
         clearInterval(countdownIntervalRef.current)
