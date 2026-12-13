@@ -201,3 +201,11 @@ desktop.ini
 
 # migration safety backups contain live data dumps - never commit
 backend/backups/
+
+# ============================
+# Local-only files and test output
+# ============================
+docs/ui-guide.html
+test-results/
+playwright-report/
+.claude/
