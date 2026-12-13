@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { Mail } from 'lucide-react'
-import { authApi, ApiError } from '@/lib/api'
+import { authApi } from '@/lib/api'
 import { translateError } from '@/lib/auth-errors'
 import { authCopy } from '@/lib/copy/auth'
 import { useLanguage } from '@/lib/language-context'
@@ -31,11 +31,7 @@ export function EmailCodeForm({ onSent }: { onSent: (email: string) => void }) {
       await authApi.requestOtp(email, { signal: abort.signal })
       onSent(email)
     } catch (failure) {
-      setError(
-        failure instanceof ApiError && failure.message === 'login.errors.requestTimeout'
-          ? getTranslation(language).login.errors.requestTimeout
-          : translateError(failure, language)
-      )
+      setError(translateError(failure, language))
     } finally {
       window.clearTimeout(timer)
       setSending(false)

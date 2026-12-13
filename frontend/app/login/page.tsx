@@ -19,8 +19,7 @@ function TopBar() {
     <header className="flex items-center justify-between gap-2 px-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] sm:px-6">
       <Link href="/" className="flex min-h-11 items-center gap-2 text-sm font-semibold">
         <ArrowLeft className="size-4" aria-hidden />
-        <span className="hidden min-[360px]:inline">{t.backHome}</span>
-        <span className="sr-only min-[360px]:hidden">{t.backHome}</span>
+        <span className="max-[359px]:sr-only">{t.backHome}</span>
       </Link>
       <div className="flex items-center gap-1">
         <LanguageSwitcher />

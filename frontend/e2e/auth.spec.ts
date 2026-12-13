@@ -67,6 +67,19 @@ test('says the code is wrong without claiming how many tries are left', async ({
   await expect(dialog).not.toContainText('เหลือ')
 })
 
+test('keeps the keyboard inside the code dialog', async ({ page }) => {
+  await open(page)
+  await requestCode(page)
+  await typeCode(page)
+
+  for (let step = 0; step < 14; step += 1) {
+    await page.keyboard.press(step % 7 === 6 ? 'Shift+Tab' : 'Tab')
+    await expect
+      .poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="otp-dialog"]')), { timeout: 2000 })
+      .toBe(true)
+  }
+})
+
 test('switches to an expired screen when the code runs out', async ({ page }) => {
   await open(page, '/login', { '/public/otp-policy': { ...POLICY, expires_seconds: 2 } })
   const dialog = await requestCode(page)
