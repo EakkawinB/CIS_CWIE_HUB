@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { collectPageErrors, reply, stubApi } from './helpers'
+import { collectPageErrors, fadedIn, reply, stubApi } from './helpers'
 
 const company = (index: number, name = `บริษัทที่ ${index}`) => ({ company_id: `c${index}`, company_name: name, logo_url: null })
 
@@ -90,25 +90,89 @@ test('treats an answer of the wrong shape as a load failure', async ({ page }) =
   expect(errors).toEqual([])
 })
 
-test('checks eligibility against the thresholds from the server', async ({ page }) => {
+const signIn = (page: Page) =>
+  page.addInitScript(() => {
+    localStorage.setItem('cis_cwie_auth', JSON.stringify({ email: 's@email.kmutnb.ac.th', role: 'student', profile_id: '1' }))
+    localStorage.setItem('cis_cwie_token', 'fake')
+  })
+
+const ONE_RULE = { ...LANDING, eligibility: { min_gpax: 2.25, min_earned_credits: null } }
+
+async function checkEligibility(page: Page, gpax: string, credits?: string) {
+  const section = page.locator('#eligibility')
+  await section.getByLabel('GPAX').fill(gpax)
+  if (credits !== undefined) await section.getByLabel('หน่วยกิตสะสม').fill(credits)
+  await section.getByRole('button', { name: 'ตรวจสอบ' }).click()
+  return section
+}
+
+test('shows no result until Check is pressed', async ({ page }) => {
   await open(page)
   const section = page.locator('#eligibility')
 
-  await section.getByLabel('GPAX').fill('2.20')
-  await section.getByLabel('หน่วยกิตสะสม').fill('100')
-  await expect(section.getByRole('status')).toContainText('ยังไม่ผ่านเกณฑ์เบื้องต้น')
-
   await section.getByLabel('GPAX').fill('3.00')
-  await expect(section.getByRole('status')).toContainText('ผ่านเกณฑ์เบื้องต้น (GPAX ≥ 2.25 และหน่วยกิต ≥ 90)')
+  await section.getByLabel('หน่วยกิตสะสม').fill('100')
+
+  await expect(section.getByRole('status')).not.toContainText('ผ่านเกณฑ์')
+})
+
+test('enables Check only when both fields hold a usable value', async ({ page }) => {
+  await open(page)
+  const section = page.locator('#eligibility')
+  const check = section.getByRole('button', { name: 'ตรวจสอบ' })
+
+  await expect(check).toBeDisabled()
+  await expect(section.getByText('กรอกให้ครบทั้ง 2 ช่องก่อน')).toBeVisible()
+  await section.getByLabel('GPAX').fill('4.50')
+  await section.getByLabel('หน่วยกิตสะสม').fill('100')
+  await expect(check).toBeDisabled()
+  await expect(section.getByText('GPAX ต้องอยู่ระหว่าง 0.00–4.00 ทศนิยมไม่เกิน 2 ตำแหน่ง')).toBeVisible()
+  await section.getByLabel('GPAX').fill('3.999')
+  await expect(check).toBeDisabled()
+  await section.getByLabel('GPAX').fill('3.50')
+  await section.getByLabel('หน่วยกิตสะสม').fill('90.5')
+  await expect(check).toBeDisabled()
+  await expect(section.getByText('กรอกหน่วยกิตเป็นจำนวนเต็ม')).toBeVisible()
+  await section.getByLabel('หน่วยกิตสะสม').fill('90')
+  await expect(check).toBeEnabled()
+})
+
+test('names the short rule and by how much, then lets the visitor edit and pass', async ({ page }) => {
+  await open(page)
+  const section = await checkEligibility(page, '2.20', '80')
+  const result = section.getByRole('status')
+
+  await expect(result).toContainText('ยังไม่ผ่านเกณฑ์')
+  await expect(result).toContainText('GPAX ไม่ต่ำกว่า 2.25')
+  await expect(result).toContainText('ขาดอีก 0.05')
+  await expect(result).toContainText('หน่วยกิตสะสมไม่ต่ำกว่า 90')
+  await expect(result).toContainText('ขาดอีก 10 หน่วยกิต')
+  await expect(section.getByRole('link', { name: 'ลงทะเบียน' })).toHaveCount(0)
+
+  await section.getByRole('button', { name: 'แก้ไขแล้วลองใหม่' }).click()
+  await expect(section.getByLabel('GPAX')).toBeFocused()
+  await expect(section.getByLabel('GPAX')).toHaveValue('2.20')
+
+  await checkEligibility(page, '2.25', '90')
+  await expect(result).toContainText('ผ่านเกณฑ์เบื้องต้น')
+  await expect(result).toContainText('เจ้าหน้าที่ภาควิชาจะตรวจอีกครั้ง')
+  await expect(result).not.toContainText('ขาดอีก')
+  await expect(section.getByRole('link', { name: 'ลงทะเบียน' })).toHaveAttribute('href', '/login?mode=register')
 })
 
 test('checks only the thresholds that are set and says which are not', async ({ page }) => {
-  await open(page, { ...LANDING, eligibility: { min_gpax: 2.25, min_earned_credits: null } })
+  await open(page, ONE_RULE)
   const section = page.locator('#eligibility')
 
   await expect(section.getByText('เกณฑ์หน่วยกิตยังไม่ประกาศ')).toBeVisible()
-  await section.getByLabel('GPAX').fill('2.50')
-  await expect(section.getByRole('status')).toContainText('ผ่านเกณฑ์เบื้องต้น (GPAX ≥ 2.25)')
+  await expect(section.getByText('กรอก GPAX ก่อน')).toBeVisible()
+  await checkEligibility(page, '2.50')
+
+  const result = section.getByRole('status')
+  await expect(result).toContainText('ผ่านเกณฑ์เบื้องต้น')
+  await expect(result).toContainText('GPAX ไม่ต่ำกว่า 2.25')
+  await expect(result).toContainText('เกณฑ์หน่วยกิตยังไม่ประกาศ')
+  await expect(result).not.toContainText('หน่วยกิตสะสมไม่ต่ำกว่า')
 })
 
 test('never claims a pass when no threshold is set', async ({ page }) => {
@@ -116,8 +180,154 @@ test('never claims a pass when no threshold is set', async ({ page }) => {
   const section = page.locator('#eligibility')
 
   await expect(section.getByText('เกณฑ์นี้ยังไม่ประกาศ')).toBeVisible()
+  await expect(section.getByRole('button', { name: 'ตรวจสอบ' })).toHaveCount(0)
   await expect(section.getByRole('status')).toHaveCount(0)
   await expect(section.getByText(/ผ่านเกณฑ์/)).toHaveCount(0)
+})
+
+test('moves focus to the result and back with the keyboard alone', async ({ page }) => {
+  await open(page)
+  const section = page.locator('#eligibility')
+
+  await section.getByLabel('GPAX').fill('3.00')
+  await section.getByLabel('หน่วยกิตสะสม').fill('100')
+  await page.keyboard.press('Enter')
+
+  await expect(section.getByRole('heading', { name: 'ผ่านเกณฑ์เบื้องต้น' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(section.getByRole('link', { name: 'ลงทะเบียน' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(section.getByLabel('GPAX')).toBeFocused()
+})
+
+test('gives a signed-in visitor the dashboard, not Register, on a pass', async ({ page }) => {
+  await signIn(page)
+  await open(page)
+  const section = await checkEligibility(page, '3.00', '100')
+
+  await expect(section.getByRole('link', { name: 'เข้าสู่ Dashboard' })).toBeVisible()
+  await expect(section.getByRole('link', { name: 'ลงทะเบียน' })).toHaveCount(0)
+})
+
+test('shows the ticket in place of the form on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+  const section = await checkEligibility(page, '3.00', '100')
+
+  await expect(section.getByRole('status')).toContainText('ผ่านเกณฑ์เบื้องต้น')
+  await expect(section.getByLabel('GPAX')).toBeHidden()
+})
+
+test.describe('on a desktop', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!
+
+  test('keeps the inputs on the left with the result on the right', async ({ page }) => {
+    await open(page)
+    const section = await checkEligibility(page, '3.00', '100')
+
+    await expect(section.getByLabel('GPAX')).toBeVisible()
+    const input = (await section.getByLabel('GPAX').boundingBox())!
+    const result = (await section.getByRole('status').boundingBox())!
+    expect(input.x + input.width).toBeLessThan(result.x)
+  })
+
+  test('clears a result that no longer matches the inputs', async ({ page }) => {
+    await open(page)
+    const section = await checkEligibility(page, '3.00', '100')
+
+    await section.getByLabel('GPAX').fill('1.00')
+
+    await expect(section.getByRole('status')).not.toContainText('ผ่านเกณฑ์')
+  })
+
+  test('puts the hero preview card beside the title, with sample text that follows the decisions', async ({ page }) => {
+    await open(page)
+    const card = page.locator('#hero [data-preview-card]')
+
+    await expect(card).toBeVisible()
+    const title = await box(page, '#hero h1')
+    const preview = (await card.boundingBox())!
+    expect(title.x + title.width).toBeLessThanOrEqual(preview.x)
+    await expect(card).toContainText('ตารางสอบ')
+    await expect(card).toContainText('อาจารย์ที่ปรึกษาตรวจ diary แล้ว')
+    await expect(card).toContainText('ส่งภายในวันจันทร์')
+    await expect(card).not.toContainText('จองเวลาสอบ')
+    await expect(card).not.toContainText('พี่เลี้ยง')
+    await expect(page.locator('#hero').getByRole('img', { name: 'ตัวอย่างหน้าจอ สหกิจของฉัน' })).toBeVisible()
+  })
+
+  test('lays the steps out in one row, and FAQ and the closing banner side by side', async ({ page }) => {
+    await open(page)
+
+    const numbers = page.locator('#steps li span.rounded-full')
+    await expect(numbers).toHaveCount(6)
+    for (const id of ['steps', 'faq', 'cta']) await page.locator(`#${id}`).scrollIntoViewIfNeeded()
+    await page.waitForTimeout(1200)
+    const tops = await numbers.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)))
+    expect(new Set(tops).size).toBe(1)
+
+    const faqTitle = await box(page, '#faq h2')
+    const answers = await box(page, '#faq [data-faq-list]')
+    expect(faqTitle.x + faqTitle.width).toBeLessThan(answers.x)
+
+    const ctaTitle = await box(page, '#cta h2')
+    const register = (await page.locator('#cta').getByRole('link', { name: 'ลงทะเบียน' }).boundingBox())!
+    expect(ctaTitle.x + ctaTitle.width).toBeLessThan(register.x)
+    await expect(page.locator('#faq').getByText('ยังสงสัยอะไรอยู่ ดูคำตอบสั้นๆ ตรงนี้')).toBeVisible()
+  })
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    for (const [outcome, gpax] of [['pass', '3.00'], ['fail', '1.00']] as const) {
+      test(`has no WCAG A or AA violation on a ${outcome} ticket in ${colorScheme}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await open(page)
+        await checkEligibility(page, gpax, '100')
+        await fadedIn(page.locator('#eligibility'))
+
+        const { violations } = await new AxeBuilder({ page }).include('#eligibility').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+
+        expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([])
+      })
+    }
+  }
+})
+
+for (const width of [320, 390, 768, 1024, 1280]) {
+  test(`never splits the word สหกิจ across two lines at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page)
+    await expect(page.locator('#positions').getByText('นักพัฒนาเว็บ Front-end')).toBeVisible()
+
+    const split = await page.locator('main').evaluate((main) => {
+      const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT)
+      const found: string[] = []
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const match of (node.textContent ?? '').matchAll(/สหกิจ/g)) {
+          const range = document.createRange()
+          range.setStart(node, match.index)
+          range.setEnd(node, match.index + match[0].length)
+          const lines = new Set([...range.getClientRects()].filter((rect) => rect.width > 0).map((rect) => Math.round(rect.top)))
+          if (lines.size > 1) found.push(`${node.parentElement?.closest('section')?.id}: ${node.textContent}`)
+        }
+      }
+      return found
+    })
+
+    expect(split).toEqual([])
+  })
+}
+
+test('keeps the phone layout: no preview card and steps in one column', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await open(page)
+
+  await expect(page.locator('#hero [data-preview-card]')).toBeHidden()
+  const numbers = page.locator('#steps li span.rounded-full')
+  const lefts = await numbers.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)))
+  expect(new Set(lefts).size).toBe(1)
 })
 
 test('sends new students to the register side of the login page', async ({ page }) => {
@@ -204,8 +414,8 @@ test.describe('with reduced motion', () => {
       // Sections fade in when scrolled to; visit them all before checking.
       for (const id of ['roles', 'steps', 'positions', 'companies', 'eligibility', 'faq', 'cta']) {
         await page.locator(`#${id}`).scrollIntoViewIfNeeded()
+        await fadedIn(page.locator(`#${id}`))
       }
-      await page.waitForTimeout(500)
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
 
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([])

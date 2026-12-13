@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { EASE, EntryLinks, useLandingCopy } from './shared'
+import { PreviewCard } from './preview-card'
+import { EASE, EntryLinks, Phrases, useLandingCopy } from './shared'
 import { useStill } from './use-still'
 
 const WORD_MS = 2500
@@ -56,24 +57,30 @@ export function Hero() {
 
   return (
     <section id="hero" className="relative px-4 pb-16 pt-28 sm:px-6 lg:pb-24 lg:pt-36">
-      <div className="mx-auto max-w-3xl text-center">
-        <motion.p {...layer(0)} className="text-sm font-semibold text-primary-text">
-          {t.hero.eyebrow}
-        </motion.p>
-        <motion.h1 {...layer(1)} className="mt-3 text-balance text-[1.75rem] font-bold leading-snug lg:text-[2.75rem]">
-          {t.hero.title}
-        </motion.h1>
-        <motion.p {...layer(2)} className="mx-auto mt-4 max-w-xl text-pretty text-muted-foreground">
-          {t.hero.body}
-        </motion.p>
-        <motion.div {...layer(3)} className="mt-7">
-          <EntryLinks sweep className="sm:justify-center" />
+      {/* Two columns on a desktop; the phone layout is the single centred one. */}
+      <div className="mx-auto max-w-3xl text-center lg:grid lg:max-w-6xl lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-12 lg:text-left">
+        <div>
+          <motion.p {...layer(0)} className="text-sm font-semibold text-primary-text">
+            {t.hero.eyebrow}
+          </motion.p>
+          <motion.h1 {...layer(1)} className="mt-3 text-balance text-[1.75rem] font-bold leading-snug lg:text-[3.25rem]">
+            <Phrases text={t.hero.title} />
+          </motion.h1>
+          <motion.p {...layer(2)} className="mx-auto mt-4 max-w-xl text-pretty text-muted-foreground lg:mx-0 lg:text-lg">
+            {t.hero.body}
+          </motion.p>
+          <motion.div {...layer(3)} className="mt-7">
+            <EntryLinks sweep className="sm:justify-center lg:justify-start" />
+          </motion.div>
+          <motion.p {...layer(4)} className="mt-7 flex flex-wrap justify-center gap-x-2 lg:justify-start">
+            <span>{t.hero.rotatingLead}</span>
+            <RotatingWord words={t.hero.words} />
+            <span className="sr-only">{t.hero.wordsSentence}</span>
+          </motion.p>
+        </div>
+        <motion.div {...layer(2)} className="hidden lg:block">
+          <PreviewCard />
         </motion.div>
-        <motion.p {...layer(4)} className="mt-7 flex flex-wrap justify-center gap-x-2">
-          <span>{t.hero.rotatingLead}</span>
-          <RotatingWord words={t.hero.words} />
-          <span className="sr-only">{t.hero.wordsSentence}</span>
-        </motion.p>
       </div>
     </section>
   )

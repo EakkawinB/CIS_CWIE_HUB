@@ -292,6 +292,8 @@
   animation: rotating-underline 2.5s ease-out both;
 }
 .marquee { animation: marquee 40s linear infinite; }
+.preview-float { animation: preview-float 6s ease-in-out infinite alternate; }
+@keyframes preview-float { to { transform: translateY(-10px); } }
 .marquee:hover { animation-play-state: paused; }
 @keyframes blob-drift { to { transform: translate(6rem, 4rem) scale(1.1); } }
 @keyframes light-sweep { 0%, 60% { left: -60%; } 100% { left: 120%; } }
@@ -303,7 +305,7 @@
 }
 @keyframes marquee { to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) {
-  .landing-bg::before, .landing-bg::after, .marquee { animation: none; }
+  .landing-bg::before, .landing-bg::after, .marquee, .preview-float { animation: none; }
   .light-sweep::after { display: none; }
   .rotating-underline { animation: none; background-size: 100% 2px; }
 }

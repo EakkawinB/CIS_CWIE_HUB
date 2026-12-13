@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { motion } from 'motion/react'
 import { useAuth } from '@/lib/auth-context'
 import { useLanguage } from '@/lib/language-context'
@@ -15,6 +15,26 @@ export function useLandingCopy() {
 }
 
 export const EASE = [0.2, 0.7, 0.2, 1] as const
+
+/**
+ * For headings. Thai has no spaces inside a phrase and the browser may end a line
+ * inside the programme's name, so the name is kept whole and spaces break first.
+ */
+export function Phrases({ text }: { text: string }) {
+  return text.split(' ').map((phrase, index) => (
+    <Fragment key={index}>
+      {index > 0 && ' '}
+      <span className="inline-block">
+        {phrase.split('สหกิจ').map((part, at) => (
+          <Fragment key={at}>
+            {at > 0 && <span className="whitespace-nowrap">สหกิจ</span>}
+            {part}
+          </Fragment>
+        ))}
+      </span>
+    </Fragment>
+  ))
+}
 
 /** Fades a block up once, when it scrolls into view. MotionConfig drops the movement under reduced motion. */
 export function Reveal({ children, delay = 0, className }: { children: ReactNode; delay?: number; className?: string }) {
@@ -31,15 +51,18 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
   )
 }
 
-export function Section({ id, title, lead, children, className }: { id: string; title: string; lead?: string; children: ReactNode; className?: string }) {
+/** `split` puts the heading beside the content on a desktop. */
+export function Section({ id, title, lead, children, className, split = false }: { id: string; title: string; lead?: string; children: ReactNode; className?: string; split?: boolean }) {
   return (
     <section id={id} className={cn('scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20', className)}>
-      <div className="mx-auto max-w-6xl">
+      <div className={cn('mx-auto max-w-6xl', split && 'lg:grid lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:gap-10')}>
         <Reveal>
-          <h2 className="text-balance text-2xl font-bold sm:text-3xl">{title}</h2>
+          <h2 className="text-balance text-2xl font-bold sm:text-3xl">
+            <Phrases text={title} />
+          </h2>
           {lead && <p className="mt-2 max-w-2xl text-muted-foreground">{lead}</p>}
         </Reveal>
-        <div className="mt-8">{children}</div>
+        <div className={cn('mt-8', split && 'lg:mt-0')}>{children}</div>
       </div>
     </section>
   )

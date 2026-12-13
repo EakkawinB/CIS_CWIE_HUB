@@ -5,14 +5,14 @@ import { Mail, MapPin, Phone } from 'lucide-react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
-import { EntryLinks, Reveal, Section, useLandingCopy } from './shared'
+import { EntryLinks, Phrases, Reveal, Section, useLandingCopy } from './shared'
 
 export function Faq() {
   const { t } = useLandingCopy()
 
   return (
-    <Section id="faq" title={t.faq.title}>
-      <Accordion className="glass max-w-3xl rounded-lg border px-4" defaultValue={['0']} multiple>
+    <Section id="faq" title={t.faq.title} lead={t.faq.lead} split>
+      <Accordion data-faq-list className="glass max-w-3xl rounded-lg border px-4" defaultValue={['0']} multiple>
         {t.faq.items.map((item, index) => (
           <AccordionItem key={item.q} value={String(index)}>
             <AccordionTrigger className="min-h-11 text-left font-semibold">{item.q}</AccordionTrigger>
@@ -29,10 +29,14 @@ export function Cta() {
 
   return (
     <section id="cta" className="scroll-mt-20 px-4 py-16 sm:px-6">
-      <Reveal className="glass mx-auto max-w-4xl rounded-2xl border px-5 py-10 text-center">
-        <h2 className="text-balance text-2xl font-bold sm:text-3xl">{t.cta.title}</h2>
-        <p className="mt-2 text-muted-foreground">{t.cta.lead}</p>
-        <EntryLinks className="mt-6 sm:justify-center" />
+      <Reveal className="glass mx-auto max-w-4xl rounded-2xl border px-5 py-10 text-center lg:flex lg:max-w-6xl lg:items-center lg:justify-between lg:gap-6 lg:bg-linear-to-br lg:from-primary/15 lg:to-transparent lg:px-10 lg:py-9 lg:text-left">
+        <div>
+          <h2 className="text-balance text-2xl font-bold sm:text-3xl">
+            <Phrases text={t.cta.title} />
+          </h2>
+          <p className="mt-2 text-muted-foreground">{t.cta.lead}</p>
+        </div>
+        <EntryLinks className="mt-6 sm:justify-center lg:mt-0 lg:shrink-0 lg:justify-end" />
       </Reveal>
     </section>
   )

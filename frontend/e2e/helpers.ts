@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test'
+import { expect, type Locator, type Page, type Route } from '@playwright/test'
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -30,6 +30,16 @@ export async function stubApi(page: Page, replies: Record<string, unknown> = {})
     const { json, status = 200, headers = {} } = isReply(found) ? found : { json: found }
     return route.fulfill({ status, json, headers: { ...CORS, ...headers } })
   })
+}
+
+/**
+ * Axe reads colours as they are on screen: text that is still fading in fails the
+ * contrast rule. Wait for every fade before scanning.
+ */
+export async function fadedIn(scope: Page | Locator) {
+  await expect
+    .poll(() => scope.locator('[style*="opacity"]').evaluateAll((nodes) => nodes.every((node) => getComputedStyle(node).opacity === '1')))
+    .toBe(true)
 }
 
 export function collectPageErrors(page: Page) {
