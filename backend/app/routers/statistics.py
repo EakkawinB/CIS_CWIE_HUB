@@ -1,6 +1,6 @@
 """
-Statistics router - provides public endpoints for landing page statistics
-Public endpoints (no authentication required)
+Statistics router - the counts shown on the admin dashboard.
+Admin only; the public landing page shows no statistics.
 """
 
 from fastapi import APIRouter, Depends
@@ -8,6 +8,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 
 from app.core.academic_year import current_academic_year
+from app.core.dependencies import require_permission
+from app.core.rbac import PERM_ADMIN_DASHBOARD_ACCESS
 from app.database import get_db
 from app.models.student import Student
 from app.models.advisor import Advisor
@@ -35,10 +37,11 @@ class StatisticsResponse:
     response_model=dict
 )
 def get_statistics_overview(
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user=Depends(require_permission(PERM_ADMIN_DASHBOARD_ACCESS)),
 ):
     """
-    Get landing page statistics - Public endpoint (no auth required)
+    Counts for the admin dashboard.
     Returns:
     - total_students: Count of active students
     - total_advisors: Count of active advisors

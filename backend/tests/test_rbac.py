@@ -279,7 +279,7 @@ class AuthorizationSourceContractTests(unittest.TestCase):
         )
 
     def test_every_operational_endpoint_declares_a_role_guard(self):
-        # statistics.py is public landing-page data, auth.py contains the
+        # auth.py contains the
         # public login endpoints plus /auth/me, sso.py is the public KMUTNB
         # ICIT SSO sign-in flow (same nature as auth.py), registration.py is
         # the public self-registration intake (it never creates an account),
@@ -287,7 +287,6 @@ class AuthorizationSourceContractTests(unittest.TestCase):
         # admin settings endpoints are guarded (checked by the next test).
         exempt = {
             "auth.py",
-            "statistics.py",
             "registration.py",
             "sso.py",
             "system.py",
