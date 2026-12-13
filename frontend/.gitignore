@@ -156,5 +156,5 @@ secrets.json
 # Keep reproducible builds & Next.js types tracked
 # (overrides the rules above, which would otherwise hide them)
 # ============================
-!package-lock.json
+!pnpm-lock.yaml
 !next-env.d.ts
