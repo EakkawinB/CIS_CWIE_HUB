@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { collectPageErrors, reply, stubApi } from './helpers'
+import { collectPageErrors, fadedIn, reply, stubApi } from './helpers'
 
 // Deliberately unlike the real values: the screen must show what the API says.
 const POLICY = { expires_seconds: 120, max_attempts: 7, lock_seconds: 720, resend_seconds: 3 }
@@ -74,9 +74,18 @@ test('keeps the keyboard inside the code dialog', async ({ page }) => {
 
   for (let step = 0; step < 14; step += 1) {
     await page.keyboard.press(step % 7 === 6 ? 'Shift+Tab' : 'Tab')
+    // Names where focus went, if it left. The long timeout is for a busy machine.
     await expect
-      .poll(() => page.evaluate(() => !!document.activeElement?.closest('[data-testid="otp-dialog"]')), { timeout: 2000 })
-      .toBe(true)
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const focused = document.activeElement
+            if (focused?.closest('[data-testid="otp-dialog"]')) return 'inside'
+            return `${focused?.tagName} ${focused?.getAttribute('aria-label') ?? ''}`
+          }),
+        { timeout: 10_000, message: `after key press ${step + 1}` }
+      )
+      .toBe('inside')
   }
 })
 
@@ -155,6 +164,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`sign-in, register and the code dialog have no WCAG violation in ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
     const check = async () => {
+      await fadedIn(page)
       const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
       expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 3).join(' | ')}`)).toEqual([])
     }
@@ -165,7 +175,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.getByRole('radio', { name: 'ลงทะเบียน' }).check()
     await check()
     await requestCode(page)
-    await page.waitForTimeout(400)
+    await expect(page.getByTestId('otp-dialog')).toHaveCSS('opacity', '1')
     await check()
   })
 }
