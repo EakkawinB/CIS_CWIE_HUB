@@ -18,7 +18,7 @@ import { getTranslation } from '@/lib/translations'
 import { authApi, ssoApi, ApiError } from '@/lib/api'
 import { homeRouteForRole } from '@/lib/rbac'
 import { LoadingIndicator } from '@/components/loading-state'
-import { OTPVerificationModal } from './otp-verification'
+import { OTPVerificationModal, type VerifiedLogin } from './otp-verification'
 import { RegisterCard } from './register-card'
 
 // Inline helper functions for error translation and messages
@@ -29,9 +29,9 @@ const translateError = (error: unknown, language: 'en' | 'th'): string => {
     if (error.message.startsWith('login.errors.')) {
       const keys = error.message.split('.')
       try {
-        let value: any = t
+        let value: unknown = t
         for (const key of keys) {
-          value = value[key]
+          value = (value as Record<string, unknown>)[key]
         }
         return typeof value === 'string' ? value : error.message
       } catch {
@@ -72,9 +72,7 @@ const getSuccessMessage = (
 
 export function LoginCard() {
   const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [sent, setSent] = useState(false)
   const [email, setEmail] = useState('')
-  const [otp, setOtp] = useState('')
   const [loadingButton, setLoadingButton] = useState<'sso' | null>(null)
   const [retryAction, setRetryAction] = useState<'otp' | 'sso' | null>(null)
   const [isSendingOtp, setIsSendingOtp] = useState(false)
@@ -160,36 +158,7 @@ export function LoginCard() {
     }
   }
 
-  const handleVerifyOTP = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    setSuccess(false)
-
-    if (!otp || otp.length !== 6) {
-      setError(t.login.errors.invalidOTP)
-      return
-    }
-
-    if (isSendingOtp) return
-    setIsSendingOtp(true)
-
-    try {
-      const response = await authApi.verifyOtp(email, otp)
-      console.log('OTP verified successfully:', response)
-      setSuccess(true)
-      setSuccessMessage(getSuccessMessage('otpVerified', language))
-      setTimeout(() => {
-        // RBAC: send each role to the area it is authorized to open.
-        window.location.href = homeRouteForRole(response.role)
-      }, 1500)
-    } catch (err) {
-      setError(translateError(err, language))
-    } finally {
-      setIsSendingOtp(false)
-    }
-  }
-
-  const handleOTPModalVerifySuccess = async (data: any) => {
+  const handleOTPModalVerifySuccess = async (data: VerifiedLogin) => {
     // Redirect to dashboard after successful verification
     setIsSendingOtp(true)
 
@@ -240,26 +209,6 @@ export function LoginCard() {
     setError(null)
   }
 
-  const handleResendOTP = async () => {
-    setError(null)
-    setSuccess(false)
-
-    if (isSendingOtp) return
-    setIsSendingOtp(true)
-
-    try {
-      await authApi.requestOtp(email)
-      setResendCountdown(60)
-      setSuccess(true)
-      setSuccessMessage(getSuccessMessage('otpSent', language))
-      setTimeout(() => setSuccess(false), 3000)
-    } catch (err) {
-      setError(translateError(err, language))
-    } finally {
-      setIsSendingOtp(false)
-    }
-  }
-
   const handleSSOLogin = async () => {
     setLoadingButton('sso')
     setError(null)
@@ -282,13 +231,6 @@ export function LoginCard() {
       )
       setLoadingButton(null)
     }
-  }
-
-  const handleBackToEmail = () => {
-    setSent(false)
-    setOtp('')
-    setError(null)
-    setSuccess(false)
   }
 
   return (

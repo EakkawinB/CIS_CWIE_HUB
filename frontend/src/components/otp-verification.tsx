@@ -8,11 +8,18 @@ import { authApi, ApiError } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 
+export interface VerifiedLogin {
+  email: string
+  role: string
+  profile_id: number | string
+  access_token?: string
+}
+
 interface OTPVerificationModalProps {
   isOpen: boolean
   email: string
   onClose: () => void
-  onVerifySuccess?: (data: any) => void
+  onVerifySuccess?: (data: VerifiedLogin) => void
   onBackToLogin: () => void
 }
 
@@ -40,7 +47,6 @@ export function OTPVerificationModal({
   const [otp, setOtp] = useState(['', '', '', '', '', ''])
   const [timeLeft, setTimeLeft] = useState(30)
   const [isResendActive, setIsResendActive] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
   const [isVerifying, setIsVerifying] = useState(false)
   const [isResending, setIsResending] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
@@ -198,10 +204,11 @@ export function OTPVerificationModal({
 
     try {
       const code = otp.join('')
-      const response: any = await authApi.verifyOtp(email, code)
+      const response = await authApi.verifyOtp(email, code)
 
       // Verify response has required fields
-      if (!response.role || !response.profile_id) {
+      const { role, profile_id, access_token } = response
+      if (!role || !profile_id) {
         throw new Error('Invalid response from server: missing role or profile_id')
       }
 
@@ -209,9 +216,9 @@ export function OTPVerificationModal({
       setTimeout(() => {
         onVerifySuccess?.({
           email,
-          role: response.role,
-          profile_id: response.profile_id,
-          access_token: response.access_token,
+          role,
+          profile_id,
+          access_token,
         })
         onClose()
       }, 1500)

@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   LogOut,
   Menu,
@@ -51,7 +51,9 @@ function useTabInUrl(
 ) {
   const defaultId = navigation[0]?.id
   const latest = useRef({ navigation, onItemChange })
-  latest.current = { navigation, onItemChange }
+  useLayoutEffect(() => {
+    latest.current = { navigation, onItemChange }
+  })
   const previousId = useRef(activeItemId)
 
   useEffect(() => {
@@ -131,6 +133,7 @@ export function DashboardShell({
 
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    const menuButton = menuButtonRef.current
     const focusTimer = window.setTimeout(() => closeButtonRef.current?.focus(), 50)
 
     const desktop = window.matchMedia('(min-width: 1024px)')
@@ -149,7 +152,7 @@ export function DashboardShell({
       document.removeEventListener('keydown', closeOnEscape)
       document.body.style.overflow = previousOverflow
       // after React has removed `inert` from the page behind the drawer
-      window.setTimeout(() => menuButtonRef.current?.focus(), 0)
+      window.setTimeout(() => menuButton?.focus(), 0)
     }
   }, [menuOpen])
 

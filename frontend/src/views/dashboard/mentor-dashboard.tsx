@@ -7,7 +7,6 @@ import {
   LayoutDashboard,
   UserRound,
   Users,
-  type LucideIcon,
 } from 'lucide-react'
 
 import {
@@ -28,7 +27,6 @@ import {
   getMentorEvaluations,
   getMentorStudents,
   getMentorTimesheets,
-  getPhase2BErrorDetail,
   type EvaluationDto,
   type MentorStudentDto,
   type TimesheetDto,

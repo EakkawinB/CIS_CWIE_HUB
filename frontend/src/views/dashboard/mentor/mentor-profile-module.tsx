@@ -3,10 +3,8 @@
 import {
   BadgeCheck,
   BriefcaseBusiness,
-  KeyRound,
   Mail,
   Phone,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 

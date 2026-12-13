@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ChevronDown, Download, Filter, RefreshCw, ShieldAlert } from 'lucide-react'
 
 import {
@@ -58,13 +58,13 @@ export function AdminAuditLogsModule() {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
 
-  const query = {
+  const query = useMemo(() => ({
     actionCode: actionCode || undefined,
     status: status || undefined,
     targetType: targetType || undefined,
     fromDate: fromDate ? new Date(fromDate).toISOString() : undefined,
     toDate: toDate ? new Date(toDate).toISOString() : undefined,
-  }
+  }), [actionCode, status, targetType, fromDate, toDate])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -78,7 +78,7 @@ export function AdminAuditLogsModule() {
     } finally {
       setLoading(false)
     }
-  }, [language, query.actionCode, query.fromDate, query.status, query.targetType, query.toDate])
+  }, [language, query])
 
   useEffect(() => {
     void load()

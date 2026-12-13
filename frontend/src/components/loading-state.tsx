@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import Image from 'next/image'
 
 import { useLanguage } from '@/lib/language-context'
 import { cn } from '@/lib/utils'
@@ -82,7 +83,9 @@ function useTimeoutMessage(
 ) {
   const [timedOut, setTimedOut] = useState(false)
   const callbackRef = useRef(onTimeout)
-  callbackRef.current = onTimeout
+  useLayoutEffect(() => {
+    callbackRef.current = onTimeout
+  })
 
   useEffect(() => {
     setTimedOut(false)
@@ -251,7 +254,7 @@ export function LoadingState({
         {showLabel ? <p className="text-sm font-medium text-muted-foreground">{visibleLabel}</p> : null}
       </>
     )
-  }, [columns, isCompact, label, rows, showLabel, size, skeletonShape, speed, tone, visibleLabel])
+  }, [columns, isCompact, rows, showLabel, size, skeletonShape, speed, tone, visibleLabel])
 
   return (
     <div
@@ -308,7 +311,7 @@ export function LoadingOverlay({
       )}
     >
       <div className="flex w-full max-w-sm flex-col items-center gap-5 rounded-2xl border border-border bg-card p-8 shadow-lg">
-        <img src={logoSrc} alt={logoAlt} className="size-16 object-contain" />
+        <Image src={logoSrc} alt={logoAlt} width={64} height={64} loading="eager" className="size-16 object-contain" />
         <div className="text-center">
           <h2 className="text-lg font-bold text-foreground">{title}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{fallbackDescription}</p>

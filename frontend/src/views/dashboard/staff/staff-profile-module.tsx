@@ -2,7 +2,6 @@
 
 import {
   BadgeCheck,
-  KeyRound,
   Mail,
   Phone,
   ShieldCheck,
@@ -11,7 +10,6 @@ import {
 
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
-import type { StaffProfileResponseDto } from '@/src/services/api'
 
 import {
   StaffModuleHeader,

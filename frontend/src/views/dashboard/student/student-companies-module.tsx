@@ -1,7 +1,7 @@
 'use client'
 
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
-import { Building2, MapPin, Search, SlidersHorizontal } from 'lucide-react'
+import { Building2, MapPin, Search } from 'lucide-react'
 
 import {
   DashboardButton,

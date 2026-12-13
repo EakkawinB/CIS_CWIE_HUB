@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useLayoutEffect, useEffect, useRef } from 'react'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 import { LoadingOverlay } from '@/components/loading-state'
@@ -20,7 +20,9 @@ export function LoginLoadingOverlay({
   const { language } = useLanguage()
   const t = getTranslation(language)
   const onCompleteRef = useRef(onComplete)
-  onCompleteRef.current = onComplete
+  useLayoutEffect(() => {
+    onCompleteRef.current = onComplete
+  })
 
   useEffect(() => {
     if (!onCompleteRef.current) return

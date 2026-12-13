@@ -5,7 +5,6 @@ import {
   FileText,
   Mail,
   Phone,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
@@ -16,7 +15,6 @@ import type {
 } from '@/src/services/api'
 
 import {
-  DashboardBadge,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 

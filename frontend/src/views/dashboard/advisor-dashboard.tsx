@@ -6,11 +6,9 @@ import {
   Calendar,
   ClipboardCheck,
   FileText,
-  GraduationCap,
   LayoutDashboard,
   UserRound,
   Users,
-  type LucideIcon,
 } from 'lucide-react'
 
 import {

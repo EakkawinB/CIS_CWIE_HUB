@@ -2,12 +2,8 @@
 
 import { useMemo, useState } from 'react'
 import {
-  Building2,
   Filter,
-  GraduationCap,
   MapPin,
-  Search,
-  Users,
 } from 'lucide-react'
 
 import {
@@ -109,8 +105,8 @@ export function StaffCompaniesModule({ data }: { data: StaffWorkspaceData }) {
   const isThai = language === 'th'
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<'all' | 'open' | 'closed'>('all')
-  const companies = data.companies ?? []
-  const positions = data.positions ?? []
+  const companies = useMemo(() => data.companies ?? [], [data.companies])
+  const positions = useMemo(() => data.positions ?? [], [data.positions])
   const filteredCompanies = useMemo(() => {
     const query = search.trim().toLowerCase()
     return companies.filter((company) => !query || company.company_name.toLowerCase().includes(query) || company.industry?.toLowerCase().includes(query) || company.province?.toLowerCase().includes(query))

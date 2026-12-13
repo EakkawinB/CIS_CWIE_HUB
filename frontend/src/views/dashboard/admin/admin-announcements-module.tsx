@@ -374,7 +374,6 @@ export function AdminAnnouncementsModule() {
             : ''
         }
         closeLabel={isThai ? 'ปิด' : 'Close'}
-        children={null}
         footer={
           <>
             <DashboardButton type="button" variant="outline" size="md" onClick={() => setDeleteTarget(null)}>
@@ -391,7 +390,9 @@ export function AdminAnnouncementsModule() {
             </DashboardButton>
           </>
         }
-      />
+      >
+        {null}
+      </DashboardDialog>
     </div>
   )
 }

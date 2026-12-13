@@ -10,7 +10,6 @@ import {
   ShieldAlert,
   User,
   Users,
-  type LucideIcon,
 } from 'lucide-react'
 
 import {

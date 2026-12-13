@@ -11,7 +11,6 @@ import {
   Megaphone,
   UserRound,
   UserRoundCheck,
-  type LucideIcon,
 } from 'lucide-react'
 
 import {

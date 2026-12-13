@@ -1,6 +1,6 @@
 'use client'
 
-import {
+import { useLayoutEffect,
   forwardRef,
   useEffect,
   useId,
@@ -693,7 +693,6 @@ export function DashboardFilterBar({
 export function DashboardDisabledInput({
   label,
   placeholder,
-  icon,
 }: {
   label?: string
   placeholder: string
@@ -774,7 +773,9 @@ export function DashboardDialog({
   const dialogRef = useRef<HTMLDivElement>(null)
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const onOpenChangeRef = useRef(onOpenChange)
-  onOpenChangeRef.current = onOpenChange
+  useLayoutEffect(() => {
+    onOpenChangeRef.current = onOpenChange
+  })
 
   useEffect(() => {
     if (!open) return

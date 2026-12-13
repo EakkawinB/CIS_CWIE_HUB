@@ -444,7 +444,6 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
               : `The current OTP for ${pendingAction?.user.email} will be invalidated and the user must request a new code.`
         }
         closeLabel={isThai ? 'ปิด' : 'Close'}
-        children={null}
         footer={
           <>
             <DashboardButton type="button" variant="outline" size="md" onClick={() => setPendingAction(null)}>
@@ -461,7 +460,9 @@ export function AdminUsersModule({ authUser }: { authUser: AdminAuthUser }) {
             </DashboardButton>
           </>
         }
-      />
+      >
+        {null}
+      </DashboardDialog>
     </div>
   )
 }

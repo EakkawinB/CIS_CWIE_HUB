@@ -233,7 +233,6 @@ export function AdminBackupRestoreModule() {
         title={isThai ? 'ยืนยันการสร้างชุดสำรอง' : 'Confirm backup snapshot'}
         description={isThai ? 'คำขอนี้จะสร้างสำเนาข้อมูลปัจจุบัน และอาจใช้ทรัพยากรของระบบในช่วงเวลาที่สำรอง' : 'This request creates a copy of current data and may use system resources while it runs.'}
         closeLabel={isThai ? 'ปิด' : 'Close'}
-        children={null}
         footer={
           <>
             <DashboardButton type="button" variant="outline" size="md" onClick={() => setConfirmOpen(false)}>
@@ -245,7 +244,9 @@ export function AdminBackupRestoreModule() {
             </DashboardButton>
           </>
         }
-      />
+      >
+        {null}
+      </DashboardDialog>
     </div>
   )
 }

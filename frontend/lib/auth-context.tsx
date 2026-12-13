@@ -1,7 +1,6 @@
 'use client'
 
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react'
-import { ApiResponse } from './api'
 import type { AppRole } from './rbac'
 
 export interface AuthUser {

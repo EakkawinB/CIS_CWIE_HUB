@@ -245,16 +245,15 @@ export function StaffUserManagementModule({
         title={isThai ? 'กำหนดนัดสัมภาษณ์' : 'Schedule interview'}
         description={scheduleTarget ? `${scheduleTarget.student_name || scheduleTarget.student_code}` : ''}
         closeLabel={isThai ? 'ปิด' : 'Close'}
-        children={
-          <div className="space-y-4">
-            <DashboardInput label={isThai ? 'วันและเวลา' : 'Date and time'} type="datetime-local" value={interviewAt} onChange={(event) => setInterviewAt(event.target.value)} size="lg" />
-            <DashboardSelect label={isThai ? 'ช่องทาง' : 'Channel'} value={interviewChannel} onChange={(event) => setInterviewChannel(event.target.value as 'online' | 'onsite' | 'phone')} size="lg">
-              <option value="online">{isThai ? 'ออนไลน์' : 'Online'}</option><option value="onsite">{isThai ? 'ที่สถานที่' : 'On-site'}</option><option value="phone">{isThai ? 'โทรศัพท์' : 'Phone'}</option>
-            </DashboardSelect>
-          </div>
-        }
         footer={<><DashboardButton type="button" variant="outline" size="md" onClick={() => setScheduleTarget(null)}>{isThai ? 'ยกเลิก' : 'Cancel'}</DashboardButton><DashboardButton type="button" size="md" disabled={!interviewAt || busyKey !== null} onClick={() => void submitSchedule()}>{isThai ? 'บันทึกนัด' : 'Save schedule'}</DashboardButton></>}
-      />
+      >
+        <div className="space-y-4">
+          <DashboardInput label={isThai ? 'วันและเวลา' : 'Date and time'} type="datetime-local" value={interviewAt} onChange={(event) => setInterviewAt(event.target.value)} size="lg" />
+          <DashboardSelect label={isThai ? 'ช่องทาง' : 'Channel'} value={interviewChannel} onChange={(event) => setInterviewChannel(event.target.value as 'online' | 'onsite' | 'phone')} size="lg">
+            <option value="online">{isThai ? 'ออนไลน์' : 'Online'}</option><option value="onsite">{isThai ? 'ที่สถานที่' : 'On-site'}</option><option value="phone">{isThai ? 'โทรศัพท์' : 'Phone'}</option>
+          </DashboardSelect>
+        </div>
+      </DashboardDialog>
 
       <DashboardDialog
         open={Boolean(rejectTarget)}
@@ -262,9 +261,10 @@ export function StaffUserManagementModule({
         title={isThai ? 'ยืนยันการปฏิเสธใบสมัคร' : 'Confirm application rejection'}
         description={rejectTarget ? (isThai ? `ใบสมัครของ ${rejectTarget.student_name || rejectTarget.student_code} จะถูกปฏิเสธและสถานะจะเปลี่ยนทันที` : `${rejectTarget.student_name || rejectTarget.student_code} will be rejected and their application status will change immediately.`) : ''}
         closeLabel={isThai ? 'ปิด' : 'Close'}
-        children={<DashboardTextarea label={isThai ? 'เหตุผล' : 'Rejection reason'} value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={4} />}
         footer={<><DashboardButton type="button" variant="outline" size="md" onClick={() => setRejectTarget(null)}>{isThai ? 'ยกเลิก' : 'Cancel'}</DashboardButton><DashboardButton type="button" variant="destructive" size="md" disabled={busyKey !== null} onClick={() => void submitRejection()}>{isThai ? 'ปฏิเสธ' : 'Reject'}</DashboardButton></>}
-      />
+      >
+        <DashboardTextarea label={isThai ? 'เหตุผล' : 'Rejection reason'} value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={4} />
+      </DashboardDialog>
 
       <DashboardDialog
         open={Boolean(registrationRejectTarget)}
@@ -272,9 +272,10 @@ export function StaffUserManagementModule({
         title={isThai ? 'ยืนยันการปฏิเสธคำขอ' : 'Confirm registration rejection'}
         description={registrationRejectTarget ? (isThai ? `คำขอของ ${registrationRejectTarget.full_name} จะถูกปฏิเสธและสถานะจะเปลี่ยนทันที` : `${registrationRejectTarget.full_name}'s request will be rejected and their status will change immediately.`) : ''}
         closeLabel={isThai ? 'ปิด' : 'Close'}
-        children={<DashboardTextarea label={isThai ? 'หมายเหตุ' : 'Review note'} value={registrationNote} onChange={(event) => setRegistrationNote(event.target.value)} rows={4} />}
         footer={<><DashboardButton type="button" variant="outline" size="md" onClick={() => setRegistrationRejectTarget(null)}>{isThai ? 'ยกเลิก' : 'Cancel'}</DashboardButton><DashboardButton type="button" variant="destructive" size="md" disabled={busyKey !== null} onClick={() => void submitRegistrationRejection()}>{isThai ? 'ปฏิเสธ' : 'Reject'}</DashboardButton></>}
-      />
+      >
+        <DashboardTextarea label={isThai ? 'หมายเหตุ' : 'Review note'} value={registrationNote} onChange={(event) => setRegistrationNote(event.target.value)} rows={4} />
+      </DashboardDialog>
     </div>
   )
 }

@@ -5,7 +5,6 @@ import {
   GraduationCap,
   Mail,
   Phone,
-  ShieldCheck,
   UserRound,
 } from 'lucide-react'
 
