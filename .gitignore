@@ -206,6 +206,7 @@ backend/backups/
 # Local-only files and test output
 # ============================
 docs/ui-guide.html
+docs/ui-feedback.html
 test-results/
 playwright-report/
 .claude/
