@@ -16,10 +16,10 @@ from app.services.email_service import get_email_service
 
 logger = logging.getLogger(__name__)
 
-OTP_TTL = 180  # 3 นาที
-OTP_FAIL_LIMIT = 5
+OTP_TTL = settings.OTP_TTL_SECONDS  # R18: 5 minutes
+OTP_FAIL_LIMIT = settings.OTP_FAIL_LIMIT
 OTP_FAIL_WINDOW = 15 * 60
-OTP_LOCK_TTL = 15 * 60
+OTP_LOCK_TTL = settings.OTP_LOCK_SECONDS  # R18: 10 minutes
 # Failures are counted per (email, client IP) so an attacker cannot lock the
 # real owner out from another IP. This ceiling over ALL IPs still caps
 # distributed guessing against one email.
@@ -187,6 +187,22 @@ async def get_lock_ttl(email: str, client_ip: str | None = None) -> int:
         raise RedisUnavailableError(str(exc)) from exc
 
 
+async def get_attempts_remaining(
+    email: str, client_ip: str | None = None
+) -> int:
+    """Wrong tries left before the lockout, for the sign-in screen.
+
+    Reads the same counter ``record_failed_attempt`` and ``verify_otp``
+    write, so an email that is not registered shows the same numbers.
+    """
+    redis = await _redis_or_raise()
+    try:
+        used = await redis.get(_fail_key(_scope(email, client_ip)))
+    except (RedisError, OSError) as exc:
+        raise RedisUnavailableError(str(exc)) from exc
+    return max(0, OTP_FAIL_LIMIT - int(used or 0))
+
+
 async def record_failed_attempt(
     email: str, client_ip: str | None = None
 ) -> int:
@@ -260,8 +276,8 @@ async def verify_otp(
     - ใช้ Lua compare-and-delete เพื่อให้ใช้ได้ครั้งเดียวแม้มีคำขอพร้อมกัน
       และไม่เผา OTP ทิ้งเมื่อผู้ใช้พิมพ์ผิด
     - ถูกต้อง → ลบ OTP + รีเซ็ตตัวนับผิด/ล็อก
-    - ผิด / หมดอายุ → นับ failed 1 ครั้ง; ครบ 5 ครั้ง → ล็อก 15 นาที
-      และส่งอีเมลแจ้งเตือนเจ้าของบัญชี
+    - ผิด / หมดอายุ → นับ failed 1 ครั้ง; ครบตามกำหนด (OTP_FAIL_LIMIT) →
+      ยกเลิก OTP, ล็อก (OTP_LOCK_SECONDS) และส่งอีเมลแจ้งเตือนเจ้าของบัญชี
     """
     redis = await _redis_or_raise()
     lock_ttl = 0
@@ -282,6 +298,9 @@ async def verify_otp(
 
         lock_ttl = await _record_failure(redis, email, client_ip)
         if lock_ttl:
+            # R18: the lockout also cancels the code, so it cannot be used
+            # once the lock has ended.
+            await redis.delete(_key(email, role))
             await _send_lockout_notice_once(redis, email, role)
     except OTPLockedError:
         raise

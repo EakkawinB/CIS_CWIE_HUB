@@ -32,6 +32,14 @@ const th = {
   close: 'ปิด',
   back: 'กลับไปหน้าเข้าสู่ระบบ',
   wrongCode: 'รหัสไม่ถูกต้อง',
+  wrongCodeLeft: (tries: number) => `รหัสไม่ถูกต้อง เหลือ ${tries} ครั้ง`,
+  triesWarning: (minutes: number | null) =>
+    minutes === null
+      ? 'ระวัง: ถ้าใส่ผิดอีกจนครบ ระบบจะยกเลิกรหัสนี้และล็อกการเข้าสู่ระบบชั่วคราว'
+      : `ระวัง: ถ้าใส่ผิดอีกจนครบ ระบบจะยกเลิกรหัสนี้และล็อก ${minutes} นาที`,
+  requestsLeft: (requests: number) => `ขอรหัสใหม่ได้อีก ${requests} ครั้ง`,
+  requestsWarning: 'ระวัง: ถ้าขอรหัสเกินจำนวนนี้ ระบบจะหยุดรับคำขอรหัสชั่วคราว',
+  requestsLocked: (time: string) => `ขอรหัสใหม่ได้อีกครั้งใน ${time}`,
   expiredTitle: 'รหัสหมดอายุแล้ว',
   expiredBody: (minutes: number) => `รหัส OTP ใช้ได้ ${minutes} นาที กดขอรหัสใหม่เพื่อรับรหัสทางอีเมล`,
   lockedTitle: 'ล็อกการเข้าสู่ระบบชั่วคราว',
@@ -74,6 +82,14 @@ const en: typeof th = {
   close: 'Close',
   back: 'Back to sign in',
   wrongCode: 'Incorrect code',
+  wrongCodeLeft: (tries: number) => `Incorrect code, ${tries} ${tries === 1 ? 'try' : 'tries'} left`,
+  triesWarning: (minutes: number | null) =>
+    minutes === null
+      ? 'Careful: if the wrong tries run out, this code is cancelled and sign-in is locked for a while'
+      : `Careful: if the wrong tries run out, this code is cancelled and sign-in is locked for ${minutes} min`,
+  requestsLeft: (requests: number) => `You can ask for ${requests} more ${requests === 1 ? 'code' : 'codes'}`,
+  requestsWarning: 'Careful: ask for more than this and new codes are paused for a while',
+  requestsLocked: (time: string) => `You can ask for a new code again in ${time}`,
   expiredTitle: 'Code expired',
   expiredBody: (minutes: number) => `An OTP works for ${minutes} minutes. Send a new code to get one by email`,
   lockedTitle: 'Sign-in locked for now',

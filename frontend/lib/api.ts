@@ -11,6 +11,9 @@ export interface ApiResponse<T> {
   token_type?: string
   status?: string
   success?: boolean
+  /** request-otp: code requests left for this email, and whether to warn. */
+  requests_remaining?: number
+  request_warning?: boolean
 }
 
 export class ApiError extends Error {
@@ -19,7 +22,9 @@ export class ApiError extends Error {
     message: string,
     public detail?: string,
     /** From the Retry-After header of a 429. */
-    public retryAfterSeconds?: number
+    public retryAfterSeconds?: number,
+    /** From a wrong OTP (400): tries left before the lock, and whether to warn. */
+    public attempts?: { remaining: number; warning: boolean }
   ) {
     super(message)
     this.name = 'ApiError'
@@ -107,7 +112,11 @@ async function request<T>(
       const errorKey = getErrorKey(response.status, errorDetail)
 
       const retryAfter = Number(response.headers.get('Retry-After')) || undefined
-      throw new ApiError(response.status, errorKey, errorDetail, retryAfter)
+      const attempts =
+        typeof errorData.attempts_remaining === 'number'
+          ? { remaining: errorData.attempts_remaining, warning: Boolean(errorData.attempts_warning) }
+          : undefined
+      throw new ApiError(response.status, errorKey, errorDetail, retryAfter, attempts)
     }
 
     return await response.json()

@@ -5,6 +5,7 @@ from datetime import date
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.core.academic_year import current_academic_year
 from app.models.company import Company
 from app.models.cwie_setting import CwieSetting
@@ -24,9 +25,9 @@ LANDING_POSITION_LIMIT = 3
 
 # What runs today when no settings row exists.
 DEFAULT_OTP_POLICY = OtpPolicy(
-    expires_seconds=180,
+    expires_seconds=settings.OTP_TTL_SECONDS,
     max_attempts=5,
-    lock_seconds=900,
+    lock_seconds=settings.OTP_LOCK_SECONDS,
     resend_seconds=30,
 )
 

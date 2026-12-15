@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
 
+from app.config import settings
 from app.core.academic_year import order_by_current_academic_year
 from app.database import get_db
 from app.models.student import Student
@@ -17,6 +19,7 @@ from app.services.otp_service import (
     EmailDeliveryError,
     OTPLockedError,
     create_otp,
+    get_attempts_remaining,
     get_lock_ttl,
     record_failed_attempt,
     verify_otp,
@@ -25,6 +28,7 @@ from app.core.security import create_access_token
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import (
     RateLimitBackendUnavailable,
+    RedisBurstLockLimiter,
     RedisFixedWindowLimiter,
 )
 from app.core.redis import RedisUnavailableError
@@ -46,15 +50,20 @@ router = APIRouter(
 
 
 # Shared Redis counters: every worker/host sees the same budget.
-# request-otp: 300 per IP per 15 min (campus NAT) + 3 per email per hour.
+# request-otp: 300 per IP per 15 min (campus NAT) + per email OTP_REQUEST_LIMIT
+# in OTP_REQUEST_WINDOW_SECONDS; the next request locks that email for
+# OTP_REQUEST_LOCK_SECONDS (R18).
 # verify-otp: 150 per IP per 15 min + 10 per email per 15 min.
 # The per-email caps and lockout are the real guessing controls; the IP caps
 # are coarse anti-DoS. Monitor real 429 rates and tune these if needed.
 _REQUEST_OTP_IP_LIMITER = RedisFixedWindowLimiter(
     limit=300, window_seconds=15 * 60, prefix="auth:request-otp:ip"
 )
-_REQUEST_OTP_EMAIL_LIMITER = RedisFixedWindowLimiter(
-    limit=3, window_seconds=60 * 60, prefix="auth:request-otp:email"
+_REQUEST_OTP_EMAIL_LIMITER = RedisBurstLockLimiter(
+    limit=settings.OTP_REQUEST_LIMIT,
+    window_seconds=settings.OTP_REQUEST_WINDOW_SECONDS,
+    lock_seconds=settings.OTP_REQUEST_LOCK_SECONDS,
+    prefix="auth:request-otp:email",
 )
 _VERIFY_OTP_IP_LIMITER = RedisFixedWindowLimiter(
     limit=150, window_seconds=15 * 60, prefix="auth:verify-otp:ip"
@@ -96,6 +105,45 @@ async def _enforce_rate_limit(limiter, key: str) -> None:
             detail="คำขอมากเกินไป กรุณาลองใหม่ภายหลัง",
             headers={"Retry-After": str(retry_after)},
         )
+
+
+async def _consume_request_limit(email: str):
+    """Count one code request for this email, whether or not it exists.
+
+    Counting before the account lookup keeps the numbers the same for
+    unknown emails, so they reveal nothing about who is registered.
+    """
+    try:
+        decision = await _REQUEST_OTP_EMAIL_LIMITER.hit(email)
+    except RateLimitBackendUnavailable as exc:
+        raise HTTPException(
+            status_code=503, detail=_AUTH_UNAVAILABLE
+        ) from exc
+    if not decision.allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="คำขอมากเกินไป กรุณาลองใหม่ภายหลัง",
+            headers={"Retry-After": str(decision.retry_after)},
+        )
+    return decision
+
+
+async def _invalid_otp_response(email: str, client_ip: str) -> JSONResponse:
+    """The uniform 400, now with the tries left and when to warn."""
+    try:
+        remaining = await get_attempts_remaining(email, client_ip)
+    except RedisUnavailableError as e:
+        raise HTTPException(
+            status_code=503, detail=_AUTH_UNAVAILABLE
+        ) from e
+    return JSONResponse(
+        status_code=400,
+        content={
+            "detail": _OTP_INVALID_MESSAGE,
+            "attempts_remaining": remaining,
+            "attempts_warning": remaining <= settings.OTP_FAIL_WARN_AT,
+        },
+    )
 
 
 def _profile_for_role(db: Session, role: str, user: User):
@@ -229,7 +277,7 @@ async def request_otp(
 
     client_ip = request.client.host if request.client else "unknown"
     await _enforce_rate_limit(_REQUEST_OTP_IP_LIMITER, client_ip)
-    await _enforce_rate_limit(_REQUEST_OTP_EMAIL_LIMITER, email)
+    request_limit = await _consume_request_limit(email)
 
     result = _lookup_role(email, db)
 
@@ -262,6 +310,10 @@ async def request_otp(
         "success": True,
         "message": _REQUEST_OTP_MESSAGE,
         "email": email,
+        "requests_remaining": request_limit.remaining,
+        "request_warning": (
+            request_limit.remaining <= settings.OTP_REQUEST_WARN_AT
+        ),
     }
 
 
@@ -325,10 +377,7 @@ async def verify_otp_route(
                 detail=_OTP_LOCKED_MESSAGE,
                 headers={"Retry-After": str(lock_ttl)},
             )
-        raise HTTPException(
-            status_code=400,
-            detail=_OTP_INVALID_MESSAGE,
-        )
+        return await _invalid_otp_response(email, client_ip)
 
     role, profile_id = result
 
@@ -352,10 +401,7 @@ async def verify_otp_route(
         ) from e
 
     if not is_valid:
-        raise HTTPException(
-            status_code=400,
-            detail=_OTP_INVALID_MESSAGE,
-        )
+        return await _invalid_otp_response(email, client_ip)
 
     # สร้าง JWT token
     access_token = create_access_token(

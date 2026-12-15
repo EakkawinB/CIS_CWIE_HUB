@@ -3,13 +3,15 @@
 import { useState, type FormEvent } from 'react'
 import { Mail } from 'lucide-react'
 import { authApi } from '@/lib/api'
+import type { RequestsLeft } from './otp-dialog'
 import { translateError } from '@/lib/auth-errors'
 import { authCopy } from '@/lib/copy/auth'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
+import { requestsLeft } from './otp-dialog'
 
 /** Asks for a code; the reply is the same whether or not the address is known. */
-export function EmailCodeForm({ onSent }: { onSent: (email: string) => void }) {
+export function EmailCodeForm({ onSent }: { onSent: (email: string, requests: RequestsLeft | null) => void }) {
   const { language } = useLanguage()
   const t = authCopy[language]
   const [email, setEmail] = useState('')
@@ -28,8 +30,8 @@ export function EmailCodeForm({ onSent }: { onSent: (email: string) => void }) {
     const abort = new AbortController()
     const timer = window.setTimeout(() => abort.abort(), 15000)
     try {
-      await authApi.requestOtp(email, { signal: abort.signal })
-      onSent(email)
+      const sent = await authApi.requestOtp(email, { signal: abort.signal })
+      onSent(email, requestsLeft(sent))
     } catch (failure) {
       setError(translateError(failure, language))
     } finally {

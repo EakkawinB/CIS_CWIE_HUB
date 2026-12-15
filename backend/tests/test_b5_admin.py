@@ -370,7 +370,7 @@ class B5AdminTests(unittest.TestCase):
         self.assertEqual(
             initial.json()["maintenance_mode"], False
         )
-        self.assertEqual(initial.json()["otp_ttl_seconds"], 180)
+        self.assertEqual(initial.json()["otp_ttl_seconds"], 300)
         self.assertEqual(initial.json()["max_upload_size_mb"], 10)
         self.assertIsNone(initial.json()["updated_by"])
 
@@ -391,7 +391,7 @@ class B5AdminTests(unittest.TestCase):
         )
         self.assertEqual(updated.status_code, 200, updated.text)
         self.assertEqual(updated.json()["maintenance_mode"], True)
-        self.assertEqual(updated.json()["otp_ttl_seconds"], 180)
+        self.assertEqual(updated.json()["otp_ttl_seconds"], 300)
         self.assertEqual(updated.json()["max_upload_size_mb"], 50)
         self.assertEqual(updated.json()["updated_by"], str(ADMIN_USER_ID))
 
@@ -422,7 +422,7 @@ class B5AdminTests(unittest.TestCase):
             db.close()
 
         # Stored only: the OTP policy is untouched by this API.
-        self.assertEqual(otp_service.OTP_TTL, 180)
+        self.assertEqual(otp_service.OTP_TTL, 300)
         service_source = Path(
             "app/services/otp_service.py"
         ).read_text(encoding="utf-8")
@@ -445,7 +445,7 @@ class B5AdminTests(unittest.TestCase):
         current = self.client.get(
             "/admin/settings", headers=self.admin_headers
         ).json()
-        self.assertEqual(current["otp_ttl_seconds"], 180)
+        self.assertEqual(current["otp_ttl_seconds"], 300)
         self.assertFalse(current["maintenance_mode"])
         with self.SessionLocal() as db:
             self.assertEqual(
@@ -457,7 +457,7 @@ class B5AdminTests(unittest.TestCase):
 
         # Sending the value that is already set is not a change.
         unchanged = patch_settings(
-            {"otp_ttl_seconds": 180, "maintenance_mode": True}
+            {"otp_ttl_seconds": 300, "maintenance_mode": True}
         )
         self.assertEqual(unchanged.status_code, 200, unchanged.text)
         self.assertTrue(unchanged.json()["maintenance_mode"])

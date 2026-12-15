@@ -57,8 +57,8 @@ class SystemSetting(Base):
     otp_ttl_seconds = Column(
         Integer,
         nullable=False,
-        default=180,
-        server_default="180",
+        default=300,
+        server_default="300",
     )
     max_upload_size_mb = Column(
         Integer,
@@ -75,8 +75,8 @@ class SystemSetting(Base):
     otp_lock_seconds = Column(
         Integer,
         nullable=False,
-        default=900,
-        server_default="900",
+        default=600,
+        server_default="600",
     )
     otp_resend_seconds = Column(
         Integer,

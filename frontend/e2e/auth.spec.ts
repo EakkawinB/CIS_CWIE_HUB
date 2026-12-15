@@ -56,15 +56,65 @@ test('shows the numbers from the server, not built-in ones', async ({ page }) =>
   await expect(dialog.getByRole('button', { name: 'ขอรหัสใหม่' })).toBeEnabled({ timeout: 6000 })
 })
 
-test('says the code is wrong without claiming how many tries are left', async ({ page }) => {
-  await open(page, '/login', { '/auth/verify-otp': reply({ detail: WRONG }, 400) })
+test('says how many tries are left after a wrong code', async ({ page }) => {
+  await open(page, '/login', { '/auth/verify-otp': reply({ detail: WRONG, attempts_remaining: 4, attempts_warning: false }, 400) })
   const dialog = await requestCode(page)
   await typeCode(page)
 
   await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
 
-  await expect(dialog.getByRole('alert')).toContainText('รหัสไม่ถูกต้อง')
-  await expect(dialog).not.toContainText('เหลือ')
+  await expect(dialog.getByRole('alert')).toContainText('รหัสไม่ถูกต้อง เหลือ 4 ครั้ง')
+  await expect(dialog.getByTestId('otp-tries-warning')).toHaveCount(0)
+})
+
+test('warns before the lock when few tries are left', async ({ page }) => {
+  await open(page, '/login', { '/auth/verify-otp': reply({ detail: WRONG, attempts_remaining: 2, attempts_warning: true }, 400) })
+  const dialog = await requestCode(page)
+  await typeCode(page)
+
+  await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
+
+  await expect(dialog.getByRole('alert')).toContainText('รหัสไม่ถูกต้อง เหลือ 2 ครั้ง')
+  // The lock time comes from the policy (720 s), not from the text.
+  await expect(dialog.getByTestId('otp-tries-warning')).toContainText('ล็อก 12 นาที')
+})
+
+test('shows how many code requests are left and warns on the last ones', async ({ page }) => {
+  await open(page, '/login', { '/auth/request-otp': { message: 'sent', requests_remaining: 2, request_warning: false } })
+  let calls = 0
+  await page.route('**/auth/request-otp', async (route) => {
+    calls += 1
+    const body = calls === 1 ? { requests_remaining: 2, request_warning: false } : { requests_remaining: 1, request_warning: true }
+    await route.fulfill({ json: { message: 'sent', ...body }, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
+  })
+  const dialog = await requestCode(page)
+
+  await expect(dialog).toContainText('ขอรหัสใหม่ได้อีก 2 ครั้ง')
+  await expect(dialog.getByTestId('otp-requests-warning')).toHaveCount(0)
+
+  await expect(dialog.getByRole('button', { name: 'ขอรหัสใหม่' })).toBeEnabled({ timeout: 6000 })
+  await dialog.getByRole('button', { name: 'ขอรหัสใหม่' }).click()
+
+  await expect(dialog).toContainText('ขอรหัสใหม่ได้อีก 1 ครั้ง')
+  await expect(dialog.getByTestId('otp-requests-warning')).toBeVisible()
+})
+
+test('counts down when asking for codes is locked', async ({ page }) => {
+  await open(page)
+  let calls = 0
+  await page.route('**/auth/request-otp', async (route) => {
+    calls += 1
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'Retry-After' }
+    if (calls === 1) return route.fulfill({ json: { message: 'sent', requests_remaining: 0, request_warning: true }, headers: cors })
+    return route.fulfill({ status: 429, json: { detail: 'คำขอมากเกินไป กรุณาลองใหม่ภายหลัง' }, headers: { ...cors, 'Retry-After': '300' } })
+  })
+  const dialog = await requestCode(page)
+  await expect(dialog.getByRole('button', { name: 'ขอรหัสใหม่' })).toBeEnabled({ timeout: 6000 })
+
+  await dialog.getByRole('button', { name: 'ขอรหัสใหม่' }).click()
+
+  await expect(dialog.getByTestId('otp-requests-locked')).toContainText(/ขอรหัสใหม่ได้อีกครั้งใน (5:00|4:5\d)/)
+  await expect(dialog.getByRole('button', { name: 'ขอรหัสใหม่' })).toBeDisabled()
 })
 
 test('keeps the keyboard inside the code dialog', async ({ page }) => {

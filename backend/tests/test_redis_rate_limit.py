@@ -192,6 +192,11 @@ class AuthRateLimitTests(unittest.TestCase):
             patch.object(
                 auth_router, "verify_otp", new=AsyncMock(return_value=False)
             ),
+            patch.object(
+                auth_router,
+                "get_attempts_remaining",
+                new=AsyncMock(return_value=4),
+            ),
         ):
             for _ in range(2):
                 response = self._post(
@@ -228,6 +233,7 @@ class AuthRateLimitTests(unittest.TestCase):
             patch.object(auth_router, "get_lock_ttl", new=AsyncMock(return_value=0)) as lock,
             patch.object(auth_router, "_lookup_role", return_value=("student", "65010001")),
             patch.object(auth_router, "verify_otp", new=AsyncMock(return_value=False)) as verify,
+            patch.object(auth_router, "get_attempts_remaining", new=AsyncMock(return_value=4)),
         ):
             for _ in range(2):
                 self.assertEqual(attacker.post("/auth/verify-otp", json=body).status_code, 400)
@@ -259,6 +265,11 @@ class AuthRateLimitTests(unittest.TestCase):
             ),
             patch.object(
                 auth_router, "verify_otp", new=AsyncMock(return_value=False)
+            ),
+            patch.object(
+                auth_router,
+                "get_attempts_remaining",
+                new=AsyncMock(return_value=4),
             ),
         ):
             for index in range(2):

@@ -18,6 +18,18 @@ export interface VerifiedLogin {
   access_token: string
 }
 
+export interface RequestsLeft {
+  remaining: number
+  warning: boolean
+}
+
+/** What request-otp says about the code requests left; null when it says nothing. */
+export function requestsLeft(response: { requests_remaining?: number; request_warning?: boolean }): RequestsLeft | null {
+  return typeof response.requests_remaining === 'number'
+    ? { remaining: response.requests_remaining, warning: Boolean(response.request_warning) }
+    : null
+}
+
 const EMPTY = ['', '', '', '', '', '']
 // Only used to pace the resend button if the policy cannot be read.
 const RESEND_FALLBACK_SECONDS = 30
@@ -36,12 +48,13 @@ const quiet = 'min-h-11 w-full rounded-lg px-5 text-sm font-semibold text-primar
 
 interface OtpDialogProps {
   email: string
+  initialRequests?: RequestsLeft | null
   onClose: () => void
   onVerified: (login: VerifiedLogin) => void
 }
 
 /** Mounted while a code is pending, so every state starts fresh each time. */
-export function OtpDialog({ email, onClose, onVerified }: OtpDialogProps) {
+export function OtpDialog({ email, initialRequests = null, onClose, onVerified }: OtpDialogProps) {
   const { language } = useLanguage()
   const t = authCopy[language]
   const inputs = useRef<(HTMLInputElement | null)[]>([])
@@ -53,6 +66,9 @@ export function OtpDialog({ email, onClose, onVerified }: OtpDialogProps) {
   const [error, setError] = useState<string | null>(null)
   const [verifying, setVerifying] = useState(false)
   const [resending, setResending] = useState(false)
+  const [requests, setRequests] = useState<RequestsLeft | null>(initialRequests)
+  const [tries, setTries] = useState<RequestsLeft | null>(null)
+  const [requestsLockedUntil, setRequestsLockedUntil] = useState<number | null>(null)
 
   useEffect(() => {
     let active = true
@@ -72,12 +88,14 @@ export function OtpDialog({ email, onClose, onVerified }: OtpDialogProps) {
   const expiresLeft = policy ? Math.max(0, policy.expires_seconds - elapsed) : null
   const resendLeft = Math.max(0, (policy?.resend_seconds ?? RESEND_FALLBACK_SECONDS) - elapsed)
   const lockLeft = lockedUntil === null ? 0 : Math.max(0, Math.ceil((lockedUntil - now) / 1000))
+  const requestsLockLeft = requestsLockedUntil === null ? 0 : Math.max(0, Math.ceil((requestsLockedUntil - now) / 1000))
   const complete = digits.every(Boolean)
   const view = lockLeft > 0 ? 'locked' : expiresLeft === 0 ? 'expired' : 'entry'
 
   const restart = () => {
     setDigits(EMPTY)
     setError(null)
+    setTries(null)
     setSentAt(Date.now())
     setNow(Date.now())
     inputs.current[0]?.focus()
@@ -88,10 +106,17 @@ export function OtpDialog({ email, onClose, onVerified }: OtpDialogProps) {
     setResending(true)
     setError(null)
     try {
-      await authApi.requestOtp(email)
+      const sent = await authApi.requestOtp(email)
+      setRequests(requestsLeft(sent))
       restart()
       toast.info(t.resent)
     } catch (failure) {
+      if (failure instanceof ApiError && failure.statusCode === 429 && failure.retryAfterSeconds) {
+        const lock = lockWindow(failure.retryAfterSeconds)
+        setNow(lock.now)
+        setRequestsLockedUntil(lock.until)
+        setRequests({ remaining: 0, warning: true })
+      }
       setError(translateError(failure, language))
     } finally {
       setResending(false)
@@ -120,7 +145,9 @@ export function OtpDialog({ email, onClose, onVerified }: OtpDialogProps) {
         }
       }
       const wrong = key === 'login.errors.otpInvalid' || key === 'login.errors.invalidOTP' || key === 'login.errors.otpExpired'
-      setError(wrong ? t.wrongCode : translateError(failure, language))
+      const attempts = failure instanceof ApiError ? failure.attempts : undefined
+      setTries(wrong && attempts ? { remaining: attempts.remaining, warning: attempts.warning } : null)
+      setError(wrong ? (attempts ? t.wrongCodeLeft(attempts.remaining) : t.wrongCode) : translateError(failure, language))
     }
   }
 
@@ -195,19 +222,35 @@ export function OtpDialog({ email, onClose, onVerified }: OtpDialogProps) {
                 {error}
               </p>
             )}
+            {tries?.warning && (
+              <p data-testid="otp-tries-warning" role="status" className="text-sm font-medium text-warning">
+                {t.triesWarning(policy ? minutes(policy.lock_seconds) : null)}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground">
               {[
                 expiresLeft === null ? null : t.expiresIn(clock(expiresLeft)),
                 resendLeft > 0 ? t.resendIn(clock(resendLeft)) : null,
                 policy ? t.lockRule(policy.max_attempts, minutes(policy.lock_seconds)) : null,
+                requests && requestsLockLeft === 0 ? t.requestsLeft(requests.remaining) : null,
               ]
                 .filter(Boolean)
                 .join(' · ')}
             </p>
+            {requests?.warning && requestsLockLeft === 0 && (
+              <p data-testid="otp-requests-warning" role="status" className="text-sm font-medium text-warning">
+                {t.requestsWarning}
+              </p>
+            )}
+            {requestsLockLeft > 0 && (
+              <p data-testid="otp-requests-locked" role="status" className="text-sm font-medium text-destructive">
+                {t.requestsLocked(clock(requestsLockLeft))}
+              </p>
+            )}
             <button type="button" onClick={verify} disabled={!complete || verifying} className={primary}>
               {t.verify}
             </button>
-            <button type="button" onClick={resend} disabled={resendLeft > 0 || resending} className={quiet}>
+            <button type="button" onClick={resend} disabled={resendLeft > 0 || resending || requestsLockLeft > 0} className={quiet}>
               {t.resend}
             </button>
           </div>
@@ -223,7 +266,7 @@ export function OtpDialog({ email, onClose, onVerified }: OtpDialogProps) {
                 {error}
               </p>
             )}
-            <button type="button" onClick={resend} disabled={resending} className={primary}>
+            <button type="button" onClick={resend} disabled={resending || requestsLockLeft > 0} className={primary}>
               {t.resend}
             </button>
           </div>

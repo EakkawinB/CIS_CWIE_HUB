@@ -19,6 +19,7 @@ import math
 import threading
 import time
 from collections import deque
+from dataclasses import dataclass
 from typing import Callable
 
 from redis.exceptions import RedisError
@@ -129,3 +130,68 @@ class RedisFixedWindowLimiter:
         if int(count) > self.limit:
             return max(1, int(ttl))
         return None
+
+
+@dataclass(frozen=True)
+class LimitDecision:
+    """Outcome of one ``RedisBurstLockLimiter.hit``."""
+
+    allowed: bool
+    remaining: int
+    retry_after: int | None = None
+
+
+class RedisBurstLockLimiter:
+    """``limit`` events per ``window_seconds``; the next one locks the key.
+
+    Unlike a fixed window, the lock lasts ``lock_seconds`` counted from the
+    event that tripped it, and events during the lock are not counted. Both
+    keys live in Redis so every worker shares the same budget.
+    """
+
+    def __init__(
+        self,
+        limit: int,
+        window_seconds: int,
+        lock_seconds: int,
+        prefix: str,
+    ) -> None:
+        self.limit = limit
+        self.window_seconds = window_seconds
+        self.lock_seconds = lock_seconds
+        self.prefix = prefix
+
+    def _count_key(self, key: str) -> str:
+        return f"ratelimit:{self.prefix}:{key}"
+
+    def _lock_key(self, key: str) -> str:
+        return f"ratelimit:{self.prefix}:lock:{key}"
+
+    async def hit(self, key: str, client=None) -> LimitDecision:
+        redis = client if client is not None else await get_redis()
+        if redis is None:
+            raise RateLimitBackendUnavailable("redis is not connected")
+
+        try:
+            lock_key = self._lock_key(key)
+            lock_ttl = await redis.ttl(lock_key)
+            if lock_ttl == -1:
+                # A lock that lost its expiry would never end: repair it.
+                await redis.expire(lock_key, self.lock_seconds)
+                lock_ttl = self.lock_seconds
+            if lock_ttl is not None and lock_ttl >= 0:
+                return LimitDecision(False, 0, max(1, int(lock_ttl)))
+
+            count, _ttl = await redis.eval(
+                _FIXED_WINDOW_SCRIPT,
+                1,
+                self._count_key(key),
+                self.window_seconds,
+            )
+            if int(count) > self.limit:
+                await redis.set(lock_key, 1, ex=self.lock_seconds)
+                await redis.delete(self._count_key(key))
+                return LimitDecision(False, 0, self.lock_seconds)
+            return LimitDecision(True, self.limit - int(count), None)
+        except (RedisError, OSError) as exc:
+            raise RateLimitBackendUnavailable(str(exc)) from exc

@@ -13,6 +13,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models.system_setting import SystemSetting
 from app.models.user import User
 from app.schemas.system_setting import (
@@ -23,7 +24,7 @@ from app.schemas.system_setting import (
 
 
 DEFAULT_MAINTENANCE_MODE = False
-DEFAULT_OTP_TTL_SECONDS = 180
+DEFAULT_OTP_TTL_SECONDS = settings.OTP_TTL_SECONDS
 DEFAULT_MAX_UPLOAD_SIZE_MB = 10
 
 

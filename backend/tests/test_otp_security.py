@@ -347,6 +347,8 @@ class AuthEnumerationTests(unittest.TestCase):
                 "success": True,
                 "message": auth_router._REQUEST_OTP_MESSAGE,
                 "email": "ghost@example.com",
+                "requests_remaining": 2,
+                "request_warning": False,
             },
         )
         self.assertNotIn("role", response.json())
@@ -374,6 +376,8 @@ class AuthEnumerationTests(unittest.TestCase):
                 "success": True,
                 "message": auth_router._REQUEST_OTP_MESSAGE,
                 "email": "student@example.com",
+                "requests_remaining": 2,
+                "request_warning": False,
             },
         )
         create_mock.assert_awaited_once()
@@ -390,6 +394,11 @@ class AuthEnumerationTests(unittest.TestCase):
                 "record_failed_attempt",
                 new=AsyncMock(return_value=0),
             ),
+            patch.object(
+                auth_router,
+                "get_attempts_remaining",
+                new=AsyncMock(return_value=4),
+            ),
         ):
             response = self._post(
                 "/auth/verify-otp",
@@ -400,6 +409,8 @@ class AuthEnumerationTests(unittest.TestCase):
         self.assertEqual(
             response.json()["detail"], auth_router._OTP_INVALID_MESSAGE
         )
+        self.assertEqual(response.json()["attempts_remaining"], 4)
+        self.assertFalse(response.json()["attempts_warning"])
 
     def test_verify_otp_lockout_returns_429(self):
         with (
@@ -484,6 +495,11 @@ class AuthEnumerationTests(unittest.TestCase):
             patch.object(
                 auth_router, "verify_otp", new=AsyncMock(return_value=False)
             ),
+            patch.object(
+                auth_router,
+                "get_attempts_remaining",
+                new=AsyncMock(return_value=2),
+            ),
         ):
             response = self._post(
                 "/auth/verify-otp",
@@ -494,6 +510,8 @@ class AuthEnumerationTests(unittest.TestCase):
         self.assertEqual(
             response.json()["detail"], auth_router._OTP_INVALID_MESSAGE
         )
+        self.assertEqual(response.json()["attempts_remaining"], 2)
+        self.assertTrue(response.json()["attempts_warning"])
 
 
 class OtpLimitConfigTests(unittest.TestCase):
@@ -569,7 +587,7 @@ class LockoutEmailTemplateTests(unittest.TestCase):
         )
 
         self.assertIn("ล็อก", subject)
-        self.assertIn("15 นาที", text_body)
+        self.assertIn("10 นาที", text_body)
         self.assertIn('dir="ltr"', html_body)
         self.assertIn("student@example.com", html_body)
         self.assertNotIn("รหัส OTP ของคุณ", html_body)

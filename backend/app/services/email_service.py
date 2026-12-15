@@ -18,6 +18,11 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
+def _minutes(seconds: int) -> int:
+    """Whole minutes for e-mail text, never less than 1."""
+    return max(1, -(-int(seconds) // 60))
+
+
 class EmailService:
     """บริการส่ง email ผ่าน Resend API"""
    
@@ -145,7 +150,7 @@ class EmailService:
 
                         <div class="otp-box">
                             <div class="otp-code">{otp}</div>
-                            <div class="otp-label">รหัส OTP จะหมดอายุภายใน 5 นาที</div>
+                            <div class="otp-label">รหัส OTP จะหมดอายุภายใน {_minutes(settings.OTP_TTL_SECONDS)} นาที</div>
                         </div>
 
                         <p>
@@ -176,7 +181,7 @@ class EmailService:
 
 รหัส OTP ของคุณ: {otp}
 
-รหัส OTP จะหมดอายุภายใน 5 นาที
+รหัส OTP จะหมดอายุภายใน {_minutes(settings.OTP_TTL_SECONDS)} นาที
 
 บัญชี: {recipient_email}
 บทบาท: {role}
@@ -262,14 +267,14 @@ class EmailService:
                     <div class="content">
                         <p>สวัสดี,</p>
                         <p>
-                            ระบบตรวจพบการป้อนรหัส OTP ผิด 5 ครั้งติดต่อกัน
+                            ระบบตรวจพบการป้อนรหัส OTP ผิด {settings.OTP_FAIL_LIMIT} ครั้งติดต่อกัน
                             สำหรับบัญชี <strong>{safe_email}</strong>
                         </p>
                         <div class="warning">
-                            เพื่อความปลอดภัย บัญชีนี้ถูกล็อกชั่วคราว 15 นาที
+                            เพื่อความปลอดภัย บัญชีนี้ถูกล็อกชั่วคราว {_minutes(settings.OTP_LOCK_SECONDS)} นาที
                         </div>
                         <p>
-                            หากคุณเป็นเจ้าของบัญชี กรุณารอ 15 นาที
+                            หากคุณเป็นเจ้าของบัญชี กรุณารอ {_minutes(settings.OTP_LOCK_SECONDS)} นาที
                             แล้วลองเข้าสู่ระบบใหม่
                         </p>
                         <p>
@@ -289,12 +294,12 @@ class EmailService:
         text_body = f"""
 สวัสดี,
 
-ระบบตรวจพบการป้อนรหัส OTP ผิด 5 ครั้งติดต่อกันสำหรับบัญชีนี้
-เพื่อความปลอดภัย บัญชีนี้ถูกล็อกชั่วคราว 15 นาที
+ระบบตรวจพบการป้อนรหัส OTP ผิด {settings.OTP_FAIL_LIMIT} ครั้งติดต่อกันสำหรับบัญชีนี้
+เพื่อความปลอดภัย บัญชีนี้ถูกล็อกชั่วคราว {_minutes(settings.OTP_LOCK_SECONDS)} นาที
 
 บัญชี: {recipient_email}
 
-หากคุณเป็นเจ้าของบัญชี กรุณารอ 15 นาทีแล้วลองเข้าสู่ระบบใหม่
+หากคุณเป็นเจ้าของบัญชี กรุณารอ {_minutes(settings.OTP_LOCK_SECONDS)} นาทีแล้วลองเข้าสู่ระบบใหม่
 หากคุณไม่ได้เป็นผู้พยายามเข้าสู่ระบบ กรุณาติดต่อเจ้าหน้าที่ทันที
 
 © 2026 CIS CWIE Hub. สงวนสิทธิ์ทั้งหมด

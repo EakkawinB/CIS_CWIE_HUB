@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
 
 
@@ -20,6 +20,22 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
     REDIS_URL: str = "redis://localhost:6379"
+
+    # OTP policy (R18): how long a code lives and how long a lockout lasts.
+    # system_settings keeps a copy for the sign-in screen; the bounds match
+    # its CHECK constraints.
+    OTP_TTL_SECONDS: int = Field(default=300, ge=30, le=3600)
+    OTP_LOCK_SECONDS: int = Field(default=600, ge=60, le=86400)
+    # Wrong tries before the code is cancelled and the lockout starts.
+    OTP_FAIL_LIMIT: int = Field(default=5, ge=1, le=20)
+    # Code requests per email: this many in the window, the next one locks
+    # further requests for the lock time.
+    OTP_REQUEST_LIMIT: int = Field(default=3, ge=1, le=20)
+    OTP_REQUEST_WINDOW_SECONDS: int = Field(default=300, ge=30, le=3600)
+    OTP_REQUEST_LOCK_SECONDS: int = Field(default=300, ge=30, le=86400)
+    # The sign-in screen warns when this many (or fewer) are left.
+    OTP_REQUEST_WARN_AT: int = Field(default=1, ge=0, le=20)
+    OTP_FAIL_WARN_AT: int = Field(default=2, ge=0, le=20)
 
     RESEND_API_KEY: str | None = None
     RESEND_FROM_EMAIL: str | None = None

@@ -12,7 +12,7 @@ import { useLanguage } from '@/lib/language-context'
 import { homeRouteForRole } from '@/lib/rbac'
 import { cn } from '@/lib/utils'
 import { EmailCodeForm } from './email-code-form'
-import { OtpDialog, type VerifiedLogin } from './otp-dialog'
+import { OtpDialog, type RequestsLeft, type VerifiedLogin } from './otp-dialog'
 
 type Mode = 'login' | 'register'
 
@@ -42,7 +42,7 @@ export function AuthCard() {
   const fromUrl = useSyncExternalStore(subscribeToUrl, modeInUrl, serverMode)
   const [chosen, setChosen] = useState<Mode | null>(null)
   const mode = chosen ?? fromUrl
-  const [codeFor, setCodeFor] = useState<string | null>(null)
+  const [codeFor, setCodeFor] = useState<{ email: string; requests: RequestsLeft | null } | null>(null)
   const [goingToSso, setGoingToSso] = useState(false)
   const [ssoError, setSsoError] = useState<string | null>(null)
   const [height, measure] = useHeight()
@@ -116,7 +116,7 @@ export function AuthCard() {
                   </p>
                 )}
                 <p className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{t.or}</p>
-                <EmailCodeForm onSent={setCodeFor} />
+                <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
                 <p className="text-xs text-muted-foreground">{t.mentorNote}</p>
               </>
             ) : (
@@ -135,7 +135,7 @@ export function AuthCard() {
                     </li>
                   ))}
                 </ol>
-                <EmailCodeForm onSent={setCodeFor} />
+                <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
                 <p className="text-sm text-muted-foreground">
                   {t.haveAccount}{' '}
                   <button type="button" onClick={() => setChosen('login')} className="min-h-11 font-semibold text-primary-text underline underline-offset-4">
@@ -148,7 +148,7 @@ export function AuthCard() {
         </div>
       </div>
 
-      {codeFor !== null && <OtpDialog email={codeFor} onClose={() => setCodeFor(null)} onVerified={signIn} />}
+      {codeFor !== null && <OtpDialog email={codeFor.email} initialRequests={codeFor.requests} onClose={() => setCodeFor(null)} onVerified={signIn} />}
       <BlockingPopup open={goingToSso} kind="sso" message={t.ssoGoing} onRetry={startSso} onClose={() => setGoingToSso(false)} />
     </div>
   )
