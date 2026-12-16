@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
-import { Lock, TimerOff, X } from 'lucide-react'
+import { Lock, Mail, TimerOff, X } from 'lucide-react'
 import { BlockingPopup } from '@/components/feedback/blocking-popup'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'
@@ -10,6 +10,7 @@ import { translateError } from '@/lib/auth-errors'
 import { authCopy } from '@/lib/copy/auth'
 import { useLanguage } from '@/lib/language-context'
 import { fetchOtpPolicy, type OtpPolicy } from '@/lib/public-api'
+import { cn } from '@/lib/utils'
 
 export interface VerifiedLogin {
   email: string
@@ -43,7 +44,7 @@ function lockWindow(seconds: number) {
 }
 
 const primary = 'min-h-11 w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50'
-const quiet = 'min-h-11 w-full rounded-lg px-5 text-sm font-semibold text-primary-text hover:bg-muted disabled:text-muted-foreground'
+const link = 'font-semibold text-primary-text underline underline-offset-2 disabled:text-muted-foreground disabled:no-underline'
 
 interface OtpDialogProps {
   email: string
@@ -63,6 +64,7 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
   const [now, setNow] = useState(() => Date.now())
   const [lockedUntil, setLockedUntil] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [shaking, setShaking] = useState(false)
   const [verifying, setVerifying] = useState(false)
   const [resending, setResending] = useState(false)
   const [requests, setRequests] = useState<RequestsLeft | null>(initialRequests)
@@ -148,6 +150,7 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
       const wrong = key === 'login.errors.otpInvalid' || key === 'login.errors.invalidOTP' || key === 'login.errors.otpExpired'
       const attempts = failure instanceof ApiError ? failure.attempts : undefined
       setTries(wrong && attempts ? { remaining: attempts.remaining, warning: attempts.warning } : null)
+      setShaking(wrong)
       setError(wrong ? (attempts ? t.wrongCodeLeft(attempts.remaining) : t.wrongCode) : translateError(failure, language))
     }
   }
@@ -195,10 +198,18 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
         </DialogClose>
 
         {view === 'entry' && (
-          <div className="space-y-4">
-            <DialogTitle className="pr-10 text-lg font-bold">{t.codeTitle}</DialogTitle>
-            <DialogDescription className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{t.codeSent(email)}</DialogDescription>
-            <div className="grid grid-cols-6 gap-2" role="group" aria-label={t.codeTitle}>
+          <div className="space-y-3">
+            <DialogTitle className="flex items-center gap-1.5 pr-10 text-base font-semibold">
+              <Mail className="size-[18px]" strokeWidth={1.5} aria-hidden />
+              {t.codeTitle}
+            </DialogTitle>
+            <DialogDescription className="text-[13px] text-muted-foreground [overflow-wrap:anywhere]">{t.codeSent(email)}</DialogDescription>
+            <div
+              className={cn('grid grid-cols-6 gap-1.5', shaking && 'otp-shake')}
+              onAnimationEnd={() => setShaking(false)}
+              role="group"
+              aria-label={t.codeTitle}
+            >
               {digits.map((digit, index) => (
                 <input
                   key={index}
@@ -214,53 +225,61 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
                   onKeyDown={(event) => onKeyDown(index, event)}
                   onPaste={onPaste}
                   onFocus={(event) => event.target.select()}
-                  className="h-12 min-w-0 rounded-lg border border-input bg-card text-center text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive"
+                  className="h-11 min-w-0 rounded-[10px] border border-border bg-card text-center text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring aria-invalid:border-destructive aria-invalid:text-destructive"
                 />
               ))}
             </div>
             {error && (
-              <p role="alert" className="text-sm font-semibold text-destructive">
+              <p role="alert" className="flex items-center gap-1.5 text-[13px] text-destructive">
+                <X className="size-3.5 shrink-0" strokeWidth={2} aria-hidden />
                 {error}
               </p>
             )}
             {tries?.warning && (
-              <p data-testid="otp-tries-warning" role="status" className="text-sm font-medium text-warning">
+              <p data-testid="otp-tries-warning" role="status" className="text-[13px] text-warning">
                 {t.triesWarning(policy ? minutes(policy.lock_seconds) : null)}
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              {[
-                expiresLeft === null ? null : t.expiresIn(clock(expiresLeft)),
-                resendLeft > 0 ? t.resendIn(clock(resendLeft)) : null,
-                policy ? t.lockRule(policy.max_attempts, minutes(policy.lock_seconds)) : null,
-                requests && requestsLockLeft === 0 ? t.requestsLeft(requests.remaining) : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {requests?.warning && requestsLockLeft === 0 && (
-              <p data-testid="otp-requests-warning" role="status" className="text-sm font-medium text-warning">
-                {t.requestsWarning}
-              </p>
-            )}
-            {requestsLockLeft > 0 && (
-              <p data-testid="otp-requests-locked" role="status" className="text-sm font-medium text-destructive">
-                {t.requestsLocked(clock(requestsLockLeft))}
               </p>
             )}
             <button type="button" onClick={verify} disabled={!complete || verifying} className={primary}>
               {t.verify}
             </button>
-            <button type="button" onClick={resend} disabled={resendLeft > 0 || resending || requestsLockLeft > 0} className={quiet}>
-              {t.resend}
-            </button>
+            <p className="text-center text-[13px] text-muted-foreground">
+              {[
+                expiresLeft === null ? null : t.expiresIn(clock(expiresLeft)),
+                resendLeft > 0 ? (requests && requestsLockLeft === 0 ? t.resendInWith(clock(resendLeft), requests.remaining) : t.resendIn(clock(resendLeft))) : null,
+                resendLeft === 0 && requests && requestsLockLeft === 0 ? t.requestsLeft(requests.remaining) : null,
+                policy ? t.lockRule(policy.max_attempts, minutes(policy.lock_seconds)) : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            {requests?.warning && requestsLockLeft === 0 && (
+              <p data-testid="otp-requests-warning" role="status" className="text-[13px] text-warning">
+                {t.requestsWarning}
+              </p>
+            )}
+            {requestsLockLeft > 0 && (
+              <p data-testid="otp-requests-locked" role="status" className="text-sm font-semibold tabular-nums text-destructive">
+                {t.requestsLocked(clock(requestsLockLeft))}
+              </p>
+            )}
+            {(resendLeft === 0 || error || requestsLockLeft > 0) && (
+              <p className="text-center text-[13px] text-muted-foreground">
+                {t.codeExpiredAsk}{' '}
+                <button type="button" onClick={resend} disabled={resendLeft > 0 || resending || requestsLockLeft > 0} className={link}>
+                  {t.resend}
+                </button>
+              </p>
+            )}
           </div>
         )}
 
         {view === 'expired' && policy && (
           <div className="flex flex-col items-center gap-3 pt-4 text-center">
-            <TimerOff className="size-8 text-primary-text" strokeWidth={1.5} aria-hidden />
-            <DialogTitle className="text-lg font-bold">{t.expiredTitle}</DialogTitle>
+            <span aria-hidden className="grid size-11 place-items-center rounded-full bg-warning-bg text-warning">
+              <TimerOff className="size-5" strokeWidth={1.75} />
+            </span>
+            <DialogTitle className="text-base font-semibold">{t.expiredTitle}</DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">{t.expiredBody(minutes(policy.expires_seconds))}</DialogDescription>
             {error && (
               <p role="alert" className="text-sm font-semibold text-destructive">
@@ -275,14 +294,16 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
 
         {view === 'locked' && (
           <div className="flex flex-col items-center gap-3 pt-4 text-center">
-            <Lock className="size-8 text-destructive" strokeWidth={1.5} aria-hidden />
-            <DialogTitle className="text-lg font-bold">{t.lockedTitle}</DialogTitle>
-            <p className="text-3xl font-bold tabular-nums" role="timer">
+            <span aria-hidden className="grid size-11 place-items-center rounded-full bg-destructive-bg text-destructive">
+              <Lock className="size-5" strokeWidth={1.75} />
+            </span>
+            <DialogTitle className="text-base font-semibold">{t.lockedTitle}</DialogTitle>
+            <p className="otp-breathe text-[28px] font-bold tabular-nums text-destructive" role="timer">
               {clock(lockLeft)}
             </p>
             {policy && <DialogDescription className="text-sm text-muted-foreground">{t.lockedBody(policy.max_attempts, minutes(policy.lock_seconds))}</DialogDescription>}
-            <button type="button" onClick={onClose} className={primary}>
-              {t.back}
+            <button type="button" disabled aria-disabled="true" className={primary}>
+              {t.resend}
             </button>
           </div>
         )}

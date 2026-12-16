@@ -4,12 +4,39 @@ import { useLanguage } from '@/lib/language-context'
 
 type Lang = 'en' | 'th'
 
-export function LanguageSwitcher() {
+/**
+ * `pill` is the landing and sign-in switcher; `solid` is the work-shell one in
+ * docs/ui-guide.html (TH and EN side by side, the active one filled).
+ */
+export function LanguageSwitcher({ variant = 'pill' }: { variant?: 'pill' | 'solid' }) {
   const { language, setLanguage } = useLanguage()
 
   const handleToggle = () => {
     const next: Lang = language === 'en' ? 'th' : 'en'
     setLanguage(next)
+  }
+
+  if (variant === 'solid') {
+    const option = (lang: Lang, label: string) => (
+      <span
+        className={`rounded-lg px-2.5 py-1 text-sm font-semibold transition-[background-color,color] duration-150 ${
+          language === lang ? 'bg-primary text-primary-foreground' : 'text-foreground'
+        }`}
+      >
+        {label}
+      </span>
+    )
+    return (
+      <button
+        type="button"
+        onClick={handleToggle}
+        className="relative inline-flex cursor-pointer items-center gap-0.5 before:absolute before:inset-x-0 before:-inset-y-2"
+      >
+        {option('th', 'TH')}
+        {option('en', 'EN')}
+        <span className="sr-only">{language === 'en' ? 'Switch to Thai' : 'เปลี่ยนเป็นภาษาอังกฤษ'}</span>
+      </button>
+    )
   }
 
   return (

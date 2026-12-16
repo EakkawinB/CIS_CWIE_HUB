@@ -3,17 +3,28 @@
 import { useState, useSyncExternalStore } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
-import { ArrowLeft, Repeat, Shield } from 'lucide-react'
 import { ROLE_LABELS } from '@/components/auth/role-switcher'
 import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth-context'
 import { useLanguage } from '@/lib/language-context'
-import { getTranslation } from '@/lib/translations'
 import { canAccessRoute, homeRouteForRole, safeRedirect, type AppRole } from '@/lib/rbac'
 
+// Wording from docs/ui-guide.html, "403 ไม่มีสิทธิ์".
 const TEXT = {
-  th: { switchTo: (role: string) => `สลับเป็น ${role}`, failed: 'สลับบทบาทไม่สำเร็จ ลองใหม่อีกครั้ง' },
-  en: { switchTo: (role: string) => `Switch to ${role}`, failed: 'Could not switch role. Please try again' },
+  th: {
+    title: 'ไม่มีสิทธิ์เข้าถึง',
+    body: 'บัญชีนี้ไม่มีสิทธิ์ใช้หน้านี้',
+    home: 'กลับหน้าหลัก',
+    switchTo: (role: string) => `สลับเป็น ${role}`,
+    failed: 'สลับบทบาทไม่สำเร็จ ลองใหม่อีกครั้ง',
+  },
+  en: {
+    title: 'No access',
+    body: 'This account cannot use this page',
+    home: 'Back to home',
+    switchTo: (role: string) => `Switch to ${role}`,
+    failed: 'Could not switch role. Please try again',
+  },
 }
 
 // ProtectedRoute sends the page the person tried to open in ?from=
@@ -29,7 +40,6 @@ export default function UnauthorizedPage() {
   const from = useSyncExternalStore(subscribe, fromInUrl, noFrom)
   const [switching, setSwitching] = useState(false)
   const { language } = useLanguage()
-  const t = getTranslation(language)
   const reduceMotion = useReducedMotion()
   const homeRoute = isAuthenticated ? homeRouteForRole(user?.role) : '/login'
   const text = TEXT[language]
@@ -60,51 +70,31 @@ export default function UnauthorizedPage() {
         initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: reduceMotion ? 0 : 0.25 }}
-        className="w-full max-w-md rounded-2xl border border-border bg-card p-7 text-center shadow-lg md:p-9"
+        className="w-full max-w-sm rounded-[14px] border border-border bg-card p-4 text-center"
       >
-        <div className="mx-auto grid size-14 place-items-center rounded-xl bg-destructive/10 text-destructive">
-          <Shield className="size-7" />
-        </div>
+        <div className="font-display text-[44px] font-bold leading-none text-primary-text">403</div>
+        <h1 className="mt-2 text-base font-semibold text-foreground">{text.title}</h1>
+        <p className="mb-3 mt-1 text-sm text-muted-foreground">{text.body}</p>
 
-        <h1 className="mt-5 font-display text-2xl font-bold text-foreground">
-          {t.authBoundary.unauthorizedTitle}
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          {t.authBoundary.unauthorizedDescription}
-        </p>
-
-        <div className="mt-6 grid gap-3">
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link
+            href={homeRoute}
+            className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-border px-3.5 text-sm font-semibold text-foreground transition-[background-color] duration-150 hover:bg-muted"
+          >
+            {text.home}
+          </Link>
           {otherRoles.map((role) => (
             <button
               key={role}
               type="button"
               disabled={switching}
               onClick={() => void change(role)}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+              className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90 disabled:opacity-60"
             >
-              <Repeat className="size-4" />
               {text.switchTo(ROLE_LABELS[role][language])}
             </button>
           ))}
-          <Link
-            href={homeRoute}
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
-          >
-            <ArrowLeft className="size-4" />
-            {t.authBoundary.backToDashboard}
-          </Link>
-          <Link
-            href="/"
-            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-border px-4 text-sm font-semibold text-foreground transition hover:bg-muted"
-          >
-            <ArrowLeft className="size-4" />
-            {t.authBoundary.backToHome}
-          </Link>
         </div>
-
-        <p className="mt-6 text-xs leading-5 text-muted-foreground">
-          {t.authBoundary.administratorHelp}
-        </p>
       </motion.div>
     </motion.main>
   )

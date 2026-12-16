@@ -30,7 +30,7 @@ export function SessionExpiredPopup() {
     <Dialog open={sessionExpired}>
       <DialogContent className="sm:w-[min(300px,calc(100vw-2rem))]">
         <div className="flex flex-col items-center gap-2 py-2 text-center">
-          <span aria-hidden className="grid size-11 place-items-center rounded-full bg-warning/15 text-warning">
+          <span aria-hidden className="grid size-11 place-items-center rounded-full bg-warning-bg text-warning">
             <Timer className="size-5" strokeWidth={1.75} />
           </span>
           <DialogTitle className="text-sm font-semibold">{t.title}</DialogTitle>

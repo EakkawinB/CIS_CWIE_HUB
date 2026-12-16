@@ -112,7 +112,7 @@ test.describe('refused page', () => {
     await stubApi(page)
     await page.goto('/unauthorized?from=%2Fstudent')
 
-    await expect(page.getByRole('heading', { name: 'ไม่มีสิทธิ์เข้าใช้งาน' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'ไม่มีสิทธิ์เข้าถึง' })).toBeVisible()
     await expect(page.getByRole('button', { name: /สลับเป็น/ })).toHaveCount(0)
   })
 })

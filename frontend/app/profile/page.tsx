@@ -98,6 +98,7 @@ function ProfileBody() {
     }
   }
 
+  const initial = (user?.email ?? '?').charAt(0).toUpperCase()
   return (
     <div className="min-h-dvh bg-surface text-foreground">
       <header className="flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-2 sm:px-6">
@@ -105,57 +106,72 @@ function ProfileBody() {
           <ArrowLeft className="size-4" aria-hidden />
           {t.back}
         </Link>
-        <LanguageSwitcher />
+        <LanguageSwitcher variant="solid" />
       </header>
-      <main className="mx-auto w-full max-w-xl space-y-4 px-4 py-8">
-        <h1 className="text-2xl font-bold">{t.title}</h1>
-        <section className="space-y-3 rounded-2xl border border-border bg-card p-5">
-          <dl className="grid gap-3 text-sm sm:grid-cols-[8rem_1fr]">
-            <dt className="text-muted-foreground">{t.email}</dt>
-            <dd className="break-all font-medium">{user?.email}</dd>
-            <dt className="text-muted-foreground">{t.roles}</dt>
-            <dd className="font-medium">{user?.roles.map((role) => ROLE_LABELS[role][language]).join(' · ')}</dd>
-          </dl>
-        </section>
-        <form onSubmit={save} className="space-y-3 rounded-2xl border border-border bg-card p-5">
-          <h2 className="font-semibold">{t.contact}</h2>
-          {loadFailed ? (
-            <p role="alert" className="text-sm font-medium text-destructive">
-              {t.loadFailed}
-            </p>
-          ) : (
-            <>
-              <div>
-                <label htmlFor="profile-phone" className="text-sm font-semibold">
+      <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-8">
+        <h1 className="mb-3 text-[22px] font-bold">{t.title}</h1>
+        <div className="overflow-hidden rounded-[14px] border border-border bg-card">
+          <section className="flex flex-wrap items-center gap-4 bg-primary-soft p-5">
+            <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
+              {initial}
+            </span>
+            <div className="min-w-0">
+              <p className="break-all text-lg font-bold">{user?.email}</p>
+              <p className="mt-1.5 flex flex-wrap gap-1.5">
+                <span className="sr-only">{t.roles}</span>
+                {user?.roles.map((role) => (
+                  <span key={role} className="rounded-full bg-card px-2.5 py-0.5 text-[13px] font-semibold text-primary-text">
+                    {ROLE_LABELS[role][language]}
+                  </span>
+                ))}
+              </p>
+            </div>
+          </section>
+          <form onSubmit={save} className="p-5">
+            <h2 className="text-[13px] text-muted-foreground">{t.contact}</h2>
+            {loadFailed ? (
+              <p role="alert" className="mt-2 flex items-center gap-1.5 text-sm text-destructive">
+                {t.loadFailed}
+              </p>
+            ) : (
+              <>
+                <label htmlFor="profile-phone" className="mt-1 block text-sm font-semibold">
                   {t.phone}
                 </label>
-                <input
-                  id="profile-phone"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  maxLength={50}
-                  value={phone}
-                  disabled={!loaded}
-                  onChange={(event) => setPhone(event.target.value)}
-                  aria-describedby="profile-phone-hint"
-                  className="mt-1 min-h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
-                />
-                <p id="profile-phone-hint" className="mt-1 text-xs text-muted-foreground">
+                <div className="mt-1 flex gap-2">
+                  <input
+                    id="profile-phone"
+                    type="tel"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    maxLength={50}
+                    value={phone}
+                    disabled={!loaded}
+                    onChange={(event) => setPhone(event.target.value)}
+                    aria-describedby="profile-phone-hint"
+                    aria-invalid={error ? true : undefined}
+                    className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 text-[15px] outline-none transition-[border-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!loaded || saving}
+                    className="min-h-11 shrink-0 rounded-[10px] bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
+                  >
+                    {saving ? t.saving : t.save}
+                  </button>
+                </div>
+                <p id="profile-phone-hint" className="mt-1.5 text-[13px] text-muted-foreground">
                   {t.hint}
                 </p>
-              </div>
-              {error && (
-                <p role="alert" className="text-sm font-medium text-destructive">
-                  {error}
-                </p>
-              )}
-              <button type="submit" disabled={!loaded || saving} className="min-h-11 rounded-lg bg-primary px-6 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">
-                {saving ? t.saving : t.save}
-              </button>
-            </>
-          )}
-        </form>
+                {error && (
+                  <p role="alert" className="mt-1.5 text-[13px] text-destructive">
+                    {error}
+                  </p>
+                )}
+              </>
+            )}
+          </form>
+        </div>
       </main>
     </div>
   )

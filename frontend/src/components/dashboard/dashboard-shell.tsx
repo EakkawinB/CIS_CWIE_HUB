@@ -7,10 +7,9 @@ import {
   LogOut,
   Menu,
   Moon,
-  PanelLeftClose,
-  PanelLeftOpen,
+  ChevronsLeft,
+  ChevronsRight,
   Sun,
-  UserRound,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -90,8 +89,6 @@ export function DashboardShell({
   navigation,
   activeItemId,
   onItemChange,
-  headerTitle,
-  headerMeta,
   brandCaption,
 }: {
   role: DashboardRole
@@ -99,6 +96,7 @@ export function DashboardShell({
   navigation: DashboardNavigationItem[]
   activeItemId: string
   onItemChange: (id: string) => void
+  /** Kept so existing callers compile; the guide's top bar shows no title or e-mail. */
   headerTitle?: string
   headerMeta?: string
   brandCaption?: string
@@ -166,14 +164,12 @@ export function DashboardShell({
   }
 
   const displayRole = roleLabels[role][language]
-  const currentHeaderTitle = headerTitle ?? displayRole
-  const currentHeaderMeta =
-    headerMeta ?? user?.email ?? (isThai ? 'กำลังตรวจสอบข้อมูลผู้ใช้' : 'Checking account')
+  const initial = (user?.email ?? '?').charAt(0).toUpperCase()
   const collapseLabel = collapsed
     ? isThai ? 'ขยายแถบเมนู' : 'Expand sidebar'
     : isThai ? 'พับแถบเมนู' : 'Collapse sidebar'
   const iconButton =
-    'grid size-10 shrink-0 place-items-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-muted'
+    'grid size-[34px] shrink-0 place-items-center rounded-[10px] border border-border bg-card text-foreground transition-colors duration-150 hover:bg-muted active:scale-[0.97]'
 
   return (
     <div data-dashboard className="min-h-screen bg-surface text-foreground">
@@ -191,7 +187,7 @@ export function DashboardShell({
           'fixed inset-y-0 left-0 z-50 flex w-[17rem] flex-col border-r border-border bg-card motion-reduce:transition-none lg:visible lg:translate-x-0',
           animate && 'transition-[translate,width,visibility] duration-200 ease-out',
           menuOpen ? 'visible translate-x-0 shadow-lg lg:shadow-none' : 'invisible -translate-x-full',
-          collapsed && 'lg:w-[4.5rem]'
+          collapsed && 'lg:w-14'
         )}
       >
         <div
@@ -202,7 +198,7 @@ export function DashboardShell({
         >
           <Link
             href="/"
-            className="flex min-w-0 items-center gap-3 rounded-md"
+            className={cn('flex min-w-0 items-center gap-3 rounded-md', collapsed && 'lg:hidden')}
             aria-label="CIS CWIE Hub home"
             onClick={closeMenu}
           >
@@ -211,10 +207,10 @@ export function DashboardShell({
               alt="Official CIS KMUTNB logo"
               width={68}
               height={48}
-              className={cn('h-10 w-auto object-contain', collapsed && 'lg:h-8')}
+              className="h-10 w-auto object-contain"
               priority
             />
-            <span className={cn('min-w-0 border-l border-border pl-3', collapsed && 'lg:hidden')}>
+            <span className="min-w-0 border-l border-border pl-3">
               <strong className="block truncate font-display text-sm tracking-tight text-foreground">
                 CIS CWIE Hub
               </strong>
@@ -223,6 +219,17 @@ export function DashboardShell({
               </span>
             </span>
           </Link>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-expanded={!collapsed}
+            aria-controls="dashboard-sidebar"
+            title={collapseLabel}
+            aria-label={collapseLabel}
+            className="hidden size-7 shrink-0 place-items-center rounded-md border border-border text-foreground transition-colors duration-150 hover:bg-muted lg:grid"
+          >
+            {collapsed ? <ChevronsRight className="size-4" aria-hidden /> : <ChevronsLeft className="size-4" aria-hidden />}
+          </button>
           <button
             ref={closeButtonRef}
             type="button"
@@ -249,10 +256,10 @@ export function DashboardShell({
                 aria-current={active ? 'page' : undefined}
                 title={collapsed ? item.label[language] : undefined}
                 className={cn(
-                  'flex min-h-10 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors pointer-coarse:min-h-11',
+                  'flex min-h-10 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm transition-[background-color,color,translate] duration-200 pointer-coarse:min-h-11',
                   active
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                    ? 'bg-primary-soft font-semibold text-primary-text'
+                    : 'text-foreground hover:translate-x-0.5 hover:bg-muted',
                   collapsed && 'lg:justify-center lg:px-0'
                 )}
               >
@@ -265,26 +272,6 @@ export function DashboardShell({
           })}
         </nav>
 
-        <div className="hidden border-t border-border p-3 lg:block">
-          <button
-            type="button"
-            onClick={toggleCollapsed}
-            aria-expanded={!collapsed}
-            aria-controls="dashboard-sidebar"
-            title={collapseLabel}
-            className={cn(
-              'flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground',
-              collapsed && 'justify-center px-0'
-            )}
-          >
-            {collapsed ? (
-              <PanelLeftOpen className="size-[18px] shrink-0" />
-            ) : (
-              <PanelLeftClose className="size-[18px] shrink-0" />
-            )}
-            <span className={cn('truncate', collapsed && 'sr-only')}>{collapseLabel}</span>
-          </button>
-        </div>
       </aside>
 
       <div
@@ -292,7 +279,7 @@ export function DashboardShell({
         className={cn(
           'motion-reduce:transition-none',
           animate && 'transition-[padding] duration-200 ease-out',
-          collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-[17rem]'
+          collapsed ? 'lg:pl-14' : 'lg:pl-[17rem]'
         )}
       >
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-card px-4 sm:px-6 lg:px-8">
@@ -309,18 +296,10 @@ export function DashboardShell({
               <Menu className="size-5" />
             </button>
             <RoleSwitcher />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">
-                {currentHeaderTitle}
-              </p>
-              <p className="truncate text-xs text-muted-foreground">
-                {currentHeaderMeta}
-              </p>
-            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <LanguageSwitcher />
+            <LanguageSwitcher variant="solid" />
             <button
               type="button"
               onClick={toggleTheme}
@@ -337,8 +316,12 @@ export function DashboardShell({
             >
               {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </button>
-            <Link href="/profile" className={iconButton} aria-label={isThai ? 'โปรไฟล์ของฉัน' : 'My profile'}>
-              <UserRound className="size-4" />
+            <Link
+              href="/profile"
+              aria-label={isThai ? 'โปรไฟล์ของฉัน' : 'My profile'}
+              className="grid size-[30px] shrink-0 place-items-center rounded-full bg-primary text-[13px] font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90"
+            >
+              {initial}
             </Link>
             <button
               type="button"
