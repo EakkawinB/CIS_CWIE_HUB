@@ -29,7 +29,7 @@ test.describe('sign-in page', () => {
     await page.goto('/login?mode=register')
 
     await expect(page.getByText('ระบบปิดรหัส OTP ชั่วคราว')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'เข้าสู่ระบบด้วย ICIT SSO' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'เข้าสู่ระบบด้วย ICIT Account (SSO)' })).toBeVisible()
     await expect(page.getByLabel('อีเมล')).toHaveCount(0)
   })
 

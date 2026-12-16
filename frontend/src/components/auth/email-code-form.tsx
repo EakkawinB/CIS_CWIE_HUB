@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { Mail } from 'lucide-react'
 import { authApi } from '@/lib/api'
 import type { RequestsLeft } from './otp-dialog'
 import { translateError } from '@/lib/auth-errors'
@@ -46,8 +45,7 @@ export function EmailCodeForm({ onSent }: { onSent: (email: string, requests: Re
         <label htmlFor="sign-in-email" className="text-sm font-semibold">
           {t.email}
         </label>
-        <div className="relative mt-1">
-          <Mail aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="mt-1">
           <input
             id="sign-in-email"
             type="email"
@@ -55,7 +53,7 @@ export function EmailCodeForm({ onSent }: { onSent: (email: string, requests: Re
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="min-h-11 w-full rounded-lg border border-input bg-card pl-10 pr-3 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-11 w-full rounded-[10px] border border-border bg-card px-3 text-[15px] outline-none transition-[border-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-ring"
           />
         </div>
       </div>
@@ -64,7 +62,7 @@ export function EmailCodeForm({ onSent }: { onSent: (email: string, requests: Re
           {error}
         </p>
       )}
-      <button type="submit" disabled={sending} className="min-h-11 w-full rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60">
+      <button type="submit" disabled={sending} className="min-h-11 w-full rounded-[10px] bg-primary px-4 text-[15px] font-semibold text-primary-foreground transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.97] disabled:opacity-60">
         {sending ? t.sending : t.sendCode}
       </button>
     </form>

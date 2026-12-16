@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { motion } from 'motion/react'
-import { KeyRound } from 'lucide-react'
 import { BlockingPopup } from '@/components/feedback/blocking-popup'
 import { toast } from '@/components/ui/toast'
 import { ssoApi } from '@/lib/api'
@@ -85,6 +84,12 @@ export function AuthCard() {
     }
   }
 
+  const ssoButton = (
+    <button type="button" onClick={startSso} disabled={goingToSso} className="flex min-h-11 w-full items-center justify-center rounded-[10px] border border-border bg-card px-4 text-[15px] font-semibold transition-[background-color,transform] duration-150 hover:bg-muted active:scale-[0.97] disabled:opacity-60">
+      {t.sso}
+    </button>
+  )
+
   // The session is already in the cookies the server just set; only go home.
   const signIn = ({ role }: VerifiedLogin) => {
     toast.success(t.signedIn)
@@ -129,17 +134,30 @@ export function AuthCard() {
                   <h1 className="text-2xl font-bold">{t.signInTitle}</h1>
                   <p className="mt-1 text-sm text-muted-foreground">{internalOtp ? t.signInLead : t.signInLeadSsoOnly}</p>
                 </div>
-                <button type="button" onClick={startSso} disabled={goingToSso} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-5 text-sm font-semibold hover:bg-muted disabled:opacity-60">
-                  <KeyRound className="size-4" aria-hidden />
-                  {t.sso}
-                </button>
-                {ssoError && (
-                  <p role="alert" className="text-sm font-medium text-destructive">
-                    {ssoError}
-                  </p>
+                {/* E-mail code first (R23 item 20); with university OTP off the ICIT button leads, as before. */}
+                {internalOtp ? (
+                  <>
+                    <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
+                    <p className="flex items-center gap-2 text-[13px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{t.or}</p>
+                    {ssoButton}
+                    {ssoError && (
+                      <p role="alert" className="text-sm font-medium text-destructive">
+                        {ssoError}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    {ssoButton}
+                    {ssoError && (
+                      <p role="alert" className="text-sm font-medium text-destructive">
+                        {ssoError}
+                      </p>
+                    )}
+                    <p className="flex items-center gap-2 text-[13px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{t.orMentor}</p>
+                    <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
+                  </>
                 )}
-                <p className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{internalOtp ? t.or : t.orMentor}</p>
-                <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
                 <p className="text-xs text-muted-foreground">{internalOtp ? t.mentorNote : t.mentorNoteSsoOnly}</p>
                 <DevLoginPanel redirect={redirect} />
               </>
@@ -164,10 +182,7 @@ export function AuthCard() {
                 ) : (
                   <div className="space-y-3">
                     <p className="text-sm text-muted-foreground">{t.registerSsoOnly}</p>
-                    <button type="button" onClick={startSso} disabled={goingToSso} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-5 text-sm font-semibold hover:bg-muted disabled:opacity-60">
-                      <KeyRound className="size-4" aria-hidden />
-                      {t.sso}
-                    </button>
+                    {ssoButton}
                     {ssoError && (
                       <p role="alert" className="text-sm font-medium text-destructive">
                         {ssoError}
