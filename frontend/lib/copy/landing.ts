@@ -9,7 +9,7 @@ const th = {
     positions: 'ตำแหน่งงาน',
     companies: 'สถานประกอบการ',
     eligibility: 'เช็กคุณสมบัติ',
-    faq: 'คำถามที่พบบ่อย',
+    faq: 'FAQ',
     signIn: 'เข้าสู่ระบบ',
     register: 'ลงทะเบียน',
     dashboard: 'เข้าสู่ Dashboard',

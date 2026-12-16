@@ -5,15 +5,38 @@ import { useLanguage } from '@/lib/language-context'
 type Lang = 'en' | 'th'
 
 /**
- * `pill` is the landing and sign-in switcher; `solid` is the work-shell one in
- * docs/ui-guide.html (TH and EN side by side, the active one filled).
+ * `pill` is the sign-in switcher; `solid` is the work-shell one in docs/ui-guide.html
+ * (TH and EN side by side, the active one filled); `text` is the landing navbar's
+ * "EN | TH" with the active language in the brand colour.
  */
-export function LanguageSwitcher({ variant = 'pill' }: { variant?: 'pill' | 'solid' }) {
+export function LanguageSwitcher({ variant = 'pill' }: { variant?: 'pill' | 'solid' | 'text' }) {
   const { language, setLanguage } = useLanguage()
 
   const handleToggle = () => {
     const next: Lang = language === 'en' ? 'th' : 'en'
     setLanguage(next)
+  }
+
+  if (variant === 'text') {
+    const option = (lang: Lang, label: string) => (
+      <button
+        type="button"
+        onClick={() => setLanguage(lang)}
+        aria-pressed={language === lang}
+        className={`grid min-h-11 min-w-8 cursor-pointer place-items-center rounded-md px-1.5 text-[13px] font-semibold tracking-[0.04em] transition-colors duration-150 ${
+          language === lang ? 'text-primary-text' : 'text-muted-foreground hover:text-foreground'
+        }`}
+      >
+        {label}
+      </button>
+    )
+    return (
+      <div role="group" aria-label={language === 'en' ? 'Language' : 'ภาษา'} className="inline-flex items-center">
+        {option('en', 'EN')}
+        <i aria-hidden className="not-italic text-border">|</i>
+        {option('th', 'TH')}
+      </div>
+    )
   }
 
   if (variant === 'solid') {

@@ -323,3 +323,48 @@
   .light-sweep::after { display: none; }
   .rotating-underline { animation: none; background-size: 100% 2px; }
 }
+
+/* Landing page only: the guide's .lp background, glass and three drifting blobs (docs/ui-guide.html .lp-bg) */
+:root {
+  --glass: rgb(255 255 255 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.8);
+}
+.dark {
+  --glass: rgb(30 18 23 / 0.5);
+  --glass-border: rgb(255 255 255 / 0.12);
+}
+.landing-glass {
+  background-color: var(--glass);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.landing-page-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(160deg, #fbf3f6 0%, #f4dfe7 45%, #efd3de 100%);
+}
+.dark .landing-page-bg { background: linear-gradient(160deg, #1a0c12 0%, #2a0f1b 50%, #140a0e 100%); }
+.landing-page-bg span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.45;
+}
+.landing-page-bg .q1 { width: 320px; height: 320px; background: #7b1c3e; top: -80px; left: -60px; animation: landing-drift-1 13s ease-in-out infinite alternate; }
+.landing-page-bg .q2 { width: 260px; height: 260px; background: #d06a90; top: 120px; right: -40px; animation: landing-drift-2 15s ease-in-out infinite alternate; }
+.landing-page-bg .q3 { width: 280px; height: 280px; background: #a8325c; top: 380px; left: 35%; animation: landing-drift-3 17s ease-in-out infinite alternate; }
+@media (min-width: 1024px) {
+  .landing-page-bg .q1 { width: 480px; height: 480px; }
+  .landing-page-bg .q2 { width: 400px; height: 400px; right: 5%; }
+  .landing-page-bg .q3 { width: 420px; height: 420px; }
+}
+@keyframes landing-drift-1 { to { transform: translate(120px, 80px) scale(1.15); } }
+@keyframes landing-drift-2 { to { transform: translate(-140px, 90px) scale(0.9); } }
+@keyframes landing-drift-3 { to { transform: translate(-100px, -60px) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) {
+  .landing-page-bg span { animation: none; }
+}

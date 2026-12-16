@@ -35,6 +35,19 @@ test('shows the eight sections of the guide and no statistics', async ({ page })
   expect(errors).toEqual([])
 })
 
+test('navbar has the guide\'s five links, an EN | TH switch and a sign-in button with an icon', async ({ page }) => {
+  await open(page)
+  const bar = page.locator('header nav')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  expect(await bar.locator('a[href^="#"]').allTextContents()).toEqual(['บทบาท', 'ขั้นตอน', 'ตำแหน่งงาน', 'เช็กคุณสมบัติ', 'FAQ'])
+  await expect(bar.getByRole('link', { name: 'เข้าสู่ระบบ' }).locator('svg')).toHaveCount(1)
+  await expect(bar.getByRole('button', { name: 'TH' })).toHaveAttribute('aria-pressed', 'true')
+  await bar.getByRole('button', { name: 'EN' }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(bar.getByRole('button', { name: 'EN' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(bar.getByRole('link', { name: 'Sign in' })).toBeVisible()
+})
+
 test('shows real positions and companies', async ({ page }) => {
   await open(page)
 

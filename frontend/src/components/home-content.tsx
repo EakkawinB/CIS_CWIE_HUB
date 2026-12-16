@@ -19,7 +19,11 @@ export function HomeContent() {
     <ThemeProvider>
       <MotionConfig reducedMotion="user">
       <div className="relative isolate min-h-dvh overflow-x-clip">
-        <div aria-hidden className="landing-bg" />
+        <div aria-hidden className="landing-page-bg">
+          <span className="q1" />
+          <span className="q2" />
+          <span className="q3" />
+        </div>
         <Navbar />
         <main>
           <Hero />
