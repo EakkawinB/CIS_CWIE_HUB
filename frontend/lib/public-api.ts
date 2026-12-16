@@ -11,7 +11,8 @@ export interface LandingData {
     application_deadline: string | null
   }[]
   companies: { company_id: string; company_name: string; logo_url: string | null }[]
-  eligibility: { min_gpax: number | null; min_earned_credits: number | null }
+  // max_earned_credits is optional: an API without that column means "no cap".
+  eligibility: { min_gpax: number | null; min_earned_credits: number | null; max_earned_credits?: number | null }
 }
 
 export interface OtpPolicy {

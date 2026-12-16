@@ -25,7 +25,12 @@ function gpaxMistake(value: string, final: boolean): Mistake | null {
   if (final && (value === '.' || value.endsWith('.'))) return 'errIncomplete'
   return null
 }
-const creditsMistake = (value: string): Mistake | null => (value === '' || /^\d+$/.test(value) ? null : 'errWhole')
+// Over the cap is a typing mistake, not a failed rule (R3).
+function creditsMistake(value: string, max: number | null): 'errWhole' | 'errOverCredits' | null {
+  if (value === '') return null
+  if (!/^\d+$/.test(value)) return 'errWhole'
+  return max !== null && Number(value) > max ? 'errOverCredits' : null
+}
 
 const field =
   'block min-h-12 w-full rounded-[12px] border border-input bg-card px-3.5 py-3 text-xl font-semibold tabular-nums outline-none focus-visible:border-primary-text focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/15'
@@ -62,7 +67,7 @@ function Field({ id, label, value, onChange, onLeave, inputMode, hint, mistake, 
         type="text"
         inputMode={inputMode}
         autoComplete="off"
-        // The guide's cap on credits (max_earned_credits) has no column yet; three digits is the guard until then.
+        // No credit total has four digits, cap set or not.
         maxLength={inputMode === 'numeric' ? 3 : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value.trim())}
@@ -164,6 +169,7 @@ function Checker({ rules }: { rules: Rules }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const editing = useRef(false)
   const { min_gpax: minGpax, min_earned_credits: minCredits } = rules
+  const maxCredits = rules.max_earned_credits ?? null
 
   // The pressed button disappears with the form on a phone, so focus follows the view.
   useEffect(() => {
@@ -182,11 +188,12 @@ function Checker({ rules }: { rules: Rules }) {
 
   const ready =
     (minGpax === null || (gpax !== '' && gpaxMistake(gpax, true) === null)) &&
-    (minCredits === null || (credits !== '' && creditsMistake(credits) === null))
+    (minCredits === null || (credits !== '' && creditsMistake(credits, maxCredits) === null))
   const empty = (minGpax !== null && gpax === '') || (minCredits !== null && credits === '')
   const need = minGpax === null ? e.fillCredits : minCredits === null ? e.fillGpax : e.fillBoth
   const gpaxKey = gpaxMistake(gpax, left.gpax)
-  const creditsKey = creditsMistake(credits)
+  const creditsKey = creditsMistake(credits, maxCredits)
+  const creditsError = creditsKey === 'errOverCredits' ? e.errOverCredits(maxCredits as number) : creditsKey && e[creditsKey]
   const wrong = gpaxKey !== null || creditsKey !== null
 
   const gpaxRow = (): Row => {
@@ -231,7 +238,7 @@ function Checker({ rules }: { rules: Rules }) {
         )}
       >
         <Field id="check-gpax" label={e.gpax} value={gpax} onChange={change('gpax', setGpax)} onLeave={leave('gpax')} inputMode="decimal" hint={e.gpaxHint} mistake={gpaxKey && e[gpaxKey]} unset={minGpax === null ? e.unsetGpax : null} inputRef={gpaxInput} />
-        <Field id="check-credits" label={e.credits} value={credits} onChange={change('credits', setCredits)} onLeave={leave('credits')} inputMode="numeric" hint={e.creditsHint} mistake={creditsKey && e[creditsKey]} unset={minCredits === null ? e.unsetCredits : null} inputRef={creditsInput} />
+        <Field id="check-credits" label={e.credits} value={credits} onChange={change('credits', setCredits)} onLeave={leave('credits')} inputMode="numeric" hint={maxCredits === null ? e.creditsHint : e.creditsHintMax(maxCredits)} mistake={creditsError} unset={minCredits === null ? e.unsetCredits : null} inputRef={creditsInput} />
         <div className="flex flex-wrap items-center gap-2.5">
           <button type="submit" disabled={!ready} className={cn(primaryButton, 'disabled:pointer-events-none disabled:opacity-45')}>
             {e.check}

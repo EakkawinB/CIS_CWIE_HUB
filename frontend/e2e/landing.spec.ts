@@ -588,3 +588,33 @@ test('the closing banner does not lean or lift, only its border lights up', asyn
   await expect.poll(() => card.evaluate((node) => getComputedStyle(node).borderTopColor)).not.toBe(before)
   expect(await card.evaluate((node) => [getComputedStyle(node).transform, getComputedStyle(node).translate])).toEqual(['none', 'none'])
 })
+
+test('caps the credits at what staff set, and says so', async ({ page }) => {
+  // 100, not the interim 110: the number must come from the API.
+  await open(page, { ...LANDING, eligibility: { min_gpax: 2.25, min_earned_credits: 78, max_earned_credits: 100 } })
+  const section = page.locator('#eligibility')
+  const credits = section.getByLabel('หน่วยกิตสะสม')
+  const note = section.locator('#check-credits-note')
+  await expect(note).toHaveText('เลขจำนวนเต็ม ไม่เกิน 100 (หน่วยกิตที่มีได้ก่อนออกสหกิจ)')
+
+  await section.getByLabel('GPAX').fill('3.00')
+  await credits.fill('101')
+  await expect(note).toHaveText('หน่วยกิตสะสมก่อนออกสหกิจมีได้ไม่เกิน 100 ตรวจตัวเลขอีกครั้ง')
+  await expect(credits).toHaveAttribute('aria-invalid', 'true')
+  await expect(section.getByRole('button', { name: 'ตรวจสอบ' })).toBeDisabled()
+  await expect(section).toContainText('แก้ช่องที่ขึ้นสีแดงก่อน')
+
+  await credits.fill('100')
+  await expect(credits).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(section.getByRole('button', { name: 'ตรวจสอบ' })).toBeEnabled()
+})
+
+test('has no credits cap until one is set', async ({ page }) => {
+  await open(page, { ...LANDING, eligibility: { min_gpax: 2.25, min_earned_credits: 78, max_earned_credits: null } })
+  const section = page.locator('#eligibility')
+
+  await expect(section.locator('#check-credits-note')).toHaveText('เลขจำนวนเต็ม')
+  await section.getByLabel('GPAX').fill('3.00')
+  await section.getByLabel('หน่วยกิตสะสม').fill('999')
+  await expect(section.getByRole('button', { name: 'ตรวจสอบ' })).toBeEnabled()
+})
