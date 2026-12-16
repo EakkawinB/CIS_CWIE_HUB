@@ -24,6 +24,7 @@ from app.schemas.admin import (
     RbacMatrixResponse,
     RbacRoleResponse,
 )
+from app.services import session_service
 from app.services.otp_service import clear_lockout, revoke_otp
 
 
@@ -98,6 +99,13 @@ async def reset_user_otp(db: Session, user_id: UUID) -> User:
     await revoke_otp(user.email, role)
     await clear_lockout(user.email)
     return user
+
+
+async def force_logout_user(db: Session, user_id: UUID) -> tuple[User, int]:
+    """Revoke every live session of one user (R12 Admin security operations)."""
+    user = get_user(db, user_id)
+    revoked = await session_service.revoke_user_sessions(db, user.user_id)
+    return user, revoked
 
 
 def _audit_query(

@@ -30,6 +30,14 @@ class AdminResetOtpResponse(BaseModel):
     email: str
 
 
+class AdminForceLogoutResponse(BaseModel):
+    success: bool = True
+    message: str
+    user_id: UUID
+    email: str
+    revoked: int
+
+
 class AuditLogResponse(BaseModel):
     audit_id: UUID
     actor_user_id: UUID | None = None

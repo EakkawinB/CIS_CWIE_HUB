@@ -329,7 +329,8 @@ class AuthorizationSourceContractTests(unittest.TestCase):
         source = (ROUTERS_DIR / "auth.py").read_text(encoding="utf-8")
         self.assertIn('"/request-otp"', source)
         self.assertIn('"/verify-otp"', source)
-        self.assertEqual(source.count("Depends(get_current_user)"), 1)
+        # /me and /logout (module 2b) are the only authenticated auth routes.
+        self.assertEqual(source.count("Depends(get_current_user)"), 2)
         self.assertIn("permissions_for_role(", source)
 
     def test_role_comes_from_the_database_not_the_request(self):

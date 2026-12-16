@@ -15,6 +15,7 @@ from app.core.rbac import (
 from app.core.redis import RedisUnavailableError
 from app.database import get_db
 from app.schemas.admin import (
+    AdminForceLogoutResponse,
     AdminMentorResponse,
     AdminResetOtpResponse,
     AdminUserListResponse,
@@ -149,6 +150,50 @@ async def reset_user_otp(
         message="ยกเลิก OTP ของผู้ใช้แล้ว",
         user_id=user.user_id,
         email=user.email,
+    )
+
+
+@router.post(
+    "/users/{user_id}/force-logout",
+    response_model=AdminForceLogoutResponse,
+)
+async def force_logout_user(
+    user_id: UUID,
+    request: Request,
+    current_user=Depends(require_permission(PERM_ADMIN_USERS_MANAGE)),
+    db: Session = Depends(get_db),
+):
+    """End every live session of one user, on every device."""
+    try:
+        user, revoked = await admin_service.force_logout_user(db, user_id)
+    except HTTPException as error:
+        if error.status_code == status.HTTP_503_SERVICE_UNAVAILABLE:
+            record_audit(
+                db,
+                current_user,
+                request,
+                "admin.user.force_logout",
+                target_type="user",
+                target_id=user_id,
+                status="failure",
+                details={"reason": "redis_unavailable"},
+            )
+        raise
+
+    record_audit(
+        db,
+        current_user,
+        request,
+        "admin.user.force_logout",
+        target_type="user",
+        target_id=user.user_id,
+        details={"revoked": revoked, "role": user.role},
+    )
+    return AdminForceLogoutResponse(
+        message="ออกจากระบบทุกอุปกรณ์ของผู้ใช้แล้ว",
+        user_id=user.user_id,
+        email=user.email,
+        revoked=revoked,
     )
 
 

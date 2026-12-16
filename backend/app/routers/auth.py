@@ -24,7 +24,7 @@ from app.services.otp_service import (
     record_failed_attempt,
     verify_otp,
 )
-from app.core.security import create_access_token
+from app.services import session_service
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import (
     RateLimitBackendUnavailable,
@@ -403,23 +403,61 @@ async def verify_otp_route(
     if not is_valid:
         return await _invalid_otp_response(email, client_ip)
 
-    # สร้าง JWT token
-    access_token = create_access_token(
+    user = (
+        db.query(User)
+        .filter(func.lower(User.email) == email, User.is_active == True)
+        .first()
+    )
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    # Server-side session (module 2b): user_sessions row + Redis idle key.
+    # A 503 here (Redis down) means no cookie and no token are handed out.
+    issued = await session_service.issue_session(
+        db,
+        user_id=user.user_id,
         profile_id=profile_id,
         email=email,
-        role=role
+        role=role,
+        login_method="otp",
+        ip=client_ip,
+        user_agent=request.headers.get("user-agent"),
     )
 
-    # ✓ OTP ตรวจสอบสำเร็จและสร้าง JWT แล้ว
-    return {
-        "message": "เข้าสู่ระบบสำเร็จ",
-        "success": True,
-        "access_token": access_token,
-        "token_type": "bearer",
-        "role": role,
-        "profile_id": profile_id,
-        "email": email
-    }
+    # access_token stays in the body until the frontend moves to the cookie
+    # (step 2g); it is the same session token, so revoke and idle apply.
+    response = JSONResponse(
+        {
+            "message": "เข้าสู่ระบบสำเร็จ",
+            "success": True,
+            "access_token": issued.token,
+            "token_type": "bearer",
+            "role": role,
+            "profile_id": profile_id,
+            "email": email,
+            "expires_at": issued.expires_at.isoformat(),
+        }
+    )
+    session_service.set_session_cookies(response, issued)
+    return response
+
+
+@router.post("/logout")
+async def logout(
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """End the current session: revoke it and clear both cookies.
+
+    A cookie session needs the CSRF header like any other write. A legacy
+    token has no server-side session, so only the cookies are cleared.
+    """
+    jti = current_user.get("jti")
+    if jti:
+        await session_service.revoke_session(db, jti)
+    response = JSONResponse({"success": True, "message": "ออกจากระบบแล้ว"})
+    session_service.clear_session_cookies(response)
+    return response
 
 
 @router.get("/me")

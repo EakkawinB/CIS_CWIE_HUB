@@ -15,19 +15,21 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Tuple
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from jose import JWTError, jwt
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.security import create_access_token
 from app.database import get_db
+from app.models.user import User
 
 # Reuse the single role/profile resolver from the OTP login flow so an SSO sign
 # in and an OTP sign in can never disagree about a user's role or profile id.
 from app.routers.auth import _lookup_role
-from app.services import sso_service
+from app.services import session_service, sso_service
 
 
 router = APIRouter(
@@ -149,7 +151,8 @@ def sso_authorize() -> Dict[str, Any]:
 
 
 @router.get("/callback")
-def sso_callback(
+async def sso_callback(
+    request: Request,
     code: Optional[str] = None,
     state: Optional[str] = None,
     error: Optional[str] = None,
@@ -175,8 +178,13 @@ def sso_callback(
         return _redirect_with_error("sso_not_configured")
 
     try:
-        token_response = sso_service.exchange_code_for_token(code)
-        user_info = sso_service.fetch_user_info(token_response["access_token"])
+        # Blocking HTTP calls: keep them off the event loop.
+        token_response = await run_in_threadpool(
+            sso_service.exchange_code_for_token, code
+        )
+        user_info = await run_in_threadpool(
+            sso_service.fetch_user_info, token_response["access_token"]
+        )
     except sso_service.SSOError:
         return _redirect_with_error("sso_unavailable")
     except Exception:
@@ -184,16 +192,34 @@ def sso_callback(
         # that explains what happened instead of a raw API error page.
         return _redirect_with_error("unknown")
 
-    email, identity = _resolve_account(db, user_info)
+    email, identity = await run_in_threadpool(_resolve_account, db, user_info)
     if identity is None:
         return _redirect_with_error("no_account")
 
     role, profile_id = identity
-    access_token = create_access_token(
-        profile_id=profile_id,
-        email=email,
-        role=role,
+    user = (
+        db.query(User)
+        .filter(func.lower(User.email) == email.lower(), User.is_active == True)
+        .first()
     )
+    if user is None:
+        return _redirect_with_error("no_account")
+
+    # Server-side session (module 2b). Redis down: no cookie, no token.
+    try:
+        issued = await session_service.issue_session(
+            db,
+            user_id=user.user_id,
+            profile_id=profile_id,
+            email=email,
+            role=role,
+            login_method="sso",
+            ip=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent"),
+        )
+    except HTTPException:
+        return _redirect_with_error("sso_unavailable")
+    access_token = issued.token
 
     params = urllib.parse.urlencode(
         {
@@ -204,7 +230,9 @@ def sso_callback(
             "email": email,
         }
     )
-    return RedirectResponse(
+    response = RedirectResponse(
         url=f"{_frontend_url()}{CALLBACK_PATH}#{params}",
         status_code=status.HTTP_302_FOUND,
     )
+    session_service.set_session_cookies(response, issued)
+    return response
