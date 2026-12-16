@@ -107,7 +107,7 @@ const th = {
     lead: 'ยังสงสัยอะไรอยู่ ดูคำตอบสั้นๆ ตรงนี้',
     items: [
       { q: 'ใครใช้ระบบนี้ได้บ้าง', a: 'นักศึกษา อาจารย์ พี่เลี้ยงจากบริษัท และเจ้าหน้าที่ภาควิชา แต่ละคนเห็นเมนูตาม role' },
-      { q: 'ต้องตั้งรหัสผ่านไหม', a: 'ไม่ต้อง เข้าด้วย SSO ICIT หรือรหัส OTP ทางอีเมล' },
+      { q: 'ต้องตั้งรหัสผ่านไหม', a: 'ไม่ต้อง เข้าด้วยรหัส OTP ทางอีเมล หรือ SSO ICIT' },
       { q: 'ลงทะเบียนแล้วใช้ได้เลยไหม', a: 'เข้าสู่ระบบด้วยอีเมลมหาวิทยาลัย กรอกฟอร์ม แล้วรอเจ้าหน้าที่ภาควิชาอนุมัติ' },
     ],
   },
@@ -225,7 +225,7 @@ const en: typeof th = {
     lead: 'Quick answers to common questions',
     items: [
       { q: 'Who can use the system?', a: 'Students, advisors, company mentors and department staff. Each sees the menu for their role' },
-      { q: 'Do I need a password?', a: 'No. Sign in with ICIT SSO or an email OTP' },
+      { q: 'Do I need a password?', a: 'No. Sign in with an email OTP or ICIT SSO' },
       { q: 'Can I use it right after registering?', a: 'Sign in with your university email, fill in the form, then wait for department staff approval' },
     ],
   },
