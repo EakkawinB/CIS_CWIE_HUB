@@ -1,14 +1,18 @@
-from fastapi import Depends, HTTPException, status, Security
+import hmac
+
+from fastapi import Depends, HTTPException, Request, status, Security
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials, HTTPBasic, HTTPBasicCredentials
 from typing import Dict, Any, Optional, Callable
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.core.rbac import normalize_role, role_has_permission
 from app.core.security import verify_token
 from app.database import get_db
 from app.models.user import User
+from app.services import session_service
 
 # Make security optional - don't require auth header
 security = HTTPBearer(auto_error=False)
@@ -30,32 +34,43 @@ def _require_active_account(db: Session, payload: Dict[str, Any]) -> None:
         )
 
 
-def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = Security(security),
-    db: Session = Depends(get_db),
-) -> Dict[str, Any]:
-    """
-    ดึงข้อมูล current user จาก JWT token (required)
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
-    นอกจากตรวจลายเซ็น token แล้ว ยังตรวจใน DB ทุก request ว่าบัญชียังมีอยู่และ
-    is_active (บัญชีที่ถูกระงับต้องใช้ token เดิมไม่ได้ทันที)
-    
-    Returns:
-        Dict: Token payload ที่มี sub, email, role, exp
-    
-    Raises:
-        HTTPException: ถ้า token ไม่ถูกต้องหรือไม่มี token
+
+def _forbidden_csrf() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="CSRF token missing or invalid",
+    )
+
+
+async def _verified_payload(
+    request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = Security(security),
+) -> Dict[str, Any]:
+    """Token from the Authorization header or the session cookie, verified.
+
+    Checks the signature and absolute expiry, then the server-side session
+    (revoked / idle, Redis). A cookie session also needs the CSRF header on
+    unsafe methods; a Bearer token does not, because browsers never attach
+    it on their own.
     """
-    if not credentials:
+    via = None
+    token = None
+    if credentials:
+        token, via = credentials.credentials, "bearer"
+    else:
+        cookie = request.cookies.get(settings.SESSION_COOKIE_NAME)
+        if cookie:
+            token, via = cookie, "cookie"
+    if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authorization header required",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    
-    token = credentials.credentials
-    payload = verify_token(token)
 
+    payload = verify_token(token)
     if payload is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -63,8 +78,47 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    _require_active_account(db, payload)
+    await session_service.check_session(payload)
 
+    if via == "cookie":
+        jti = payload.get("jti")
+        if not jti:
+            # Only session tokens ride in the cookie; a legacy token there
+            # would skip the CSRF check below.
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired token",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        if request.method not in _SAFE_METHODS:
+            supplied = request.headers.get("X-CSRF-Token", "")
+            if not hmac.compare_digest(
+                supplied, session_service.csrf_token_for(jti)
+            ):
+                raise _forbidden_csrf()
+
+    return payload
+
+
+def get_current_user(
+    payload: Dict[str, Any] = Depends(_verified_payload),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """
+    ดึงข้อมูล current user จาก session (cookie หรือ Bearer token) (required)
+
+    ตรวจลายเซ็น, session ฝั่ง server (ถูกเพิกถอน/ไม่ได้ใช้งานนานเกินกำหนด)
+    แล้วตรวจใน DB ทุก request ว่าบัญชียังมีอยู่และ is_active
+    (บัญชีที่ถูกระงับต้องใช้ token เดิมไม่ได้ทันที)
+
+    Returns:
+        Dict: Token payload ที่มี sub, email, role, jti, exp
+
+    Raises:
+        HTTPException: 401 ถ้าไม่มี/ไม่ถูกต้อง, 403 ถ้า CSRF ไม่ผ่าน,
+        503 ถ้า Redis ใช้ไม่ได้
+    """
+    _require_active_account(db, payload)
     return payload
 
 

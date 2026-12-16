@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings
@@ -36,6 +37,24 @@ class Settings(BaseSettings):
     # The sign-in screen warns when this many (or fewer) are left.
     OTP_REQUEST_WARN_AT: int = Field(default=1, ge=0, le=20)
     OTP_FAIL_WARN_AT: int = Field(default=2, ge=0, le=20)
+
+    # Sessions (R13, R23): an HttpOnly cookie carries a signed token that is
+    # tied to a user_sessions row and a Redis idle key. Idle = no request for
+    # this long; absolute = the hard limit from the moment of login, which a
+    # role switch does not extend.
+    SESSION_IDLE_SECONDS: int = Field(default=1800, ge=60, le=86400)
+    SESSION_ABSOLUTE_SECONDS: int = Field(default=28800, ge=300, le=604800)
+    SESSION_COOKIE_NAME: str = "cwie_session"
+    # Readable by the page so it can copy the value into X-CSRF-Token.
+    CSRF_COOKIE_NAME: str = "cwie_csrf"
+    # Browsers treat http://localhost as secure, so Secure stays on in dev.
+    COOKIE_SECURE: bool = True
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+    COOKIE_DOMAIN: str | None = None
+    # Tokens issued before module 2b carry no jti and cannot be revoked. They
+    # expire within ACCESS_TOKEN_EXPIRE_MINUTES; turn this off once the
+    # frontend has moved to cookies (step 2g).
+    AUTH_LEGACY_TOKENS_ENABLED: bool = True
 
     RESEND_API_KEY: str | None = None
     RESEND_FROM_EMAIL: str | None = None

@@ -17,7 +17,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials
 
 # Keep these tests offline: importing app.core.security must not load the real
@@ -32,7 +32,7 @@ sys.modules.setdefault("app.config", fake_config)
 
 from app.core import rbac
 from app.core.dependencies import (
-    get_current_user,
+    _verified_payload,
     require_permission,
     require_role,
 )
@@ -50,6 +50,12 @@ from app.core.rbac import (
     role_has_permission,
 )
 from app.core.security import create_access_token
+
+
+def verified_payload(credentials):
+    """Run the token check of get_current_user (module 2b made it async)."""
+    request = Request({"type": "http", "method": "GET", "path": "/", "headers": []})
+    return asyncio.run(_verified_payload(request=request, credentials=credentials))
 
 
 def call_guard(guard, payload):
@@ -228,7 +234,7 @@ class RequireRoleDependencyTests(unittest.TestCase):
 
     def test_unauthenticated_requests_are_rejected_with_401(self):
         with self.assertRaises(HTTPException) as ctx:
-            get_current_user(credentials=None)
+            verified_payload(None)
         self.assertEqual(ctx.exception.status_code, 401)
 
     def test_invalid_token_is_rejected_with_401(self):
@@ -239,7 +245,7 @@ class RequireRoleDependencyTests(unittest.TestCase):
         # test does not depend on the console encoding of the terminal.
         with contextlib.redirect_stdout(io.StringIO()):
             with self.assertRaises(HTTPException) as ctx:
-                get_current_user(credentials=credentials)
+                verified_payload(credentials)
         self.assertEqual(ctx.exception.status_code, 401)
 
     def test_signed_token_is_sufficient_for_matching_role_only(self):
@@ -251,7 +257,7 @@ class RequireRoleDependencyTests(unittest.TestCase):
         credentials = HTTPAuthorizationCredentials(
             scheme="Bearer", credentials=token
         )
-        payload = get_current_user(credentials=credentials)
+        payload = verified_payload(credentials)
 
         self.assertEqual(payload["role"], ROLE_STUDENT)
         self.assertEqual(payload["email"], "student@example.test")

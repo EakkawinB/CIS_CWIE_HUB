@@ -43,6 +43,33 @@ def create_access_token(
     return token
 
 
+def create_session_token(
+    *,
+    profile_id: str,
+    email: str,
+    role: str,
+    jti: str,
+    session_id: str,
+    expires_at: datetime,
+) -> str:
+    """Sign the token for a server-side session (module 2b).
+
+    ``role`` is the active role. ``jti`` ties the token to its
+    ``user_sessions`` row and its Redis idle key; ``exp`` is the absolute
+    lifetime, the idle limit is enforced by Redis.
+    """
+    payload = {
+        "sub": str(profile_id),
+        "email": email,
+        "role": role,
+        "jti": jti,
+        "sid": str(session_id),
+        "iat": datetime.now(timezone.utc),
+        "exp": expires_at,
+    }
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
 def verify_token(token: str) -> Optional[Dict[str, Any]]:
     """
     ตรวจสอบ JWT token
