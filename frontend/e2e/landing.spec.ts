@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { collectPageErrors, fadedIn, reply, stubApi } from './helpers'
+import { collectPageErrors, fadedIn, reply, signedInAs, stubApi } from './helpers'
 
 const company = (index: number, name = `บริษัทที่ ${index}`) => ({ company_id: `c${index}`, company_name: name, logo_url: null })
 
@@ -90,11 +90,7 @@ test('treats an answer of the wrong shape as a load failure', async ({ page }) =
   expect(errors).toEqual([])
 })
 
-const signIn = (page: Page) =>
-  page.addInitScript(() => {
-    localStorage.setItem('cis_cwie_auth', JSON.stringify({ email: 's@email.kmutnb.ac.th', role: 'student', profile_id: '1' }))
-    localStorage.setItem('cis_cwie_token', 'fake')
-  })
+const signIn = async (page: Page) => signedInAs(page, 'student')
 
 const ONE_RULE = { ...LANDING, eligibility: { min_gpax: 2.25, min_earned_credits: null } }
 
@@ -353,10 +349,7 @@ test('sends new students to the register side of the login page', async ({ page 
 })
 
 test('offers the dashboard instead of registering to a signed-in visitor', async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem('cis_cwie_auth', JSON.stringify({ email: 's@email.kmutnb.ac.th', role: 'student', profile_id: '1' }))
-    localStorage.setItem('cis_cwie_token', 'fake')
-  })
+  signedInAs(page, 'student')
   await open(page)
 
   await expect(page.locator('#hero').getByRole('link', { name: 'เข้าสู่ Dashboard' })).toHaveAttribute('href', '/student')

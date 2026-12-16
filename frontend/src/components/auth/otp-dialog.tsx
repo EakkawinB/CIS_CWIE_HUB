@@ -15,7 +15,6 @@ export interface VerifiedLogin {
   email: string
   role: string
   profile_id: number | string
-  access_token: string
 }
 
 export interface RequestsLeft {
@@ -128,9 +127,11 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
     setVerifying(true)
     setError(null)
     try {
-      const { role, profile_id, access_token } = await authApi.verifyOtp(email, digits.join(''))
-      if (!role || !profile_id || !access_token) throw new Error('verify-otp answered without a session')
-      onVerified({ email, role, profile_id, access_token })
+      // The answer carries the session cookies; the body only says where to go next.
+      const answer = await authApi.verifyOtp(email, digits.join(''))
+      const role = answer.active_role ?? answer.role
+      if (!role || !answer.profile_id) throw new Error('verify-otp answered without a session')
+      onVerified({ email, role, profile_id: answer.profile_id })
       // The popup stays up while the browser moves to the next page.
     } catch (failure) {
       setVerifying(false)

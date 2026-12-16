@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { stubApi } from './helpers'
+import { signedInAs, stubApi } from './helpers'
 
 const SETTINGS = {
   maintenance_mode: false,
@@ -10,14 +10,10 @@ const SETTINGS = {
 }
 
 async function openSystemConfig(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('cis_cwie_auth', JSON.stringify({ email: 'admin@kmutnb.ac.th', role: 'admin', profile_id: '1' }))
-    localStorage.setItem('cis_cwie_token', 'fake')
-  })
+  signedInAs(page, 'admin', ['admin'], 'admin@kmutnb.ac.th')
   // The admin workspace loads its overview before it shows any module.
   await stubApi(page, {
     '/statistics/overview': { total_students: 0, total_advisors: 0, total_companies: 0, completion_rate: 0 },
-    '/auth/me': { user: { email: 'admin@kmutnb.ac.th', role: 'admin', profile_id: '1' }, permissions: [] },
     '/admin/settings': SETTINGS,
     '/system/status': { maintenance_mode: false },
   })

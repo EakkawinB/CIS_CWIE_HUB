@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
+import { RoleSwitcher } from '@/components/auth/role-switcher'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { useTheme } from '@/components/theme-provider'
 import { useAuth } from '@/lib/auth-context'
@@ -158,8 +159,8 @@ export function DashboardShell({
 
   const closeMenu = () => setMenuOpen(false)
 
-  const handleLogout = () => {
-    logout()
+  const handleLogout = async () => {
+    await logout()
     window.location.assign('/login')
   }
 
@@ -306,6 +307,7 @@ export function DashboardShell({
             >
               <Menu className="size-5" />
             </button>
+            <RoleSwitcher />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-foreground">
                 {currentHeaderTitle}

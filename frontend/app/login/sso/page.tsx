@@ -9,10 +9,6 @@ import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 import { homeRouteForRole } from '@/lib/rbac'
 
-// Same storage contract as the OTP flow in src/components/auth/auth-card.tsx.
-const AUTH_STORAGE_KEY = 'cis_cwie_auth'
-const TOKEN_STORAGE_KEY = 'cis_cwie_token'
-
 /** Maps backend error codes onto the translation keys under login.sso.errors. */
 const ERROR_KEYS: Record<string, string> = {
   no_account: 'noAccount',
@@ -30,9 +26,10 @@ const ERROR_KEYS: Record<string, string> = {
 /**
  * Landing page for the ICIT SSO redirect.
  *
- * The backend hands the signed app JWT over in the URL fragment, which the
- * browser never forwards to a server. It is stored exactly where the OTP flow
- * stores it, then the user is routed to the area their role may open.
+ * The backend has already set the session cookies on the redirect that brought
+ * the browser here. The URL fragment still carries the role (and, until the
+ * body token is retired, a token that is deliberately ignored); it is removed
+ * from the address bar and the user is routed to the area their role may open.
  */
 export default function SsoCallbackPage() {
   const { language } = useLanguage()
@@ -58,28 +55,14 @@ export default function SsoCallbackPage() {
         return
       }
 
-      const accessToken = params.get('access_token')
       const role = params.get('role')
-      const email = params.get('email')
-      const profileId = params.get('profile_id')
 
-      if (!accessToken || !role || !email) {
+      if (!role) {
         setErrorCode('invalid_response')
         return
       }
 
-      try {
-        localStorage.setItem(
-          AUTH_STORAGE_KEY,
-          JSON.stringify({ email, role, profile_id: profileId })
-        )
-        localStorage.setItem(TOKEN_STORAGE_KEY, accessToken)
-      } catch {
-        setErrorCode('unknown')
-        return
-      }
-
-      // Remove the token from the address bar and history before navigating.
+      // Remove the fragment from the address bar and history before navigating.
       window.history.replaceState(null, '', window.location.pathname)
       window.location.replace(homeRouteForRole(role))
     }

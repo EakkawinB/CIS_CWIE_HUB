@@ -60,10 +60,8 @@ export function AuthCard() {
     }
   }
 
-  // Same storage contract as the SSO return page and lib/auth-context.tsx.
-  const signIn = ({ email, role, profile_id, access_token }: VerifiedLogin) => {
-    localStorage.setItem('cis_cwie_auth', JSON.stringify({ email, role, profile_id }))
-    localStorage.setItem('cis_cwie_token', access_token)
+  // The session is already in the cookies the server just set; only go home.
+  const signIn = ({ role }: VerifiedLogin) => {
     toast.success(t.signedIn)
     window.location.href = homeRouteForRole(role)
   }

@@ -9,11 +9,24 @@ export interface ApiResponse<T> {
   profile_id?: number | string
   access_token?: string
   token_type?: string
+  /** verify-otp / switch-role: every role the account holds, and the one in use. */
+  roles?: string[]
+  active_role?: string
   status?: string
   success?: boolean
   /** request-otp: code requests left for this email, and whether to warn. */
   requests_remaining?: number
   request_warning?: boolean
+}
+
+/** The signed-in account as `GET /auth/me` answers it. */
+export interface SessionUser {
+  email: string
+  role: string
+  active_role: string
+  roles: string[]
+  profile_id: string | number
+  permissions?: string[]
 }
 
 export class ApiError extends Error {
@@ -31,13 +44,40 @@ export class ApiError extends Error {
   }
 }
 
-// Helper function to get JWT token from localStorage
-function getAuthToken(): string | null {
-  if (typeof window !== 'undefined') {
-    return localStorage.getItem('cis_cwie_token')
+// The session lives in an HttpOnly cookie that the browser sends by itself
+// (credentials: 'include'); the frontend never sees or stores the token (R13).
+// A write must also echo the readable CSRF cookie in X-CSRF-Token (R23 item 12).
+export const CSRF_COOKIE_NAME = 'cwie_csrf'
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
+
+export function readCsrfToken(): string | null {
+  if (typeof document === 'undefined') return null
+  for (const part of document.cookie.split('; ')) {
+    const [name, ...rest] = part.split('=')
+    if (name === CSRF_COOKIE_NAME) return decodeURIComponent(rest.join('='))
   }
   return null
 }
+
+/** Headers every call to the API needs besides the cookie. */
+export function csrfHeaders(method: string = 'GET'): Record<string, string> {
+  if (SAFE_METHODS.has(method.toUpperCase())) return {}
+  const token = readCsrfToken()
+  return token ? { 'X-CSRF-Token': token } : {}
+}
+
+/**
+ * A call answered 401 while the person believed they were signed in. The
+ * session popup (components/auth/session-expired-popup.tsx) listens for this.
+ */
+export const SESSION_EXPIRED_EVENT = 'cwie:session-expired'
+
+export function notifySessionExpired(): void {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT))
+}
+
+// 401 from these is part of signing in or of asking "am I signed in?"; it is not an expiry.
+const NO_EXPIRY_NOTICE = ['/auth/me', '/auth/request-otp', '/auth/verify-otp', '/auth/logout']
 
 // Helper function to map backend error messages to translation keys
 function getErrorKey(
@@ -88,25 +128,24 @@ async function request<T>(
   options: RequestInit = {}
 ): Promise<T> {
   const url = `${API_BASE_URL}${endpoint}`
-  const token = getAuthToken()
 
   const headers = new Headers(options.headers)
   if (!headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-
-  // Add authorization header if token exists
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`)
+  for (const [name, value] of Object.entries(csrfHeaders(options.method ?? 'GET'))) {
+    headers.set(name, value)
   }
 
   try {
     const response = await fetch(url, {
       ...options,
       headers,
+      credentials: 'include',
     })
 
     if (!response.ok) {
+      if (response.status === 401 && !NO_EXPIRY_NOTICE.includes(endpoint)) notifySessionExpired()
       const errorData = await response.json().catch(() => ({}))
       const errorDetail = errorData.detail || errorData.message
       const errorKey = getErrorKey(response.status, errorDetail)
@@ -160,21 +199,36 @@ export const authApi = {
     })
   },
 
-  // Verify OTP
+  // Verify OTP. The answer also sets the session cookies.
   verifyOtp: async (
     email: string,
     otp: string
-  ): Promise<ApiResponse<{ role: string; profile_id: number; access_token: string }>> => {
+  ): Promise<ApiResponse<void>> => {
     return request('/auth/verify-otp', {
       method: 'POST',
       body: JSON.stringify({ email, otp }),
     })
   },
 
-  // Get current user
-  getCurrentUser: async () => {
+  // Who is signed in (the cookie decides). 401 = nobody.
+  getCurrentUser: async (): Promise<{ user: SessionUser }> => {
     return request('/auth/me', {
       method: 'GET',
+    })
+  },
+
+  // End the session on the server and clear the cookies.
+  logout: async (): Promise<void> => {
+    await request('/auth/logout', { method: 'POST' })
+  },
+
+  // Continue as another role the account holds; the server re-issues the cookies.
+  switchRole: async (
+    role: string
+  ): Promise<ApiResponse<void> & { switched?: boolean }> => {
+    return request('/auth/switch-role', {
+      method: 'POST',
+      body: JSON.stringify({ role }),
     })
   },
 

@@ -1,12 +1,13 @@
 import axios from 'axios';
 
+import { csrfHeaders, notifySessionExpired } from '@/lib/api';
 import type {
   CompanyBrowse,
   PositionStatusFilter,
 } from '../types/company';
 
-// Same pattern as lib/api.ts: configurable base URL, local fallback for development.
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://127.0.0.1:8000';
+// Same base URL as lib/api.ts (it must be the same host: the session cookie is per host): configurable base URL, local fallback for development.
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -15,29 +16,22 @@ const api = axios.create({
   },
 });
 
-// The routed login (app/login -> src/components/login-card.tsx) and lib/auth-context.tsx
-// store the JWT under 'cis_cwie_token'. 'access_token' is only written by the legacy
-// src/components/LoginPage.tsx, which no route uses, so it is read as a fallback only.
-export const TOKEN_STORAGE_KEY = 'cis_cwie_token';
-export const LEGACY_TOKEN_STORAGE_KEY = 'access_token';
-
-export function getStoredToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  return (
-    localStorage.getItem(TOKEN_STORAGE_KEY) ??
-    localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY)
-  );
-}
+// The session is an HttpOnly cookie the browser sends by itself; writes echo the
+// readable CSRF cookie (same rules as lib/api.ts, R23 item 12). No token is stored here.
+api.defaults.withCredentials = true;
 
 api.interceptors.request.use((config) => {
-    const token = getStoredToken();
+  Object.assign(config.headers, csrfHeaders(config.method ?? 'get'));
+  return config;
+});
 
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-  
-    return config;
-  });
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) notifySessionExpired();
+    return Promise.reject(error);
+  },
+);
 
 export default api;
 

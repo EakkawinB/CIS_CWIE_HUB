@@ -1,6 +1,7 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { IBM_Plex_Sans_Thai } from 'next/font/google'
+import { SessionExpiredPopup } from '@/components/auth/session-expired-popup'
 import { Toaster } from '@/components/ui/toast'
 import { LanguageProvider } from '@/lib/language-context'
 import { AuthProvider } from '@/lib/auth-context'
@@ -60,6 +61,7 @@ export default function RootLayout({
           <AuthProvider>
             {children}
             <Toaster />
+            <SessionExpiredPopup />
             {process.env.NODE_ENV === 'production' && <Analytics />}
           </AuthProvider>
         </LanguageProvider>

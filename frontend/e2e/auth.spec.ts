@@ -1,10 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { collectPageErrors, fadedIn, reply, stubApi } from './helpers'
+import { collectPageErrors, corsFor, fadedIn, reply, stubApi } from './helpers'
 
 // Deliberately unlike the real values: the screen must show what the API says.
 const POLICY = { expires_seconds: 120, max_attempts: 7, lock_seconds: 720, resend_seconds: 3 }
-const VERIFIED = { access_token: 'test-token', role: 'student', profile_id: '1' }
+const VERIFIED = { role: 'student', active_role: 'student', profile_id: '1' }
 const EMAIL = 's0000000000000@email.kmutnb.ac.th'
 const LOCKED = 'คุณป้อนรหัส OTP ผิดหลายครั้ง บัญชีนี้ถูกล็อกชั่วคราว กรุณาลองอีกครั้งภายหลัง'
 const WRONG = 'OTP ไม่ถูกต้องหรือหมดอายุแล้ว'
@@ -43,7 +43,8 @@ test('signs in with an email code and reaches the student area', async ({ page }
   await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
 
   await page.waitForURL('**/student**')
-  expect(await page.evaluate(() => localStorage.getItem('cis_cwie_token'))).toBe('test-token')
+  // The session is a cookie set by the server; nothing is kept in the browser's storage.
+  expect(await page.evaluate(() => localStorage.getItem('cis_cwie_token'))).toBeNull()
 })
 
 test('shows the numbers from the server, not built-in ones', async ({ page }) => {
@@ -85,7 +86,7 @@ test('shows how many code requests are left and warns on the last ones', async (
   await page.route('**/auth/request-otp', async (route) => {
     calls += 1
     const body = calls === 1 ? { requests_remaining: 2, request_warning: false } : { requests_remaining: 1, request_warning: true }
-    await route.fulfill({ json: { message: 'sent', ...body }, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } })
+    await route.fulfill({ json: { message: 'sent', ...body }, headers: corsFor(route) })
   })
   const dialog = await requestCode(page)
 
@@ -104,7 +105,7 @@ test('counts down when asking for codes is locked', async ({ page }) => {
   let calls = 0
   await page.route('**/auth/request-otp', async (route) => {
     calls += 1
-    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-expose-headers': 'Retry-After' }
+    const cors = corsFor(route)
     if (calls === 1) return route.fulfill({ json: { message: 'sent', requests_remaining: 0, request_warning: true }, headers: cors })
     return route.fulfill({ status: 429, json: { detail: 'คำขอมากเกินไป กรุณาลองใหม่ภายหลัง' }, headers: { ...cors, 'Retry-After': '300' } })
   })
