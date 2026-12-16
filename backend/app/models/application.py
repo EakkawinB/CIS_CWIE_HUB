@@ -1,5 +1,4 @@
 from sqlalchemy import (
-    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -86,7 +85,6 @@ class StudentApplication(Base):
     interview_channel = Column(String(20), nullable=True)
     interview_location = Column(String, nullable=True)
     interview_details = Column(Text, nullable=True)
-    interview_attended = Column(Boolean, nullable=True)
     interview_completed_at = Column(DateTime(timezone=True), nullable=True)
 
     rejection_reason = Column(Text, nullable=True)

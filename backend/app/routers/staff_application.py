@@ -9,7 +9,6 @@ from app.core.rbac import PERM_APPLICATION_DECIDE
 from app.database import get_db
 from app.schemas.application import (
     ApplicationResponse,
-    InterviewAttendanceRequest,
     InterviewScheduleRequest,
     InternshipResponse,
     RejectionRequest,
@@ -20,7 +19,6 @@ from app.services.application_service import (
     accept_application,
     list_applications,
     mark_waiting_result,
-    record_attendance,
     reject_application,
     schedule_interview,
 )
@@ -75,30 +73,6 @@ def set_interview(
         target_type="student_application",
         target_id=application_id,
         details={"status": result.status},
-    )
-    return result
-
-
-@router.patch(
-    "/applications/{application_id}/attendance",
-    response_model=ApplicationResponse,
-)
-def set_attendance(
-    application_id: UUID,
-    data: InterviewAttendanceRequest,
-    http_request: Request,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(require_role("staff")),
-):
-    result = record_attendance(db, current_user, application_id, data)
-    record_audit(
-        db,
-        current_user,
-        http_request,
-        "application.attendance",
-        target_type="student_application",
-        target_id=application_id,
-        details={"status": result.status, "attended": data.attended},
     )
     return result
 

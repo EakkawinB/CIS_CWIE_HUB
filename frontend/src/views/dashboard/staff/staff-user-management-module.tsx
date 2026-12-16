@@ -28,7 +28,6 @@ import {
   acceptApplication,
   approveRegistrationRequest,
   moveApplicationToWaitingResult,
-  recordApplicationAttendance,
   rejectApplication,
   rejectRegistrationRequest,
   scheduleApplicationInterview,
@@ -51,7 +50,6 @@ type UserManagementSubTab = 'applications' | 'registrations' | 'assignments'
 
 const ACTION_DONE: Record<string, [string, string]> = {
   schedule: ['นัดสัมภาษณ์แล้ว', 'Interview scheduled.'],
-  attendance: ['บันทึกการเข้าสัมภาษณ์แล้ว', 'Attendance recorded.'],
   waiting: ['ย้ายไปสถานะรอผลแล้ว', 'Moved to waiting for result.'],
   accept: ['รับเข้าฝึกงานแล้ว', 'Application accepted.'],
   reject: ['ปฏิเสธใบสมัครแล้ว', 'Application rejected.'],
@@ -151,9 +149,6 @@ export function StaffUserManagementModule({
       ) : null}
       {application.status === 'interview_scheduled' ? (
         <>
-          <DashboardButton type="button" variant="outline" size="sm" disabled={busyKey !== null} onClick={() => void runAction(`attendance:${application.application_id}`, () => recordApplicationAttendance(application.application_id, true))} className="text-success">
-            <CheckCircle2 className="size-4" />{isThai ? 'เข้าร่วม' : 'Attended'}
-          </DashboardButton>
           <DashboardButton type="button" variant="outline" size="sm" disabled={busyKey !== null} onClick={() => void runAction(`waiting:${application.application_id}`, () => moveApplicationToWaitingResult(application.application_id))}>
             {isThai ? 'รอผล' : 'Waiting result'}
           </DashboardButton>

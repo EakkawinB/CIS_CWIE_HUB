@@ -23,7 +23,6 @@ from app.schemas.application import (
     AdvisorApplicationItem,
     ApplicationCreate,
     ApplicationResponse,
-    InterviewAttendanceRequest,
     InterviewScheduleRequest,
     MatchingResponse,
     RejectionRequest,
@@ -311,30 +310,8 @@ def schedule_interview(
     application.interview_channel = data.interview_channel
     application.interview_location = data.interview_location
     application.interview_details = data.interview_details
-    application.interview_attended = None
     application.interview_completed_at = None
     application.status = "interview_scheduled"
-    _commit_application(db, application)
-    return _to_application_response(application)
-
-
-def record_attendance(
-    db: Session,
-    current_user: dict,
-    application_id: UUID,
-    data: InterviewAttendanceRequest,
-) -> ApplicationResponse:
-    _get_staff_for_user(db, current_user)
-    application = _get_locked_application(db, application_id)
-    if application.status != "interview_scheduled":
-        db.rollback()
-        raise HTTPException(status_code=409, detail="Attendance cannot be recorded")
-    if application.interview_attended is not None:
-        db.rollback()
-        raise HTTPException(status_code=409, detail="Attendance is already recorded")
-
-    application.interview_attended = data.attended
-    application.interview_completed_at = datetime.now(timezone.utc)
     _commit_application(db, application)
     return _to_application_response(application)
 

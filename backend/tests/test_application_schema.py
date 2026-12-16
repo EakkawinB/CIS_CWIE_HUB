@@ -6,7 +6,6 @@ from pydantic import ValidationError
 
 from app.schemas.application import (
     ApplicationCreate,
-    InterviewAttendanceRequest,
     InterviewScheduleRequest,
 )
 
@@ -45,10 +44,6 @@ class ApplicationSchemaTests(unittest.TestCase):
             interview_channel="phone",
         )
         self.assertIsNone(request.interview_location)
-
-    def test_attendance_requires_boolean(self):
-        with self.assertRaises(ValidationError):
-            InterviewAttendanceRequest(attended=None)
 
 
 if __name__ == "__main__":

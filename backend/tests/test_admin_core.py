@@ -455,7 +455,6 @@ class AuditHookSourceTests(unittest.TestCase):
             ],
             "app/routers/staff_application.py": [
                 "application.interview",
-                "application.attendance",
                 "application.waiting_result",
                 "application.reject",
                 "application.accept",

@@ -18,7 +18,7 @@ sys.modules.setdefault("app.database", fake_database)
 from app.services import application_service
 
 
-class AttendanceTransitionTests(unittest.TestCase):
+class ApplicationTransitionTests(unittest.TestCase):
     def setUp(self):
         self.current_user = {"sub": str(uuid4()), "role": "staff"}
         self.application_id = uuid4()
@@ -26,7 +26,7 @@ class AttendanceTransitionTests(unittest.TestCase):
         self.position_id = uuid4()
         self.staff = SimpleNamespace(staff_id=uuid4())
 
-    def _application(self, status, attendance=None):
+    def _application(self, status):
         now = datetime.now(timezone.utc)
         return SimpleNamespace(
             application_id=self.application_id,
@@ -37,7 +37,6 @@ class AttendanceTransitionTests(unittest.TestCase):
             interview_channel=None,
             interview_location=None,
             interview_details=None,
-            interview_attended=attendance,
             interview_completed_at=None,
             rejection_reason=None,
             outcome_recorded_by=None,
@@ -52,74 +51,68 @@ class AttendanceTransitionTests(unittest.TestCase):
         db.query.return_value.filter.return_value.first.return_value = None
         return db
 
-    def test_waiting_result_allows_every_attendance_value(self):
-        for attendance in (None, True, False):
-            with self.subTest(attendance=attendance):
-                db = Mock()
-                application = self._application(
-                    "interview_scheduled",
-                    attendance,
-                )
-                with (
-                    patch.object(
-                        application_service,
-                        "_get_staff_for_user",
-                        return_value=self.staff,
-                    ),
-                    patch.object(
-                        application_service,
-                        "_get_locked_application",
-                        return_value=application,
-                    ),
-                ):
-                    result = application_service.mark_waiting_result(
-                        db,
-                        self.current_user,
-                        self.application_id,
-                    )
+    def test_waiting_result_from_scheduled_interview(self):
+        db = Mock()
+        application = self._application(
+            "interview_scheduled",
+        )
+        with (
+            patch.object(
+                application_service,
+                "_get_staff_for_user",
+                return_value=self.staff,
+            ),
+            patch.object(
+                application_service,
+                "_get_locked_application",
+                return_value=application,
+            ),
+        ):
+            result = application_service.mark_waiting_result(
+                db,
+                self.current_user,
+                self.application_id,
+            )
 
-                self.assertEqual(result.application_id, self.application_id)
-                self.assertEqual(result.status, "waiting_result")
-                self.assertEqual(application.status, "waiting_result")
-                db.commit.assert_called_once_with()
-                db.refresh.assert_called_once_with(application)
+        self.assertEqual(result.application_id, self.application_id)
+        self.assertEqual(result.status, "waiting_result")
+        self.assertEqual(application.status, "waiting_result")
+        db.commit.assert_called_once_with()
+        db.refresh.assert_called_once_with(application)
 
-    def test_accept_allows_every_attendance_value(self):
-        for attendance in (None, True, False):
-            with self.subTest(attendance=attendance):
-                db = self._database_without_internship()
-                application = self._application(
-                    "interview_scheduled",
-                    attendance,
-                )
-                with (
-                    patch.object(
-                        application_service,
-                        "_get_staff_for_user",
-                        return_value=self.staff,
-                    ),
-                    patch.object(
-                        application_service,
-                        "_get_locked_application",
-                        return_value=application,
-                    ),
-                    patch.object(
-                        application_service,
-                        "_ensure_position_capacity",
-                        return_value=SimpleNamespace(company_id=uuid4()),
-                    ),
-                ):
-                    internship = application_service.accept_application(
-                        db,
-                        self.current_user,
-                        self.application_id,
-                    )
+    def test_accept_from_scheduled_interview(self):
+        db = self._database_without_internship()
+        application = self._application(
+            "interview_scheduled",
+        )
+        with (
+            patch.object(
+                application_service,
+                "_get_staff_for_user",
+                return_value=self.staff,
+            ),
+            patch.object(
+                application_service,
+                "_get_locked_application",
+                return_value=application,
+            ),
+            patch.object(
+                application_service,
+                "_ensure_position_capacity",
+                return_value=SimpleNamespace(company_id=uuid4()),
+            ),
+        ):
+            internship = application_service.accept_application(
+                db,
+                self.current_user,
+                self.application_id,
+            )
 
-                self.assertEqual(application.status, "accepted")
-                self.assertEqual(internship.student_id, self.student_id)
-                self.assertEqual(internship.position_id, self.position_id)
-                db.add.assert_called_once_with(internship)
-                db.commit.assert_called_once_with()
+        self.assertEqual(application.status, "accepted")
+        self.assertEqual(internship.student_id, self.student_id)
+        self.assertEqual(internship.position_id, self.position_id)
+        db.add.assert_called_once_with(internship)
+        db.commit.assert_called_once_with()
 
     def test_direct_accept_without_interview_remains_allowed(self):
         db = self._database_without_internship()

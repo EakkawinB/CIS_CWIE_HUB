@@ -186,7 +186,6 @@ export interface ApplicationResponseDto {
   interview_channel: InterviewChannel | null;
   interview_location: string | null;
   interview_details: string | null;
-  interview_attended: boolean | null;
   interview_completed_at: string | null;
   rejection_reason: string | null;
   outcome_recorded_by: string | null;
@@ -270,17 +269,6 @@ export async function scheduleApplicationInterview(
   const response = await api.patch<ApplicationResponseDto>(
     `/staffs/applications/${encodeURIComponent(applicationId)}/interview`,
     data
-  );
-  return response.data;
-}
-
-export async function recordApplicationAttendance(
-  applicationId: string,
-  attended: boolean
-): Promise<ApplicationResponseDto> {
-  const response = await api.patch<ApplicationResponseDto>(
-    `/staffs/applications/${encodeURIComponent(applicationId)}/attendance`,
-    { attended }
   );
   return response.data;
 }

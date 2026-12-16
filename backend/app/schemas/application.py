@@ -55,12 +55,6 @@ class InterviewScheduleRequest(BaseModel):
         return self
 
 
-class InterviewAttendanceRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    attended: bool
-
-
 class RejectionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -88,7 +82,6 @@ class ApplicationResponse(BaseModel):
     interview_channel: InterviewChannel | None = None
     interview_location: str | None = None
     interview_details: str | None = None
-    interview_attended: bool | None = None
     interview_completed_at: datetime | None = None
     rejection_reason: str | None = None
     outcome_recorded_by: UUID | None = None

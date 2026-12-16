@@ -70,12 +70,13 @@ class ApplicationSourceContractTests(unittest.TestCase):
         for suffix in [
             '"/applications"',
             '"/applications/{application_id}/interview"',
-            '"/applications/{application_id}/attendance"',
             '"/applications/{application_id}/waiting-result"',
             '"/applications/{application_id}/reject"',
             '"/applications/{application_id}/accept"',
         ]:
             self.assertIn(suffix, staff_router)
+        # The interview-attendance flag was dropped (CLAUDE.md R7).
+        self.assertNotIn("/attendance", staff_router)
 
 
 if __name__ == "__main__":
