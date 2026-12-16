@@ -290,7 +290,7 @@ test.describe('on a desktop', () => {
   test('lays the steps out in one row, and FAQ and the closing banner side by side', async ({ page }) => {
     await open(page)
 
-    const numbers = page.locator('#steps li span.rounded-full')
+    const numbers = page.locator('#steps li [data-step-dot]')
     await expect(numbers).toHaveCount(6)
     for (const id of ['steps', 'faq', 'cta']) await page.locator(`#${id}`).scrollIntoViewIfNeeded()
     await page.waitForTimeout(1200)
@@ -353,7 +353,7 @@ test('keeps the phone layout: no preview card and steps in one column', async ({
   await open(page)
 
   await expect(page.locator('#hero [data-preview-card]')).toBeHidden()
-  const numbers = page.locator('#steps li span.rounded-full')
+  const numbers = page.locator('#steps li [data-step-dot]')
   const lefts = await numbers.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().left)))
   expect(new Set(lefts).size).toBe(1)
 })

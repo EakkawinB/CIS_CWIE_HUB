@@ -31,20 +31,20 @@ const th = {
     lead: 'เข้าระบบครั้งเดียว เห็นงานของตัวเองทันที',
     items: [
       { title: 'นักศึกษา', body: 'สมัครงาน ส่งเอกสาร เขียน diary บนมือถือได้' },
-      { title: 'อาจารย์ที่ปรึกษา', body: 'ดูรายชื่อนักศึกษาและคิวตรวจ diary' },
-      { title: 'พี่เลี้ยงจากบริษัท', body: 'ตรวจ timesheet และประเมินผลนักศึกษาที่ดูแล' },
+      { title: 'อาจารย์ที่ปรึกษา', body: 'ดูรายชื่อนักศึกษาและคิวตรวจเอกสาร' },
+      { title: 'พี่เลี้ยงจากบริษัท', body: 'ยืนยันชั่วโมงทำงานและประเมินผลนักศึกษาที่ดูแล' },
       { title: 'เจ้าหน้าที่ภาควิชา', body: 'อนุมัติคำขอ จัดตารางสอบ ติดตามทุกขั้น' },
     ],
   },
   steps: {
     title: 'ขั้นตอนสหกิจ',
     items: [
-      { title: 'ลงทะเบียน แล้วเจ้าหน้าที่ภาควิชาอนุมัติ', body: 'กรอก GPAX หน่วยกิตสะสม และแนบ transcript' },
+      { title: 'ลงทะเบียน แล้วเจ้าหน้าที่ภาควิชาอนุมัติ', body: 'ยืนยัน OTP แล้วกรอก GPAX หน่วยกิต แนบ transcript' },
       { title: 'สมัครตำแหน่งงาน', body: 'เลือกได้หลายตำแหน่งตามรอบที่เปิด' },
       { title: 'บริษัทตอบรับ และส่งเอกสาร', body: 'หนังสือส่งตัว และแบบฟอร์มของบริษัท' },
-      { title: 'ฝึกงาน และเขียน diary', body: 'อาจารย์ที่ปรึกษาตรวจทุกสัปดาห์' },
-      { title: 'นิเทศ และสอบ', body: 'ดูตารางสอบที่ภาควิชาจัดให้' },
-      { title: 'ส่งรายงาน ปิดรอบ', body: 'อาจารย์และพี่เลี้ยงประเมิน แล้วเจ้าหน้าที่ภาควิชาประกาศผล' },
+      { title: 'ฝึกงาน และเขียน diary', body: 'อาจารย์ตรวจ diary พี่เลี้ยงยืนยันชั่วโมงทุกสัปดาห์' },
+      { title: 'นิเทศ และสอบ', body: 'เจ้าหน้าที่ภาควิชาจัดเวลาสอบให้ ดูได้เมื่อประกาศ' },
+      { title: 'ส่งรายงาน ปิดรอบ', body: 'อาจารย์ประเมินและเจ้าหน้าที่ภาควิชาปิดรอบ' },
     ],
   },
   positions: {
@@ -150,20 +150,20 @@ const en: typeof th = {
     lead: 'Sign in once and see your own work',
     items: [
       { title: 'Students', body: 'Apply, submit documents and write your diary, even on mobile' },
-      { title: 'Advisors', body: 'See your students and their diaries to review' },
-      { title: 'Company mentors', body: 'Review timesheets and assess your students' },
+      { title: 'Advisors', body: 'See your students and the review queue' },
+      { title: 'Company mentors', body: 'Confirm work hours and assess your students' },
       { title: 'Department staff', body: 'Approve requests, schedule exams, track every step' },
     ],
   },
   steps: {
     title: 'Co-op steps',
     items: [
-      { title: 'Register, then department staff approve', body: 'Enter GPAX and credits earned, and attach your transcript' },
+      { title: 'Register, then department staff approve', body: 'Verify OTP, then GPAX, credits and transcript' },
       { title: 'Apply for positions', body: 'Pick several positions in an open round' },
       { title: 'Offer and documents', body: 'Referral letter and company forms' },
-      { title: 'Work and write your diary', body: 'Your advisor reviews it weekly' },
-      { title: 'Supervision and exam', body: 'See the exam timetable your department sets' },
-      { title: 'Final report', body: 'Advisor and mentor assess, then department staff publish results' },
+      { title: 'Work and write your diary', body: 'Advisor reviews diaries, mentor confirms hours weekly' },
+      { title: 'Supervision and exam', body: 'Department staff set your exam time; see it once published' },
+      { title: 'Final report', body: 'Advisor grades, department staff close the round' },
     ],
   },
   positions: {
