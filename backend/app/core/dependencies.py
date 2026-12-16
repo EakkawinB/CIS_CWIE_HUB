@@ -12,7 +12,7 @@ from app.core.rbac import normalize_role, role_has_permission
 from app.core.security import verify_token
 from app.database import get_db
 from app.models.user import User
-from app.services import session_service
+from app.services import role_service, session_service
 
 # Make security optional - don't require auth header
 security = HTTPBearer(auto_error=False)
@@ -27,6 +27,15 @@ def _require_active_account(db: Session, payload: Dict[str, Any]) -> None:
         else None
     )
     if user is None or not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    # The role in the token must still be one the account holds, so removing
+    # a role (Admin) takes effect on live sessions at once.
+    active = normalize_role(payload.get("role"))
+    if active is None or active not in role_service.roles_for_user(db, user):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or expired token",

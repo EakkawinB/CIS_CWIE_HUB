@@ -52,6 +52,21 @@ from app.core.rbac import (
 from app.core.security import create_access_token
 
 
+ROLE_CHOICE_SCHEMAS = ("SwitchRoleRequest", "AdminRoleChangeRequest")
+
+
+def without_role_choice_schemas(source):
+    """Drop the request models that carry an explicit, server-checked role."""
+    for name in ROLE_CHOICE_SCHEMAS:
+        source = re.sub(
+            rf"class {name}\(BaseModel\):.*?(?=\n\n\nclass |\Z)",
+            "",
+            source,
+            flags=re.DOTALL,
+        )
+    return source
+
+
 def verified_payload(credentials):
     """Run the token check of get_current_user (module 2b made it async)."""
     request = Request({"type": "http", "method": "GET", "path": "/", "headers": []})
@@ -329,8 +344,9 @@ class AuthorizationSourceContractTests(unittest.TestCase):
         source = (ROUTERS_DIR / "auth.py").read_text(encoding="utf-8")
         self.assertIn('"/request-otp"', source)
         self.assertIn('"/verify-otp"', source)
-        # /me and /logout (module 2b) are the only authenticated auth routes.
-        self.assertEqual(source.count("Depends(get_current_user)"), 2)
+        # /me, /logout (2b) and /switch-role (2c) are the only authenticated
+        # auth routes.
+        self.assertEqual(source.count("Depends(get_current_user)"), 3)
         self.assertIn("permissions_for_role(", source)
 
     def test_role_comes_from_the_database_not_the_request(self):
@@ -338,8 +354,10 @@ class AuthorizationSourceContractTests(unittest.TestCase):
         self.assertIn("db.query(User)", source)
         self.assertIn("normalize_role(user.role)", source)
 
-        schema = (BACKEND_ROOT / "app" / "schemas" / "auth.py").read_text(
-            encoding="utf-8"
+        schema = without_role_choice_schemas(
+            (BACKEND_ROOT / "app" / "schemas" / "auth.py").read_text(
+                encoding="utf-8"
+            )
         )
         self.assertNotIn("role", schema)
 
@@ -353,9 +371,16 @@ class AuthorizationSourceContractTests(unittest.TestCase):
     def test_no_endpoint_accepts_a_role_in_a_request_body(self):
         # No request schema may declare a field named ``role``: roles are only
         # ever read from public.users / the signed token on the server.
+        # The two explicit role choices (module 2c) are the only exceptions:
+        # POST /auth/switch-role picks one of the roles the account already
+        # holds (403 otherwise) and the Admin role endpoints need
+        # admin.roles.manage. Neither ever sets the role of a session by
+        # itself.
         field_pattern = re.compile(r"^\s*role\s*[:=]", re.MULTILINE)
         for schema_path in sorted((BACKEND_ROOT / "app" / "schemas").glob("*.py")):
-            source = schema_path.read_text(encoding="utf-8")
+            source = without_role_choice_schemas(
+                schema_path.read_text(encoding="utf-8")
+            )
             self.assertIsNone(
                 field_pattern.search(source),
                 f"{schema_path.name} declares a role field",

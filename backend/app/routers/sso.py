@@ -28,7 +28,7 @@ from app.models.user import User
 
 # Reuse the single role/profile resolver from the OTP login flow so an SSO sign
 # in and an OTP sign in can never disagree about a user's role or profile id.
-from app.routers.auth import _lookup_role
+from app.routers.auth import _login_identity, _lookup_role
 from app.services import session_service, sso_service
 
 
@@ -204,6 +204,9 @@ async def sso_callback(
     )
     if user is None:
         return _redirect_with_error("no_account")
+
+    # An account with several roles starts in the one used last (R12).
+    role, profile_id, _roles = _login_identity(db, user, role, profile_id)
 
     # Server-side session (module 2b). Redis down: no cookie, no token.
     try:

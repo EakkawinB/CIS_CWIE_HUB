@@ -1,3 +1,5 @@
+from datetime import timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import func
@@ -13,7 +15,7 @@ from app.models.advisor import Advisor
 from app.models.mentor import Mentor
 from app.models.user import User
 
-from app.schemas.auth import OTPRequest, OTPVerify
+from app.schemas.auth import OTPRequest, OTPVerify, SwitchRoleRequest
 
 from app.services.otp_service import (
     EmailDeliveryError,
@@ -24,7 +26,9 @@ from app.services.otp_service import (
     record_failed_attempt,
     verify_otp,
 )
-from app.services import session_service
+from app.services import role_service, session_service
+from app.services.audit_service import record_audit
+from app.models.user_session import UserSession
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import (
     RateLimitBackendUnavailable,
@@ -183,6 +187,51 @@ def _profile_for_role(db: Session, role: str, user: User):
         ).first()
 
     return None
+
+
+def _profile_ref(db: Session, user: User, role: str) -> Optional[str]:
+    """JWT subject for ``role`` of this account, or None if it has no profile."""
+    if role == ROLE_ADMIN:
+        # Admin has no profile table; the account id is the subject.
+        return str(user.user_id)
+    profile = _profile_for_role(db, role, user)
+    if profile is None:
+        return None
+    return _profile_id(role, profile)
+
+
+def _login_identity(
+    db: Session, user: User, primary_role: str, primary_profile_id: str
+) -> tuple[str, str, list[str]]:
+    """Pick the role a new session starts in (R12: the last-used role).
+
+    Order: roles of recent sessions (newest first), then the primary role,
+    then the rest in catalogue order. A role without a usable profile is
+    skipped. Returns ``(role, profile_id, all_roles)``.
+    """
+    roles = role_service.roles_for_user(db, user)
+    if len(roles) <= 1:
+        return primary_role, primary_profile_id, roles or [primary_role]
+
+    recent = [
+        row[0]
+        for row in db.query(UserSession.active_role)
+        .filter(UserSession.user_id == user.user_id)
+        .order_by(UserSession.created_at.desc())
+        .limit(20)
+        .all()
+    ]
+    candidates: list[str] = []
+    for role in [*recent, primary_role, *roles]:
+        if role in roles and role not in candidates:
+            candidates.append(role)
+    for role in candidates:
+        if role == primary_role:
+            return primary_role, primary_profile_id, roles
+        profile_id = _profile_ref(db, user, role)
+        if profile_id is not None:
+            return role, profile_id, roles
+    return primary_role, primary_profile_id, roles
 
 
 def _profile_id(role: str, profile) -> Optional[str]:
@@ -410,6 +459,9 @@ async def verify_otp_route(
     )
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
+    # The code was checked for the primary role; the session starts in the
+    # last-used role when the account holds several (R12).
+    role, profile_id, roles = _login_identity(db, user, role, profile_id)
 
     # Server-side session (module 2b): user_sessions row + Redis idle key.
     # A 503 here (Redis down) means no cookie and no token are handed out.
@@ -433,6 +485,8 @@ async def verify_otp_route(
             "access_token": issued.token,
             "token_type": "bearer",
             "role": role,
+            "active_role": role,
+            "roles": roles,
             "profile_id": profile_id,
             "email": email,
             "expires_at": issued.expires_at.isoformat(),
@@ -469,18 +523,123 @@ async def get_current_user_info(
     ดึงข้อมูล current user จาก JWT token
     
     Returns:
-        dict: ข้อมูล user พร้อม role และ profile_id
+        dict: ข้อมูล user พร้อม role, active_role, roles และ profile_id
     """
+    user = _account_for(db, current_user)
+    active = normalize_role(current_user.get("role")) or current_user.get("role")
     return {
         "message": "ได้ข้อมูลผู้ใช้แล้ว",
         "success": True,
         "user": {
             "email": current_user.get("email"),
             "role": current_user.get("role"),
+            # R12/R23: every role the account holds, and the one in use now
+            "active_role": active,
+            "roles": role_service.roles_for_user(db, user),
             "profile_id": current_user.get("sub"),
-            # RBAC: permissions granted to the authenticated role
+            # RBAC: permissions granted to the authenticated (active) role
             "permissions": sorted(
                 permissions_for_role(current_user.get("role"))
             ),
         }
     }
+
+
+def _account_for(db: Session, current_user: dict) -> User:
+    """The account of a verified token (the dependency already checked it)."""
+    email = str(current_user.get("email") or "").strip().lower()
+    user = db.query(User).filter(func.lower(User.email) == email).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired token")
+    return user
+
+
+@router.post("/switch-role")
+async def switch_role(
+    data: SwitchRoleRequest,
+    request: Request,
+    current_user=Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Continue as another role the account holds (R12, R23).
+
+    Issues a new session for the new role that keeps the sign-in method and
+    the original absolute limit (it does not add time), revokes the old one
+    and writes an audit row. A cookie session needs the CSRF header.
+    """
+    user = _account_for(db, current_user)
+    roles = role_service.roles_for_user(db, user)
+    active = normalize_role(current_user.get("role"))
+    target = data.role
+
+    if target not in roles:
+        raise HTTPException(status_code=403, detail="The account does not hold this role")
+    if target == active:
+        return {
+            "success": True,
+            "switched": False,
+            "role": active,
+            "active_role": active,
+            "roles": roles,
+            "profile_id": current_user.get("sub"),
+        }
+
+    jti = current_user.get("jti")
+    old = (
+        db.query(UserSession).filter(UserSession.token_id == jti).first()
+        if jti
+        else None
+    )
+    if old is None:
+        raise HTTPException(
+            status_code=409,
+            detail="Sign in again to switch role",
+        )
+    profile_id = _profile_ref(db, user, target)
+    if profile_id is None:
+        raise HTTPException(
+            status_code=409,
+            detail="This account has no profile for that role yet",
+        )
+
+    expires_at = old.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    issued = await session_service.issue_session(
+        db,
+        user_id=user.user_id,
+        profile_id=profile_id,
+        email=user.email,
+        role=target,
+        login_method=old.login_method,
+        ip=request.client.host if request.client else None,
+        user_agent=request.headers.get("user-agent"),
+        expires_at=expires_at,
+    )
+    await session_service.revoke_session(db, jti)
+    record_audit(
+        db,
+        current_user,
+        request,
+        "auth.switch_role",
+        target_type="user",
+        target_id=user.user_id,
+        details={"from": active, "to": target},
+    )
+
+    response = JSONResponse(
+        {
+            "success": True,
+            "switched": True,
+            "access_token": issued.token,
+            "token_type": "bearer",
+            "role": target,
+            "active_role": target,
+            "roles": roles,
+            "profile_id": profile_id,
+            "email": user.email,
+            "expires_at": issued.expires_at.isoformat(),
+        }
+    )
+    session_service.set_session_cookies(response, issued)
+    return response
