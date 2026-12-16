@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { Fragment, type ReactNode } from 'react'
 import { motion } from 'motion/react'
+import { LayoutDashboard, LogIn, UserPlus } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
 import { useLanguage } from '@/lib/language-context'
 import { landingCopy } from '@/lib/copy/landing'
@@ -68,10 +69,16 @@ export function Section({ id, title, lead, children, className, split = false }:
   )
 }
 
-export const primaryButton =
-  'relative inline-flex min-h-11 items-center justify-center overflow-hidden rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90'
-export const outlineButton =
-  'inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-card/70 px-5 text-sm font-semibold transition-colors hover:bg-muted'
+// docs/ui-guide.html .btn: radius 10, 15px/600, lifts 2px with a soft maroon shadow on hover.
+const lift = 'transition-[transform,box-shadow,background-color,opacity] duration-200 motion-safe:hover:-translate-y-0.5 active:scale-[0.97]'
+export const primaryButton = cn(
+  'relative inline-flex min-h-11 items-center justify-center gap-1.5 overflow-hidden rounded-[10px] bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:shadow-[0_8px_20px_rgba(123,28,62,0.3)]',
+  lift
+)
+export const outlineButton = cn(
+  'landing-glass inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border px-4 text-[15px] font-semibold hover:shadow-[0_8px_20px_rgba(123,28,62,0.18)]',
+  lift
+)
 
 /** Sign in and Register, or one way back to the dashboard for a signed-in visitor. */
 export function EntryLinks({ sweep = false, className }: { sweep?: boolean; className?: string }) {
@@ -80,17 +87,20 @@ export function EntryLinks({ sweep = false, className }: { sweep?: boolean; clas
   const primary = cn(primaryButton, sweep && 'light-sweep')
 
   return (
-    <div className={cn('flex flex-col gap-3 sm:flex-row sm:flex-wrap', className)}>
+    <div className={cn('flex flex-wrap gap-2.5', className)}>
       {isAuthenticated && user ? (
         <Link href={homeRouteForRole(user.role)} className={primary}>
+          <LayoutDashboard className="size-[18px]" aria-hidden />
           {t.nav.dashboard}
         </Link>
       ) : (
         <>
           <Link href="/login" className={primary}>
+            <LogIn className="size-[18px]" aria-hidden />
             {t.nav.signIn}
           </Link>
           <Link href="/login?mode=register" className={outlineButton}>
+            <UserPlus className="size-[18px]" aria-hidden />
             {t.nav.register}
           </Link>
         </>

@@ -90,17 +90,18 @@ const th = {
     unsetGpax: 'เกณฑ์ GPAX ยังไม่ประกาศ',
     unsetCredits: 'เกณฑ์หน่วยกิตยังไม่ประกาศ',
   },
-  preview: {
-    label: 'ตัวอย่างหน้าจอ สหกิจของฉัน',
-    title: 'สหกิจของฉัน',
-    term: 'ภาค 2/2569',
-    step: 'ขั้นที่ 4 จาก 6 · ฝึกงานและเขียน diary',
-    rows: [
-      { title: 'Diary สัปดาห์ที่ 4', note: 'ส่งภายในวันจันทร์', badge: 'รอส่ง', state: 'waiting' as 'waiting' | 'done' | 'closed' },
-      { title: 'หนังสือส่งตัว', note: 'เจ้าหน้าที่ภาควิชาอนุมัติ', badge: 'อนุมัติแล้ว', state: 'done' as 'waiting' | 'done' | 'closed' },
-      { title: 'ตารางสอบ', note: 'เจ้าหน้าที่ภาควิชาจัดให้', badge: 'ยังไม่ประกาศ', state: 'closed' as 'waiting' | 'done' | 'closed' },
+  about: {
+    label: 'CWIE Hub คืออะไร',
+    title: 'CWIE Hub คืออะไร',
+    term: 'ภาควิชา CIS',
+    sub: 'ระบบจัดการสหกิจศึกษาตั้งแต่ลงทะเบียนจนปิดรอบ ใช้ร่วมกันทั้งนักศึกษา อาจารย์ พี่เลี้ยง และเจ้าหน้าที่',
+    items: [
+      { icon: 'apply' as 'apply' | 'documents' | 'diary' | 'exam', title: 'สมัครตำแหน่งฝึก', body: 'เลือกได้หลายตำแหน่งตามรอบที่เปิด' },
+      { icon: 'documents' as 'apply' | 'documents' | 'diary' | 'exam', title: 'ส่งเอกสารออนไลน์', body: 'หนังสือส่งตัว ใบตอบรับ transcript' },
+      { icon: 'diary' as 'apply' | 'documents' | 'diary' | 'exam', title: 'เขียน diary รายสัปดาห์', body: 'อาจารย์ตรวจ พี่เลี้ยงยืนยันชั่วโมง' },
+      { icon: 'exam' as 'apply' | 'documents' | 'diary' | 'exam', title: 'ดูวันเวลาสอบนำเสนอ', body: 'ดูตารางและผลสอบในที่เดียว' },
     ],
-    note: 'อาจารย์ที่ปรึกษาตรวจ diary แล้ว',
+    footer: 'เข้าด้วยรหัส OTP ทางอีเมล หรือ SSO ICIT ไม่ต้องตั้งรหัสผ่าน',
   },
   faq: {
     title: 'คำถามที่พบบ่อย',
@@ -208,17 +209,18 @@ const en: typeof th = {
     unsetGpax: 'The GPAX rule has not been announced yet',
     unsetCredits: 'The credits rule has not been announced yet',
   },
-  preview: {
-    label: 'Sample “My co-op” screen',
-    title: 'My co-op',
-    term: 'Term 2/2569',
-    step: 'Step 4 of 6 · Work and diary',
-    rows: [
-      { title: 'Diary, week 4', note: 'Due Monday', badge: 'To send', state: 'waiting' },
-      { title: 'Referral letter', note: 'Approved by staff', badge: 'Approved', state: 'done' },
-      { title: 'Exam timetable', note: 'Set by department staff', badge: 'Not published', state: 'closed' },
+  about: {
+    label: 'What is CWIE Hub?',
+    title: 'What is CWIE Hub?',
+    term: 'CIS department',
+    sub: 'One system for co-op from registration to term close, shared by students, advisors, mentors and staff',
+    items: [
+      { icon: 'apply', title: 'Apply for positions', body: 'Pick several in each open round' },
+      { icon: 'documents', title: 'Submit documents online', body: 'Referral letter, acceptance, transcript' },
+      { icon: 'diary', title: 'Weekly diary', body: 'Advisor reviews, mentor confirms hours' },
+      { icon: 'exam', title: 'See your exam time', body: 'Schedule and results in one place' },
     ],
-    note: 'Advisor reviewed your diary',
+    footer: 'Sign in with an email OTP or ICIT SSO, no password to set',
   },
   faq: {
     title: 'FAQ',

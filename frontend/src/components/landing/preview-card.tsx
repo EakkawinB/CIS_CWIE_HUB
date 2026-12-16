@@ -1,55 +1,49 @@
 'use client'
 
-import { CircleCheck, CircleDashed, Clock } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { Briefcase, FileText, KeyRound, Mic, PenLine, type LucideIcon } from 'lucide-react'
 import { useLandingCopy } from './shared'
 
-const STATE = {
-  waiting: { Icon: Clock, tone: 'text-warning' },
-  done: { Icon: CircleCheck, tone: 'text-success' },
-  closed: { Icon: CircleDashed, tone: 'text-muted-foreground' },
-} as const
+const ICONS: Record<'apply' | 'documents' | 'diary' | 'exam', LucideIcon> = {
+  apply: Briefcase,
+  documents: FileText,
+  diary: PenLine,
+  exam: Mic,
+}
 
-/** A picture of the student's home screen. Every value in it is sample data. */
+/** "What is CWIE Hub?" card beside the hero title (docs/ui-guide.html .hp-card). Plain text only, no sample data. */
 export function PreviewCard() {
   const { t } = useLandingCopy()
-  const p = t.preview
+  const a = t.about
 
   return (
-    <div data-preview-card role="img" aria-label={p.label} className="preview-float mx-auto max-w-md text-left">
-      <div className="glass rounded-2xl border p-5 shadow-xl">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="text-lg font-bold">{p.title}</p>
-          <p className="text-xs text-muted-foreground">{p.term}</p>
-        </div>
-        <p className="mt-3 text-sm font-semibold">{p.step}</p>
-        <div className="mt-2 grid grid-cols-6 gap-1">
-          {Array.from({ length: 6 }, (_, index) => (
-            <span key={index} className={cn('h-1.5 rounded-full', index < 4 ? 'bg-primary' : 'bg-border')} />
-          ))}
-        </div>
-        <ul className="mt-4 space-y-2">
-          {p.rows.map((row) => {
-            const { Icon, tone } = STATE[row.state]
-            return (
-              <li key={row.title} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{row.title}</span>
-                  <span className="block text-xs text-muted-foreground">{row.note}</span>
-                </span>
-                <span className={cn('flex shrink-0 items-center gap-1 text-xs font-semibold', tone)}>
-                  <Icon className="size-3.5" aria-hidden />
-                  {row.badge}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
+    <div
+      data-preview-card
+      role="img"
+      aria-label={a.label}
+      className="landing-glass preview-float mx-auto w-full rounded-[20px] border p-5 text-left shadow-[0_24px_60px_-24px_rgba(123,28,62,0.35)] backdrop-blur-[18px]"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <strong className="text-base">{a.title}</strong>
+        <span className="rounded-full bg-primary-soft px-[9px] py-[3px] text-xs font-semibold text-primary-text">{a.term}</span>
       </div>
-      {/* Overlaps only the card's padding, so it never covers a row. */}
-      <p className="relative -ml-4 -mt-3 flex w-fit items-center gap-2 rounded-full border border-border bg-card px-4 py-2 text-sm font-semibold shadow-lg">
-        <CircleCheck className="size-4 text-success" aria-hidden />
-        {p.note}
+      <p className="mb-3.5 mt-1.5 text-sm leading-normal text-muted-foreground">{a.sub}</p>
+      <ul className="grid grid-cols-2 gap-2">
+        {a.items.map((item) => {
+          const Icon = ICONS[item.icon]
+          return (
+            <li key={item.title} className="grid content-start gap-1.5 rounded-[14px] border border-border bg-card p-3">
+              <span className="grid size-[34px] place-items-center rounded-[10px] bg-primary-soft text-primary-text">
+                <Icon className="size-[17px]" aria-hidden />
+              </span>
+              <b className="text-sm font-semibold leading-snug">{item.title}</b>
+              <small className="text-xs leading-snug text-muted-foreground">{item.body}</small>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary-soft px-3 py-2.5 text-[13px] font-semibold text-primary-text">
+        <KeyRound className="size-4 shrink-0" aria-hidden />
+        {a.footer}
       </p>
     </div>
   )

@@ -255,7 +255,7 @@ test.describe('on a desktop', () => {
     await expect(section.getByRole('status')).not.toContainText('ผ่านเกณฑ์')
   })
 
-  test('puts the hero preview card beside the title, with sample text that follows the decisions', async ({ page }) => {
+  test('puts the "What is CWIE Hub?" card beside the title', async ({ page }) => {
     await open(page)
     const card = page.locator('#hero [data-preview-card]')
 
@@ -263,25 +263,28 @@ test.describe('on a desktop', () => {
     const title = await box(page, '#hero h1')
     const preview = (await card.boundingBox())!
     expect(title.x + title.width).toBeLessThanOrEqual(preview.x)
-    await expect(card).toContainText('ตารางสอบ')
-    await expect(card).toContainText('อาจารย์ที่ปรึกษาตรวจ diary แล้ว')
-    await expect(card).toContainText('ส่งภายในวันจันทร์')
+    await expect(card).toContainText('ภาควิชา CIS')
+    await expect(card).toContainText('ดูวันเวลาสอบนำเสนอ')
+    await expect(card).toContainText('เข้าด้วยรหัส OTP ทางอีเมล หรือ SSO ICIT ไม่ต้องตั้งรหัสผ่าน')
+    await expect(card.locator('li')).toHaveCount(4)
     await expect(card).not.toContainText('จองเวลาสอบ')
-    await expect(card).not.toContainText('พี่เลี้ยง')
-    await expect(page.locator('#hero').getByRole('img', { name: 'ตัวอย่างหน้าจอ สหกิจของฉัน' })).toBeVisible()
+    await expect(page.locator('#hero').getByRole('img', { name: 'CWIE Hub คืออะไร' })).toBeVisible()
   })
 
-  test('keeps the preview card readable with text at twice the size', async ({ page }) => {
+  test('keeps the "What is CWIE Hub?" card readable with text at twice the size', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 800 })
     await open(page)
     await page.addStyleTag({ content: 'html { font-size: 200% }' })
     const card = page.locator('#hero [data-preview-card]')
     await expect(card).toBeVisible()
 
-    // The floating note must sit below every row, however tall the rows grow.
-    const lastRow = (await card.locator('li').last().boundingBox())!
-    const note = (await card.getByText('อาจารย์ที่ปรึกษาตรวจ diary แล้ว').boundingBox())!
-    expect(note.y).toBeGreaterThanOrEqual(lastRow.y + lastRow.height)
+    // The sign-in line must sit below every item, and no item may spill out of the card.
+    const frame = (await card.boundingBox())!
+    const items = await card.locator('li').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()))
+    for (const item of items) expect(item.right).toBeLessThanOrEqual(frame.x + frame.width)
+    const lastBottom = Math.max(...items.map((item) => item.bottom))
+    const footer = (await card.getByText('เข้าด้วยรหัส OTP ทางอีเมล').boundingBox())!
+    expect(footer.y).toBeGreaterThanOrEqual(lastBottom)
   })
 
   test('lays the steps out in one row, and FAQ and the closing banner side by side', async ({ page }) => {

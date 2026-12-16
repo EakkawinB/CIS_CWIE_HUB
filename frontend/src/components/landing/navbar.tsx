@@ -69,7 +69,7 @@ export function Navbar() {
           </button>
           <Link
             href={isAuthenticated && user ? homeRouteForRole(user.role) : '/login'}
-            className={cn(primaryButton, 'gap-1.5 whitespace-nowrap rounded-[10px] px-3 transition-transform duration-200 hover:-translate-y-0.5')}
+            className={cn(primaryButton, 'whitespace-nowrap px-3')}
           >
             <LogIn className="size-[18px]" aria-hidden />
             {isAuthenticated ? t.nav.dashboard : t.nav.signIn}
