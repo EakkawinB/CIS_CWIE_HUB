@@ -64,11 +64,11 @@ class OtpPolicyConfigTests(unittest.TestCase):
         cfg = Config(str(Path("alembic.ini")))
         cfg.set_main_option("script_location", "alembic")
         script = ScriptDirectory.from_config(cfg)
-        heads = script.get_heads()
-        self.assertEqual(len(heads), 1)
-        head = script.get_revision(heads[0])
-        self.assertEqual(head.down_revision, "e959a5da0771")
-        source = Path(head.path).read_text(encoding="utf-8")
+        self.assertEqual(len(script.get_heads()), 1)
+        # Look the revision up by id: later revisions sit on top of it.
+        revision = script.get_revision("b7d2f4a1c953")
+        self.assertEqual(revision.down_revision, "e959a5da0771")
+        source = Path(revision.path).read_text(encoding="utf-8")
         for needle in ("300", "600", "180", "900", "def downgrade"):
             self.assertIn(needle, source)
 
