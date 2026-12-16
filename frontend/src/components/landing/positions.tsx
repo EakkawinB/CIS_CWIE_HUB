@@ -1,12 +1,9 @@
 'use client'
 
-import Link from 'next/link'
 import { Briefcase, MapPin } from 'lucide-react'
 import { EmptyState } from '@/components/feedback/states'
-import { useAuth } from '@/lib/auth-context'
-import { homeRouteForRole } from '@/lib/rbac'
 import { LoadError, Skeletons, type Landing } from './data'
-import { primaryButton, Reveal, Section, useLandingCopy } from './shared'
+import { Reveal, Section, useLandingCopy } from './shared'
 
 // "15 ม.ค. 2570" / "15 Jan 2027": th-TH counts in Buddhist years.
 const formatDate = (isoDate: string, language: 'th' | 'en') =>
@@ -16,8 +13,8 @@ const formatDate = (isoDate: string, language: 'th' | 'en') =>
 
 export function Positions({ landing, retry }: { landing: Landing; retry: () => void }) {
   const { t, language } = useLandingCopy()
-  const { user, isAuthenticated } = useAuth()
-  const grid = 'grid gap-4 md:grid-cols-2 lg:grid-cols-3'
+  // docs/ui-guide.html .g4: as many 180px columns as fit, stretched to fill the row.
+  const grid = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3'
 
   return (
     <Section id="positions" title={t.positions.title} lead={t.positions.lead}>
@@ -28,32 +25,32 @@ export function Positions({ landing, retry }: { landing: Landing; retry: () => v
         <ul className={grid}>
           {landing.data.positions.map((position, index) => (
             <li key={position.position_id} className="min-w-0">
-              <Reveal delay={index * 0.07} className="glass flex h-full flex-col gap-2 rounded-lg border p-5 [overflow-wrap:anywhere]">
-                <p className="text-sm text-muted-foreground">{position.company_name}</p>
-                <h3 className="font-semibold">{position.position_name}</h3>
-                <p className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-2 text-sm text-muted-foreground">
-                  {position.province && (
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin className="size-3.5" aria-hidden />
-                      {position.province}
+              <Reveal delay={index * 0.07} className="h-full">
+                <div className="landing-glass ring-card h-full rounded-[16px] border p-4 [overflow-wrap:anywhere]">
+                  <p className="flex items-center gap-2 text-[13px] text-muted-foreground">
+                    <Briefcase className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+                    {position.company_name}
+                  </p>
+                  <h3 className="mb-1 mt-1.5 font-bold">{position.position_name}</h3>
+                  <p className="flex flex-wrap gap-3 text-[13px] text-muted-foreground">
+                    {position.province && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="size-3.5 shrink-0" strokeWidth={1.5} aria-hidden />
+                        {position.province}
+                      </span>
+                    )}
+                    <span>
+                      {position.application_deadline
+                        ? `${t.positions.closes} ${formatDate(position.application_deadline, language)}`
+                        : t.positions.noDeadline}
                     </span>
-                  )}
-                  <span>
-                    {position.application_deadline
-                      ? `${t.positions.closes} ${formatDate(position.application_deadline, language)}`
-                      : t.positions.noDeadline}
-                  </span>
-                </p>
+                  </p>
+                </div>
               </Reveal>
             </li>
           ))}
         </ul>
       )}
-      <div className="mt-6 flex justify-center">
-        <Link href={isAuthenticated && user ? homeRouteForRole(user.role) : '/login'} className={primaryButton}>
-          {isAuthenticated ? t.nav.dashboard : t.nav.signIn}
-        </Link>
-      </div>
     </Section>
   )
 }

@@ -447,3 +447,85 @@ test.describe('with reduced motion', () => {
     })
   }
 })
+
+test('position cards follow the guide: no sign-in button under them and a company icon', async ({ page }) => {
+  await open(page)
+  const positions = page.locator('#positions')
+  const card = positions.locator('li').first()
+  await expect(card).toContainText('นักพัฒนาเว็บ Front-end')
+
+  await expect(positions.getByRole('link')).toHaveCount(0)
+  await expect(card.locator('svg.lucide-briefcase')).toHaveCount(1)
+})
+
+// Night, 2026-12-16: unlike the guide, position cards do not lean or move; a coloured border runs round them on hover.
+const ring = (node: Element) => {
+  const style = getComputedStyle(node, '::before')
+  return { opacity: style.opacity, animation: style.animationName }
+}
+
+test('a hovered position card stays still while a coloured border runs round it', async ({ page }) => {
+  await open(page)
+  const card = page.locator('#positions li .ring-card').first()
+  await card.scrollIntoViewIfNeeded()
+  await expect(page.locator('#positions .tilt-card')).toHaveCount(0)
+  await expect.poll(() => card.evaluate(ring)).toEqual({ opacity: '0', animation: 'none' })
+
+  await card.hover()
+  await expect.poll(() => card.evaluate(ring)).toEqual({ opacity: '1', animation: 'ring-run' })
+  expect(await card.evaluate((node) => [getComputedStyle(node).transform, getComputedStyle(node).translate])).toEqual(['none', 'none'])
+})
+
+test('under reduced motion the border shows on hover but does not run', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await open(page)
+  const card = page.locator('#positions li .ring-card').first()
+  await card.hover()
+
+  await expect.poll(() => card.evaluate(ring)).toEqual({ opacity: '1', animation: 'none' })
+})
+
+test('company chips carry a building icon, without the designer note from the guide', async ({ page }) => {
+  await open(page)
+  const companies = page.locator('#companies')
+  const chip = companies.locator('li').filter({ hasText: 'ดาต้าเวิร์คส์' })
+
+  await expect(chip.locator('svg.lucide-building')).toHaveCount(1)
+  await expect(companies).not.toContainText('เลื่อนวนอัตโนมัติ')
+})
+
+test('the moving company strip loops in 28 seconds and speeds up while the page scrolls', async ({ page }) => {
+  await open(page, { ...LANDING, companies: Array.from({ length: 20 }, (_, index) => company(index)) })
+  const track = page.locator('#companies [data-marquee="moving"] > div')
+  await page.locator('#companies h2').scrollIntoViewIfNeeded()
+  await expect(track).toHaveCSS('animation-duration', '28s')
+
+  await expect(async () => {
+    const fastest = await track.evaluate(
+      (node) =>
+        new Promise<number>((resolve) => {
+          let top = 1
+          let frames = 0
+          const start = window.scrollY
+          const sample = () => {
+            top = Math.max(top, node.getAnimations()[0]?.playbackRate ?? 1)
+            // Far and instant, so the speed stays high even when a busy machine drops frames.
+            window.scrollTo({ top: frames % 2 ? start : start - 600, behavior: 'instant' })
+            if (++frames < 20) requestAnimationFrame(sample)
+            else resolve(top)
+          }
+          requestAnimationFrame(sample)
+        })
+    )
+    expect(fastest).toBeGreaterThan(1.5)
+  }).toPass()
+
+  // It settles back to its normal pace once the scrolling stops.
+  await expect.poll(() => track.evaluate((node) => node.getAnimations()[0]?.playbackRate)).toBe(1)
+})
+
+test('position cards and company chips use the corners of the guide', async ({ page }) => {
+  await open(page)
+  await expect(page.locator('#positions li .ring-card').first()).toHaveCSS('border-top-left-radius', '16px')
+  await expect(page.locator('#companies li > span').first()).toHaveCSS('border-top-left-radius', '12px')
+})
