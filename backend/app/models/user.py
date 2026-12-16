@@ -42,6 +42,14 @@ class User(Base):
         nullable=True,
     )
 
+    # ICIT SSO person key, stored after the first SSO login and used to match
+    # the account afterwards (R11, revision d3f9a2b6c814).
+    sso_person_key = Column(
+        String(128),
+        unique=True,
+        nullable=True,
+    )
+
     # Live DB has users.status VARCHAR(20) NOT NULL (values: active, pending).
     # B3 will expose suspend/activate on top of this column. Client default is
     # needed because the live column has no server default.
