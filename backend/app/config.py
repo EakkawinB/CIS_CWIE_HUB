@@ -95,8 +95,13 @@ class Settings(BaseSettings):
     # Must be registered with ICIT and match exactly what they have on file,
     # e.g. http://localhost:8000/auth/sso/callback
     KMUTNB_SSO_REDIRECT_URI: str | None = None
-    KMUTNB_SSO_SCOPES: str = "openid profile email student_info personnel_info"
+    # R11: person_key is requested, pid (citizen id) never is.
+    KMUTNB_SSO_SCOPES: str = "openid profile email person_key student_info personnel_info"
     KMUTNB_SSO_ACCESS_TYPE: str = "offline"
+    # R11 asks for id_token verification. The provider docs describe an
+    # id_token but their token-response sample omits it; set this to false only
+    # after seeing a live response without one.
+    SSO_REQUIRE_ID_TOKEN: bool = True
 
     # Email transport: "resend" (production) or "smtp" (local dev / Mailpit).
     EMAIL_TRANSPORT: str = "resend"

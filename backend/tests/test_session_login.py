@@ -81,9 +81,10 @@ class SsoCallbackTests(Base2b):
 
     def _callback(self):
         with (
-            patch.object(sso_router, "_is_valid_state", return_value=True),
+            patch.object(sso_router, "_consume_state", new=AsyncMock(return_value={"verifier": "v", "nonce": "n"})),
+            patch.object(sso_service, "verify_id_token", return_value={"sub": "x"}),
             patch.object(sso_service, "missing_configuration", return_value=[]),
-            patch.object(sso_service, "exchange_code_for_token", return_value={"access_token": "sso"}),
+            patch.object(sso_service, "exchange_code_for_token", return_value={"access_token": "sso", "id_token": "tok"}),
             patch.object(sso_service, "fetch_user_info", return_value={"email": "s1@email.kmutnb.ac.th"}),
             patch.object(sso_service, "candidate_emails", return_value=["s1@email.kmutnb.ac.th"]),
             patch.object(sso_router, "_lookup_role", return_value=("student", str(USER_ID))),

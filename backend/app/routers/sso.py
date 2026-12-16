@@ -10,20 +10,22 @@ from ``public.users`` on the server (never from the request), so an SSO sign in
 grants exactly the same access as an OTP sign in for the same account.
 """
 
-import secrets
+import json
 import urllib.parse
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
-from jose import JWTError, jwt
+from redis.exceptions import RedisError
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.core.redis import get_redis
 from app.database import get_db
+from app.models.student import Student
 from app.models.user import User
 
 # Reuse the single role/profile resolver from the OTP login flow so an SSO sign
@@ -37,8 +39,8 @@ router = APIRouter(
     tags=["Authentication"],
 )
 
-STATE_TYPE = "kmutnb_sso_state"
-STATE_TTL_MINUTES = 10
+# Authorization state lives in Redis for this long and works exactly once.
+STATE_TTL_SECONDS = 600
 FRONTEND_FALLBACK_URL = "http://localhost:3000"
 CALLBACK_PATH = "/login/sso"
 
@@ -56,35 +58,38 @@ def _frontend_url() -> str:
     return (settings.FRONTEND_URL or FRONTEND_FALLBACK_URL).rstrip("/")
 
 
-def _create_state() -> str:
-    """
-    CSRF token for the authorization request.
-
-    It is signed with the app secret and expires quickly, so the callback can
-    be trusted without server-side storage (Redis may be unavailable).
-    """
-    now = datetime.now(timezone.utc)
-    payload = {
-        "type": STATE_TYPE,
-        "nonce": secrets.token_urlsafe(16),
-        "iat": now,
-        "exp": now + timedelta(minutes=STATE_TTL_MINUTES),
-    }
-    return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+def _state_key(state: str) -> str:
+    return f"sso:state:{state}"
 
 
-def _is_valid_state(state: Optional[str]) -> bool:
+async def _store_state(state: str, verifier: str, nonce: str) -> None:
+    redis = await get_redis()
+    if redis is None:
+        raise RedisError("redis is not connected")
+    await redis.setex(
+        _state_key(state),
+        STATE_TTL_SECONDS,
+        json.dumps({"verifier": verifier, "nonce": nonce}),
+    )
+
+
+async def _consume_state(state: Optional[str]) -> Optional[Dict[str, str]]:
+    """Read and delete the state record in one step (single use, R11)."""
     if not state:
-        return False
+        return None
+    redis = await get_redis()
+    if redis is None:
+        raise RedisError("redis is not connected")
+    raw = await redis.getdel(_state_key(state))
+    if raw is None:
+        return None
     try:
-        payload = jwt.decode(
-            state,
-            settings.SECRET_KEY,
-            algorithms=[settings.ALGORITHM],
-        )
-    except JWTError:
-        return False
-    return isinstance(payload, dict) and payload.get("type") == STATE_TYPE
+        record = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(record, dict) or not record.get("verifier") or not record.get("nonce"):
+        return None
+    return record
 
 
 def _redirect_with_error(code: str) -> RedirectResponse:
@@ -96,21 +101,55 @@ def _redirect_with_error(code: str) -> RedirectResponse:
     )
 
 
-def _resolve_account(
-    db: Session,
-    user_info: Dict[str, Any],
-) -> Tuple[str, Optional[Tuple[str, str]]]:
-    """
-    Match the SSO profile to an existing CWIE account.
+def _match_user(db: Session, user_info: Dict[str, Any]) -> Optional[User]:
+    """Find the CWIE account of a signed-in person (R11). SSO never creates one.
 
-    Returns ``(email, (role, profile_id))``; the tuple is ``None`` when the
-    person has no account in this system.
+    Order: the stored ``sso_person_key``; a student's ``stu_code``; the ICIT
+    username / e-mail on an allowed domain (personnel). The first successful
+    match stores the person key; an account already bound to a *different*
+    key is refused, because it was reached by a weaker identifier.
     """
-    for candidate in sso_service.candidate_emails(user_info):
-        identity = _lookup_role(candidate, db)
-        if identity is not None:
-            return candidate, identity
-    return "", None
+    key = sso_service.person_key(user_info)
+    user: Optional[User] = None
+
+    if key:
+        user = db.query(User).filter(User.sso_person_key == key).first()
+
+    if user is None:
+        code = sso_service.student_code(user_info)
+        if code:
+            student = (
+                db.query(Student)
+                .filter(Student.student_id == code, Student.user_id.isnot(None))
+                .first()
+            )
+            if student is not None:
+                user = db.get(User, student.user_id)
+
+    if user is None:
+        for candidate in sso_service.candidate_emails(user_info):
+            user = (
+                db.query(User)
+                .filter(func.lower(User.email) == candidate.lower())
+                .first()
+            )
+            if user is not None:
+                break
+
+    if user is None or not user.is_active:
+        return None
+
+    if key:
+        if user.sso_person_key is None:
+            user.sso_person_key = key
+            try:
+                db.commit()
+            except IntegrityError:
+                db.rollback()
+                return None
+        elif user.sso_person_key != key:
+            return None
+    return user
 
 
 @router.get("/status")
@@ -123,13 +162,15 @@ def sso_status() -> Dict[str, Any]:
 
 
 @router.get("/authorize")
-def sso_authorize() -> Dict[str, Any]:
+async def sso_authorize() -> Dict[str, Any]:
     """
     Return the KMUTNB ICIT SSO URL the browser must navigate to.
 
-    A 503 with a stable ``detail`` value is returned while the client id/secret
-    are not configured, so the login card can explain the situation instead of
-    spinning forever.
+    Each call makes a fresh ``state``, ``nonce`` and PKCE verifier; the
+    verifier never leaves the server (it is kept in Redis for 10 minutes).
+    A 503 with a stable ``detail`` value is returned while the client
+    id/secret are not configured, so the login card can explain the situation
+    instead of spinning forever.
     """
     if not settings.KMUTNB_SSO_LOGIN_ENABLED:
         raise HTTPException(
@@ -144,9 +185,22 @@ def sso_authorize() -> Dict[str, Any]:
             detail=f"SSO configuration missing: {', '.join(missing)}",
         )
 
+    state = sso_service.new_state()
+    nonce = sso_service.new_nonce()
+    verifier = sso_service.new_code_verifier()
+    try:
+        await _store_state(state, verifier, nonce)
+    except RedisError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=session_service.AUTH_UNAVAILABLE_MESSAGE,
+        ) from None
+
     return {
         "enabled": True,
-        "authorization_url": sso_service.authorization_url(_create_state()),
+        "authorization_url": sso_service.authorization_url(
+            state, nonce, sso_service.pkce_challenge(verifier)
+        ),
     }
 
 
@@ -171,17 +225,24 @@ async def sso_callback(
     if not code:
         return _redirect_with_error("invalid_response")
 
-    if not _is_valid_state(state):
-        return _redirect_with_error("invalid_state")
-
     if sso_service.missing_configuration():
         return _redirect_with_error("sso_not_configured")
+
+    # The state is consumed before anything else, so a replayed or forged
+    # callback fails here and the code is never exchanged.
+    try:
+        record = await _consume_state(state)
+    except RedisError:
+        return _redirect_with_error("sso_unavailable")
+    if record is None:
+        return _redirect_with_error("invalid_state")
 
     try:
         # Blocking HTTP calls: keep them off the event loop.
         token_response = await run_in_threadpool(
-            sso_service.exchange_code_for_token, code
+            sso_service.exchange_code_for_token, code, record["verifier"]
         )
+        raw_id_token = token_response.get("id_token")
         user_info = await run_in_threadpool(
             sso_service.fetch_user_info, token_response["access_token"]
         )
@@ -192,18 +253,28 @@ async def sso_callback(
         # that explains what happened instead of a raw API error page.
         return _redirect_with_error("unknown")
 
-    email, identity = await run_in_threadpool(_resolve_account, db, user_info)
-    if identity is None:
-        return _redirect_with_error("no_account")
+    if raw_id_token:
+        try:
+            claims = await run_in_threadpool(
+                sso_service.verify_id_token, raw_id_token, record["nonce"]
+            )
+        except sso_service.SSOError:
+            return _redirect_with_error("invalid_response")
+        # The id_token and the profile must describe the same person.
+        offered = sso_service.subjects(user_info)
+        if offered and str(claims.get("sub") or "") not in offered:
+            return _redirect_with_error("invalid_response")
+    elif settings.SSO_REQUIRE_ID_TOKEN:
+        return _redirect_with_error("invalid_response")
 
-    role, profile_id = identity
-    user = (
-        db.query(User)
-        .filter(func.lower(User.email) == email.lower(), User.is_active == True)
-        .first()
-    )
+    user = await run_in_threadpool(_match_user, db, user_info)
     if user is None:
         return _redirect_with_error("no_account")
+    identity = await run_in_threadpool(_lookup_role, user.email, db)
+    if identity is None:
+        return _redirect_with_error("no_account")
+    role, profile_id = identity
+    email = user.email.lower()
 
     # An account with several roles starts in the one used last (R12).
     role, profile_id, _roles = _login_identity(db, user, role, profile_id)
