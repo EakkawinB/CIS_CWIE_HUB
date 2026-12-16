@@ -9,6 +9,7 @@ from app import models
 from app.routers import (
     auth,
     dev_login,
+    profile,
     statistics,
     student,
     advisor,
@@ -125,6 +126,7 @@ async def health_check():
 app.include_router(auth.router)
 app.include_router(sso.router)
 app.include_router(dev_login.router)
+app.include_router(profile.router)
 app.include_router(statistics.router)
 app.include_router(student.router)
 app.include_router(advisor.router)
