@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_permission
@@ -14,17 +15,20 @@ from app.core.rbac import (
 )
 from app.core.redis import RedisUnavailableError
 from app.database import get_db
+from app.models.user import User
 from app.schemas.admin import (
     AdminForceLogoutResponse,
     AdminMentorResponse,
     AdminResetOtpResponse,
+    AdminRoleChangeRequest,
     AdminUserListResponse,
     AdminUserResponse,
+    AdminUserRolesResponse,
     AuditLogListResponse,
     MentorCompanyUpdate,
     RbacMatrixResponse,
 )
-from app.services import admin_service
+from app.services import admin_service, role_service
 from app.services.audit_service import record_audit
 
 
@@ -195,6 +199,73 @@ async def force_logout_user(
         email=user.email,
         revoked=revoked,
     )
+
+
+def _roles_response(user, roles, message):
+    return AdminUserRolesResponse(
+        message=message,
+        user_id=user.user_id,
+        email=user.email,
+        roles=roles,
+        primary_role=user.role,
+    )
+
+
+@router.post(
+    "/users/{user_id}/roles",
+    response_model=AdminUserRolesResponse,
+)
+def add_user_role(
+    user_id: UUID,
+    data: AdminRoleChangeRequest,
+    request: Request,
+    current_user=Depends(require_permission(PERM_ADMIN_ROLES_MANAGE)),
+    db: Session = Depends(get_db),
+):
+    """Give an account one more role (advisor / staff / admin combine)."""
+    user, roles = role_service.add_role(db, user_id, data.role)
+    record_audit(
+        db,
+        current_user,
+        request,
+        "admin.user.role_add",
+        target_type="user",
+        target_id=user.user_id,
+        details={"role": data.role, "roles": roles},
+    )
+    return _roles_response(user, roles, "เพิ่ม role ให้ผู้ใช้แล้ว")
+
+
+@router.delete(
+    "/users/{user_id}/roles/{role}",
+    response_model=AdminUserRolesResponse,
+)
+def remove_user_role(
+    user_id: UUID,
+    role: Literal["student", "advisor", "mentor", "staff", "admin"],
+    request: Request,
+    current_user=Depends(require_permission(PERM_ADMIN_ROLES_MANAGE)),
+    db: Session = Depends(get_db),
+):
+    """Take a role away. Live sessions in that role stop working at once."""
+    acting = (
+        db.query(User)
+        .filter(func.lower(User.email) == str(current_user.get("email") or "").lower())
+        .first()
+    )
+    user, roles = role_service.remove_role(
+        db, user_id, role, acting.user_id if acting else None
+    )
+    record_audit(
+        db,
+        current_user,
+        request,
+        "admin.user.role_remove",
+        target_type="user",
+        target_id=user.user_id,
+        details={"role": role, "roles": roles},
+    )
+    return _roles_response(user, roles, "ถอน role ของผู้ใช้แล้ว")
 
 
 @router.get(

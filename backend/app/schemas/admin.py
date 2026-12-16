@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -28,6 +28,19 @@ class AdminResetOtpResponse(BaseModel):
     message: str
     user_id: UUID
     email: str
+
+
+class AdminRoleChangeRequest(BaseModel):
+    role: Literal["student", "advisor", "mentor", "staff", "admin"]
+
+
+class AdminUserRolesResponse(BaseModel):
+    success: bool = True
+    message: str
+    user_id: UUID
+    email: str
+    roles: list[str]
+    primary_role: str
 
 
 class AdminForceLogoutResponse(BaseModel):
