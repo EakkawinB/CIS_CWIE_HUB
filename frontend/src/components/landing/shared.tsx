@@ -52,16 +52,16 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
   )
 }
 
-/** `split` puts the heading beside the content on a desktop. */
-export function Section({ id, title, lead, children, className, split = false }: { id: string; title: string; lead?: string; children: ReactNode; className?: string; split?: boolean }) {
+/** `split` puts the heading beside the content on a desktop; `center` centres it over the content. */
+export function Section({ id, title, lead, children, className, split = false, center = false }: { id: string; title: string; lead?: string; children: ReactNode; className?: string; split?: boolean; center?: boolean }) {
   return (
     <section id={id} className={cn('scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20', className)}>
       <div className={cn('mx-auto max-w-6xl', split && 'lg:grid lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:gap-10')}>
-        <Reveal>
+        <Reveal className={cn(center && 'text-center')}>
           <h2 className="text-balance text-2xl font-bold sm:text-3xl">
             <Phrases text={title} />
           </h2>
-          {lead && <p className="mt-2 max-w-2xl text-muted-foreground">{lead}</p>}
+          {lead && <p className={cn('mt-2 max-w-2xl text-muted-foreground', center && 'mx-auto max-w-[844px]')}>{lead}</p>}
         </Reveal>
         <div className={cn('mt-8', split && 'lg:mt-0')}>{children}</div>
       </div>
@@ -81,7 +81,7 @@ export const outlineButton = cn(
 )
 
 /** Sign in and Register, or one way back to the dashboard for a signed-in visitor. */
-export function EntryLinks({ sweep = false, className }: { sweep?: boolean; className?: string }) {
+export function EntryLinks({ sweep = false, registerIcon = true, className }: { sweep?: boolean; registerIcon?: boolean; className?: string }) {
   const { t } = useLandingCopy()
   const { user, isAuthenticated } = useAuth()
   const primary = cn(primaryButton, sweep && 'light-sweep')
@@ -100,7 +100,7 @@ export function EntryLinks({ sweep = false, className }: { sweep?: boolean; clas
             {t.nav.signIn}
           </Link>
           <Link href="/login?mode=register" className={outlineButton}>
-            <UserPlus className="size-[18px]" aria-hidden />
+            {registerIcon && <UserPlus className="size-[18px]" aria-hidden />}
             {t.nav.register}
           </Link>
         </>

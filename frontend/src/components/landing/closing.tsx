@@ -1,7 +1,7 @@
 'use client'
 
 import Image from 'next/image'
-import { Mail, MapPin, Phone } from 'lucide-react'
+import { ChevronDown, Mail, MapPin, Phone } from 'lucide-react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
@@ -12,11 +12,15 @@ export function Faq() {
 
   return (
     <Section id="faq" title={t.faq.title} lead={t.faq.lead} split>
-      <Accordion data-faq-list className="glass max-w-3xl rounded-lg border px-4" defaultValue={['0']} multiple>
+      {/* docs/ui-guide.html .lp details: plain rows, no card. Night, 2026-12-16: none open on load, one at a time. */}
+      <Accordion data-faq-list className="max-w-3xl">
         {t.faq.items.map((item, index) => (
-          <AccordionItem key={item.q} value={String(index)}>
-            <AccordionTrigger className="min-h-11 text-left font-semibold">{item.q}</AccordionTrigger>
-            <AccordionContent className="leading-relaxed text-muted-foreground">{item.a}</AccordionContent>
+          <AccordionItem key={item.q} value={String(index)} className="border-b">
+            <AccordionTrigger className="min-h-11 items-center gap-2 py-3 text-left text-base font-semibold hover:no-underline **:data-[slot=accordion-trigger-icon]:hidden">
+              {item.q}
+              <ChevronDown className="size-[18px] shrink-0 transition-transform duration-200 group-aria-expanded/accordion-trigger:rotate-180" strokeWidth={1.5} aria-hidden />
+            </AccordionTrigger>
+            <AccordionContent className="text-[15px] leading-relaxed text-muted-foreground">{item.a}</AccordionContent>
           </AccordionItem>
         ))}
       </Accordion>
@@ -29,14 +33,17 @@ export function Cta() {
 
   return (
     <section id="cta" className="scroll-mt-20 px-4 py-16 sm:px-6">
-      <Reveal className="glass mx-auto max-w-4xl rounded-2xl border px-5 py-10 text-center lg:flex lg:max-w-6xl lg:items-center lg:justify-between lg:gap-6 lg:bg-linear-to-br lg:from-primary/15 lg:to-transparent lg:px-10 lg:py-9 lg:text-left">
-        <div>
-          <h2 className="text-balance text-2xl font-bold sm:text-3xl">
-            <Phrases text={t.cta.title} />
-          </h2>
-          <p className="mt-2 text-muted-foreground">{t.cta.lead}</p>
+      <Reveal className="mx-auto max-w-4xl lg:max-w-6xl">
+        {/* Night, 2026-12-16: the banner stays still (the guide's card tilts and lifts). */}
+        <div className="landing-glass still-card rounded-[16px] border px-[18px] py-7 text-center lg:flex lg:items-center lg:justify-between lg:gap-6 lg:bg-[linear-gradient(120deg,color-mix(in_srgb,var(--primary)_14%,var(--glass)),var(--glass))] lg:px-10 lg:py-9 lg:text-left">
+          <div>
+            <h2 className="text-balance text-2xl font-bold sm:text-3xl">
+              <Phrases text={t.cta.title} />
+            </h2>
+            <p className="mt-1.5 text-[15px] text-muted-foreground">{t.cta.lead}</p>
+          </div>
+          <EntryLinks registerIcon={false} className="mt-4 justify-center lg:mt-0 lg:shrink-0 lg:justify-end" />
         </div>
-        <EntryLinks className="mt-6 sm:justify-center lg:mt-0 lg:shrink-0 lg:justify-end" />
       </Reveal>
     </section>
   )

@@ -111,6 +111,9 @@ async function checkEligibility(page: Page, gpax: string, credits?: string) {
   const section = page.locator('#eligibility')
   await section.getByLabel('GPAX').fill(gpax)
   if (credits !== undefined) await section.getByLabel('หน่วยกิตสะสม').fill(credits)
+  // The pointer may still rest where "edit" was. On a button's lower edge the 2px hover lift
+  // jitters, and Playwright then never finds the button still.
+  await page.mouse.move(0, 0)
   await section.getByRole('button', { name: 'ตรวจสอบ' }).click()
   return section
 }
@@ -135,13 +138,22 @@ test('enables Check only when both fields hold a usable value', async ({ page })
   await section.getByLabel('GPAX').fill('4.50')
   await section.getByLabel('หน่วยกิตสะสม').fill('100')
   await expect(check).toBeDisabled()
-  await expect(section.getByText('GPAX ต้องอยู่ระหว่าง 0.00–4.00 ทศนิยมไม่เกิน 2 ตำแหน่ง')).toBeVisible()
+  await expect(section.getByText('GPAX เกิน 4.00 ไม่ได้ ตรวจตัวเลขอีกครั้ง')).toBeVisible()
+  await expect(section.getByText('แก้ช่องที่ขึ้นสีแดงก่อน')).toBeVisible()
   await section.getByLabel('GPAX').fill('3.999')
   await expect(check).toBeDisabled()
+  await expect(section.locator('#check-gpax-note')).toContainText('ทศนิยมไม่เกิน 2 ตำแหน่ง')
+  await section.getByLabel('GPAX').fill('3,5')
+  await expect(section.getByText('ใส่ได้เฉพาะตัวเลขและจุด เช่น 3.25')).toBeVisible()
+  // A half-typed number is only called out once the visitor leaves the field.
+  await section.getByLabel('GPAX').fill('3.')
+  await expect(section.getByLabel('GPAX')).not.toHaveAttribute('aria-invalid', 'true')
+  await section.getByLabel('GPAX').blur()
+  await expect(section.getByText('ใส่ GPAX ให้ครบ เช่น 3.25')).toBeVisible()
   await section.getByLabel('GPAX').fill('3.50')
   await section.getByLabel('หน่วยกิตสะสม').fill('90.5')
   await expect(check).toBeDisabled()
-  await expect(section.getByText('กรอกหน่วยกิตเป็นจำนวนเต็ม')).toBeVisible()
+  await expect(section.getByText('ใส่เป็นเลขจำนวนเต็ม ไม่มีจุดทศนิยม')).toBeVisible()
   await section.getByLabel('หน่วยกิตสะสม').fill('90')
   await expect(check).toBeEnabled()
 })
@@ -236,20 +248,28 @@ test.describe('on a desktop', () => {
 
   const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!
 
-  test('keeps the inputs on the left with the result on the right', async ({ page }) => {
+  test('keeps one centred column and drops the ticket over the form', async ({ page }) => {
     await open(page)
-    const section = await checkEligibility(page, '3.00', '100')
+    const section = page.locator('#eligibility')
+    const panel = (await section.locator('[data-checker]').boundingBox())!
+    expect(panel.width).toBeLessThanOrEqual(640)
+    expect(Math.abs(panel.x + panel.width / 2 - 640)).toBeLessThanOrEqual(10)
+    await expect(section.locator('h2')).toHaveCSS('text-align', 'center')
 
-    await expect(section.getByLabel('GPAX')).toBeVisible()
-    const input = (await section.getByLabel('GPAX').boundingBox())!
-    const result = (await section.getByRole('status').boundingBox())!
-    expect(input.x + input.width).toBeLessThan(result.x)
+    await checkEligibility(page, '3.00', '100')
+
+    await expect(section.getByRole('status')).toContainText('ผ่านเกณฑ์เบื้องต้น')
+    await expect(section.getByLabel('GPAX')).toBeHidden()
+    const edit = section.getByRole('button', { name: 'แก้ไขข้อมูล' })
+    const [border, fill] = await edit.evaluate((node) => [getComputedStyle(node).borderTopColor, getComputedStyle(node).backgroundColor])
+    expect(border).not.toBe(fill)
   })
 
-  test('clears a result that no longer matches the inputs', async ({ page }) => {
+  test('drops the result when the visitor goes back to edit', async ({ page }) => {
     await open(page)
     const section = await checkEligibility(page, '3.00', '100')
 
+    await section.getByRole('button', { name: 'แก้ไขข้อมูล' }).click()
     await section.getByLabel('GPAX').fill('1.00')
 
     await expect(section.getByRole('status')).not.toContainText('ผ่านเกณฑ์')
@@ -528,4 +548,43 @@ test('position cards and company chips use the corners of the guide', async ({ p
   await open(page)
   await expect(page.locator('#positions li .ring-card').first()).toHaveCSS('border-top-left-radius', '16px')
   await expect(page.locator('#companies li > span').first()).toHaveCSS('border-top-left-radius', '12px')
+})
+
+test('answers the seven questions of the guide, one at a time, none open on load', async ({ page }) => {
+  await open(page)
+  const faq = page.locator('#faq [data-faq-list]')
+  const questions = faq.getByRole('button')
+
+  await expect(questions).toHaveCount(7)
+  const open_ = faq.locator('button[aria-expanded="true"]')
+  await expect(open_).toHaveCount(0)
+
+  await faq.getByRole('button', { name: 'ใครใช้ระบบนี้ได้บ้าง' }).click()
+  await expect(faq).toContainText('นักศึกษาต้องมีชื่อในรายชื่อที่เจ้าหน้าที่ภาควิชานำเข้าก่อน')
+  await faq.getByRole('button', { name: 'ต้องใช้ไฟล์ transcript แบบไหน' }).click()
+  await expect(faq).toContainText('ไฟล์ PDF เท่านั้น ขนาดไม่เกิน 10 MB')
+  await expect(open_).toHaveText(['ต้องใช้ไฟล์ transcript แบบไหน'])
+  await expect(faq).not.toContainText('นักศึกษาต้องมีชื่อในรายชื่อ')
+})
+
+test('closes with the banner of the guide above the contact block', async ({ page }) => {
+  await open(page)
+  const banner = page.locator('#cta')
+
+  await expect(banner).toContainText('นักศึกษาใหม่ลงทะเบียนก่อน แล้ว login ด้วยอีเมลมหาวิทยาลัย')
+  await expect(banner.getByRole('link', { name: 'ลงทะเบียน' }).locator('svg')).toHaveCount(0)
+  await expect(banner.locator('.tilt-card, .lift-card')).toHaveCount(0)
+  await expect(page.locator('footer address')).toContainText('cis@kmutnb.ac.th')
+})
+
+// Night, 2026-12-16: unlike the guide's card, the closing banner stays still under the mouse.
+test('the closing banner does not lean or lift, only its border lights up', async ({ page }) => {
+  await open(page)
+  const card = page.locator('#cta .still-card')
+  await card.scrollIntoViewIfNeeded()
+  const before = await card.evaluate((node) => getComputedStyle(node).borderTopColor)
+  await card.hover()
+
+  await expect.poll(() => card.evaluate((node) => getComputedStyle(node).borderTopColor)).not.toBe(before)
+  expect(await card.evaluate((node) => [getComputedStyle(node).transform, getComputedStyle(node).translate])).toEqual(['none', 'none'])
 })

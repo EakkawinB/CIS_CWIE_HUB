@@ -2,23 +2,33 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState, type FormEvent, type Ref } from 'react'
-import { motion } from 'motion/react'
-import { ArrowRight, Check, ChevronLeft, Lock, Minus, Ticket, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'motion/react'
+import { ArrowRight, Check, ChevronLeft, Lock, Minus, TriangleAlert, X } from 'lucide-react'
 import { useAuth } from '@/lib/auth-context'
 import type { LandingData } from '@/lib/public-api'
 import { homeRouteForRole } from '@/lib/rbac'
 import { cn } from '@/lib/utils'
 import { LoadError, Skeletons, type Landing } from './data'
-import { outlineButton, primaryButton, Section, useLandingCopy } from './shared'
+import { EASE, outlineButton, primaryButton, Section, useLandingCopy } from './shared'
 
 type Rules = LandingData['eligibility']
 
-/** What a finished entry looks like, and what one still being typed may look like. */
-const GPAX = { done: /^(4(\.0{1,2})?|[0-3](\.\d{1,2})?)$/, typing: /^(4(\.0{0,2})?|[0-3](\.\d{0,2})?)$/ }
-const CREDITS = { done: /^\d{1,3}$/, typing: /^\d{1,3}$/ }
+type Mistake = 'errChars' | 'errDecimals' | 'errOverMax' | 'errIncomplete' | 'errWhole'
+
+// docs/ui-guide.html #eq-js: one message per mistake. `final` (the field was left)
+// also calls out a half-typed number. An empty field is not a mistake.
+function gpaxMistake(value: string, final: boolean): Mistake | null {
+  if (value === '') return null
+  if (!/^\d*\.?\d*$/.test(value)) return 'errChars'
+  if (/\.\d{3,}$/.test(value)) return 'errDecimals'
+  if (Number(value) > 4) return 'errOverMax'
+  if (final && (value === '.' || value.endsWith('.'))) return 'errIncomplete'
+  return null
+}
+const creditsMistake = (value: string): Mistake | null => (value === '' || /^\d+$/.test(value) ? null : 'errWhole')
 
 const field =
-  'mt-1 min-h-12 w-full rounded-lg border border-input bg-card px-3 text-lg font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive'
+  'block min-h-12 w-full rounded-[12px] border border-input bg-card px-3.5 py-3 text-xl font-semibold tabular-nums outline-none focus-visible:border-primary-text focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/15'
 
 // GPAX has two decimals: compare whole hundredths, not floating point.
 const hundredths = (value: number | string) => Math.round(Number(value) * 100)
@@ -29,25 +39,21 @@ interface Row {
   shortBy?: string
 }
 
-function Field({ id, label, value, onChange, pattern, inputMode, placeholder, hint, invalid, unset, inputRef }: {
+function Field({ id, label, value, onChange, onLeave, inputMode, hint, mistake, unset, inputRef }: {
   id: string
   label: string
   value: string
   onChange: (value: string) => void
-  pattern: typeof GPAX
+  onLeave: () => void
   inputMode: 'decimal' | 'numeric'
-  placeholder?: string
   hint: string
-  invalid: string
+  mistake: string | null
   unset: string | null
   inputRef: Ref<HTMLInputElement>
 }) {
-  const wrong = value !== '' && !pattern.typing.test(value)
-  const note = unset ?? (wrong ? invalid : hint)
-
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-semibold">
+      <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
         {label}
       </label>
       <input
@@ -56,16 +62,19 @@ function Field({ id, label, value, onChange, pattern, inputMode, placeholder, hi
         type="text"
         inputMode={inputMode}
         autoComplete="off"
-        placeholder={unset ? undefined : placeholder}
+        // The guide's cap on credits (max_earned_credits) has no column yet; three digits is the guard until then.
+        maxLength={inputMode === 'numeric' ? 3 : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value.trim())}
+        onBlur={onLeave}
         disabled={unset !== null}
-        aria-invalid={wrong || undefined}
+        aria-invalid={mistake !== null || undefined}
         aria-describedby={`${id}-note`}
         className={field}
       />
-      <p id={`${id}-note`} className={cn('mt-1 text-xs', wrong ? 'font-semibold text-destructive' : 'text-muted-foreground')}>
-        {note}
+      <p id={`${id}-note`} aria-live="polite" className={cn('mt-1 text-xs', mistake ? 'flex items-start gap-1.5 text-[13px] font-semibold text-destructive' : 'text-muted-foreground')}>
+        {mistake && <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
+        {unset ?? mistake ?? hint}
       </p>
     </div>
   )
@@ -90,30 +99,30 @@ function ResultTicket({ rows, headingRef, onEdit }: { rows: Row[]; headingRef: R
 
   return (
     <motion.div
-      className="flex h-full flex-col gap-4 rounded-xl border border-dashed border-border bg-card p-5 shadow-lg"
-      initial={{ opacity: 0, y: -28 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, ease: [0.3, 1.35, 0.5, 1] }}
+      className="m-3 flex flex-1 flex-col gap-3.5 rounded-[14px] border border-dashed border-border bg-card p-[18px] shadow-[0_18px_40px_-20px_rgba(0,0,0,0.4)]"
+      initial={{ opacity: 0, y: '-110%' }}
+      animate={{ opacity: 1, y: 0, transition: { y: { duration: 0.6, ease: EASE }, opacity: { duration: 0.22, ease: EASE } } }}
+      exit={{ opacity: 0, y: '-110%', transition: { duration: 0.32, ease: EASE } }}
     >
-      <div className="flex items-center gap-3">
-        <span className={cn('grid size-11 shrink-0 place-items-center rounded-full text-card', passed ? 'bg-success' : 'bg-warning')}>
+      <div className="flex items-center gap-3.5">
+        <span className={cn('grid size-[52px] shrink-0 place-items-center rounded-full text-card', passed ? 'bg-success' : 'bg-warning')}>
           <Head className="size-6" aria-hidden />
         </span>
         <div>
-          <h3 ref={headingRef} tabIndex={-1} className={cn('text-lg font-bold outline-none', passed ? 'text-success' : 'text-warning')}>
+          <h3 ref={headingRef} tabIndex={-1} className={cn('text-[19px] font-bold outline-none', passed ? 'text-success' : 'text-warning')}>
             {passed ? e.passTitle : e.failTitle}
           </h3>
-          <p className="text-sm text-muted-foreground">{passed ? (invite ? e.passBody : e.passRecheck) : e.failBody}</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">{passed ? (invite ? e.passBody : e.passRecheck) : e.failBody}</p>
         </div>
       </div>
 
-      <ul className="space-y-2 border-t-2 border-dashed border-border pt-4 text-sm">
+      <ul className="grid gap-2 border-t-2 border-dashed border-border pt-3.5 text-[15px]">
         {rows.map((row) => {
           const { Icon, box } = MARK[row.state]
           return (
-            <li key={row.text} className="flex items-start gap-2">
-              <span className={cn('mt-0.5 grid size-5 shrink-0 place-items-center rounded-full', box)}>
-                <Icon className="size-3" aria-hidden />
+            <li key={row.text} className="flex items-center gap-2.5 py-1">
+              <span className={cn('grid size-[22px] shrink-0 place-items-center rounded-full', box)}>
+                <Icon className="size-3.5" aria-hidden />
               </span>
               <span>
                 {row.state !== 'unset' && <span className="sr-only">{row.state === 'met' ? e.met : e.notMet}: </span>}
@@ -125,14 +134,15 @@ function ResultTicket({ rows, headingRef, onEdit }: { rows: Row[]; headingRef: R
         })}
       </ul>
 
-      <div className="mt-auto flex flex-wrap gap-3 pt-2">
+      <div className="mt-auto flex flex-wrap gap-2">
         {passed && (
-          <Link href={signedIn ? homeRouteForRole(user.role) : '/login?mode=register'} className={cn(primaryButton, 'gap-2')}>
+          <Link href={signedIn ? homeRouteForRole(user.role) : '/login?mode=register'} className={primaryButton}>
             {signedIn ? t.nav.dashboard : t.nav.register}
             <ArrowRight className="size-4" aria-hidden />
           </Link>
         )}
-        <button type="button" onClick={onEdit} className={cn(outlineButton, 'gap-2')}>
+        {/* On the white ticket the glass border would not show (guide .btn-o). */}
+        <button type="button" onClick={onEdit} className={cn(outlineButton, 'border-border! bg-card!')}>
           <ChevronLeft className="size-4" aria-hidden />
           {passed ? e.edit : e.retry}
         </button>
@@ -148,6 +158,7 @@ function Checker({ rules }: { rules: Rules }) {
   const [gpax, setGpax] = useState('')
   const [credits, setCredits] = useState('')
   const [checked, setChecked] = useState(false)
+  const [left, setLeft] = useState({ gpax: false, credits: false })
   const gpaxInput = useRef<HTMLInputElement>(null)
   const creditsInput = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -166,12 +177,17 @@ function Checker({ rules }: { rules: Rules }) {
   }, [checked, minGpax])
 
   if (minGpax === null && minCredits === null) {
-    return <p className="glass rounded-lg border p-5 text-center text-muted-foreground">{e.unsetBoth}</p>
+    return <p className="landing-glass mx-auto max-w-[640px] rounded-[18px] border p-5 text-center text-muted-foreground">{e.unsetBoth}</p>
   }
 
-  const ready = (minGpax === null || GPAX.done.test(gpax)) && (minCredits === null || CREDITS.done.test(credits))
+  const ready =
+    (minGpax === null || (gpax !== '' && gpaxMistake(gpax, true) === null)) &&
+    (minCredits === null || (credits !== '' && creditsMistake(credits) === null))
   const empty = (minGpax !== null && gpax === '') || (minCredits !== null && credits === '')
   const need = minGpax === null ? e.fillCredits : minCredits === null ? e.fillGpax : e.fillBoth
+  const gpaxKey = gpaxMistake(gpax, left.gpax)
+  const creditsKey = creditsMistake(credits)
+  const wrong = gpaxKey !== null || creditsKey !== null
 
   const gpaxRow = (): Row => {
     if (minGpax === null) return { state: 'unset', text: e.unsetGpax }
@@ -189,45 +205,48 @@ function Checker({ rules }: { rules: Rules }) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (ready) setChecked(true)
+    // Enter on a half-typed number: say what is missing.
+    else setLeft({ gpax: true, credits: true })
   }
-  const change = (set: (value: string) => void) => (value: string) => {
+  const change = (name: 'gpax' | 'credits', set: (value: string) => void) => (value: string) => {
     set(value)
+    setLeft((current) => ({ ...current, [name]: false }))
     setChecked(false)
   }
+  const leave = (name: 'gpax' | 'credits') => () => setLeft((current) => ({ ...current, [name]: true }))
   const edit = () => {
     editing.current = true
     setChecked(false)
   }
 
+  // docs/ui-guide.html .eq-st: form and ticket share one cell, so the ticket drops over the form.
   return (
-    <div className="mx-auto grid max-w-xl lg:max-w-none lg:grid-cols-2 lg:items-stretch lg:gap-6">
-      <form onSubmit={submit} noValidate className={cn('glass rounded-lg border p-5', checked && 'hidden lg:block')}>
-        <div className="grid gap-4">
-          <Field id="check-gpax" label={e.gpax} value={gpax} onChange={change(setGpax)} pattern={GPAX} inputMode="decimal" placeholder="0.00–4.00" hint={e.gpaxHint} invalid={e.invalidGpax} unset={minGpax === null ? e.unsetGpax : null} inputRef={gpaxInput} />
-          <Field id="check-credits" label={e.credits} value={credits} onChange={change(setCredits)} pattern={CREDITS} inputMode="numeric" hint={e.creditsHint} invalid={e.invalidCredits} unset={minCredits === null ? e.unsetCredits : null} inputRef={creditsInput} />
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={!ready} className={cn(primaryButton, 'disabled:pointer-events-none disabled:opacity-50')}>
+    <div data-checker className="landing-glass relative mx-auto grid min-h-[330px] max-w-[640px] overflow-hidden rounded-[18px] border sm:min-h-[300px]">
+      <form
+        onSubmit={submit}
+        noValidate
+        className={cn(
+          'flex flex-col gap-3.5 p-5 [grid-area:1/1]',
+          checked ? 'invisible opacity-0 [transition:opacity_320ms,visibility_0s_320ms]' : '[transition:opacity_320ms]'
+        )}
+      >
+        <Field id="check-gpax" label={e.gpax} value={gpax} onChange={change('gpax', setGpax)} onLeave={leave('gpax')} inputMode="decimal" hint={e.gpaxHint} mistake={gpaxKey && e[gpaxKey]} unset={minGpax === null ? e.unsetGpax : null} inputRef={gpaxInput} />
+        <Field id="check-credits" label={e.credits} value={credits} onChange={change('credits', setCredits)} onLeave={leave('credits')} inputMode="numeric" hint={e.creditsHint} mistake={creditsKey && e[creditsKey]} unset={minCredits === null ? e.unsetCredits : null} inputRef={creditsInput} />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button type="submit" disabled={!ready} className={cn(primaryButton, 'disabled:pointer-events-none disabled:opacity-45')}>
             {e.check}
           </button>
-          {empty && <p className="text-sm text-muted-foreground">{need}</p>}
+          {wrong ? <p className="text-xs font-semibold text-destructive">{e.fixFirst}</p> : empty && <p className="text-xs text-muted-foreground">{need}</p>}
         </div>
-        <p className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
-          <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <Lock className="size-3.5 shrink-0" aria-hidden />
           {e.privacy}
         </p>
       </form>
 
       {/* Always in the page, so screen readers hear the result arrive. */}
-      <div role="status">
-        {checked ? (
-          <ResultTicket rows={[gpaxRow(), creditsRow()]} headingRef={heading} onEdit={edit} />
-        ) : (
-          <div className="hidden h-full flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border p-5 text-center text-muted-foreground lg:flex">
-            <Ticket className="size-8" aria-hidden />
-            <p className="text-sm">{e.waiting}</p>
-          </div>
-        )}
+      <div role="status" className={cn('flex flex-col [grid-area:1/1]', !checked && 'pointer-events-none')}>
+        <AnimatePresence>{checked && <ResultTicket rows={[gpaxRow(), creditsRow()]} headingRef={heading} onEdit={edit} />}</AnimatePresence>
       </div>
     </div>
   )
@@ -237,7 +256,7 @@ export function Eligibility({ landing, retry }: { landing: Landing; retry: () =>
   const { t } = useLandingCopy()
 
   return (
-    <Section id="eligibility" title={t.eligibility.title} lead={t.eligibility.lead}>
+    <Section id="eligibility" title={t.eligibility.title} lead={t.eligibility.lead} center>
       {landing.status === 'loading' && <Skeletons count={1} className="mx-auto max-w-xl" />}
       {landing.status === 'error' && <LoadError retry={retry} />}
       {landing.status === 'ready' && <Checker rules={landing.data.eligibility} />}
