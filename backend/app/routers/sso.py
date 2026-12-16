@@ -23,6 +23,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.core.rbac import ROLE_MENTOR
 from app.core.redis import get_redis
 from app.database import get_db
 from app.models.student import Student
@@ -274,6 +275,9 @@ async def sso_callback(
     if identity is None:
         return _redirect_with_error("no_account")
     role, profile_id = identity
+    if role == ROLE_MENTOR:
+        # R11: mentors are external and sign in with e-mail OTP only.
+        return _redirect_with_error("no_account")
     email = user.email.lower()
 
     # An account with several roles starts in the one used last (R12).

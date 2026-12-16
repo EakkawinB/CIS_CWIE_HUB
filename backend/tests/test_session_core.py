@@ -13,6 +13,12 @@ class SessionServiceTests(Base2b):
         self.assertTrue(settings.COOKIE_SECURE)
         self.assertEqual(settings.COOKIE_SAMESITE, "lax")
 
+    def test_old_tokens_without_a_jti_are_refused_by_default(self):
+        # Nothing issues them any more; conftest turns the flag on only so
+        # the older tests that mint such tokens keep working.
+        from app.config import Settings
+        self.assertFalse(Settings.model_fields["AUTH_LEGACY_TOKENS_ENABLED"].default)
+
     def test_issue_session_records_the_login(self):
         issued = self.issue(method="sso")
         row = self.row(issued.jti)

@@ -51,10 +51,10 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = True
     COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
     COOKIE_DOMAIN: str | None = None
-    # Tokens issued before module 2b carry no jti and cannot be revoked. They
-    # expire within ACCESS_TOKEN_EXPIRE_MINUTES; turn this off once the
-    # frontend has moved to cookies (step 2g).
-    AUTH_LEGACY_TOKENS_ENABLED: bool = True
+    # Tokens issued before module 2b carry no jti and cannot be revoked.
+    # Nothing issues them any more and they have expired, so this is off by
+    # default; it exists only so an old token can be accepted deliberately.
+    AUTH_LEGACY_TOKENS_ENABLED: bool = False
 
     # Which environment this process runs in. Only "local" may enable the dev
     # login; anything else (including the default) is treated as real.

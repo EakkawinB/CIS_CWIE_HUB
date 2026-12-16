@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from jose import jwk
 
 from app.models.student import Student
+from app.models.user_role import UserRole
 from app.services import sso_service as sso
 from tests.session_helpers import *  # noqa: F401,F403
 from tests.session_helpers import Base2b, run  # noqa: F401
@@ -229,7 +230,7 @@ class CallbackBase(Base2b):
         self.app.include_router(sso_router.router)
         self.client = TestClient(self.app, follow_redirects=False)
         p = patch.object(auth_router, "_profile_for_role", side_effect=lambda db, role, user: SimpleNamespace(
-            id=1, student_id="6500000001"))
+            id=1, student_id="6500000001", mentor_id="mentor-1"))
         p.start()
         self.addCleanup(p.stop)
 
@@ -410,6 +411,22 @@ class MatchingTests(CallbackBase):
         owner = db.query(User).filter(User.sso_person_key == "PK-DUP").one()
         db.close()
         self.assertEqual(owner.user_id, OTHER_ID)
+
+    def test_a_mentor_cannot_sign_in_with_sso(self):
+        # R11: mentors are external and use e-mail OTP only, even if a mentor
+        # happens to have a university address and an ICIT account.
+        db = self.Session()
+        mentor_id = uuid4()
+        db.add_all([
+            User(user_id=mentor_id, email="mentor@email.kmutnb.ac.th", role="mentor",
+                 is_active=True, status="active"),
+            UserRole(user_id=mentor_id, role="mentor"),
+        ])
+        db.commit()
+        db.close()
+        res = self.login(preferred_username="mentor", sub="mentor")
+        self.assertEqual(self.error_of(res), "no_account")
+        self.assertNotIn(settings.SESSION_COOKIE_NAME, " ".join(res.headers.get_list("set-cookie")))
 
     def test_a_disabled_account_cannot_sign_in(self):
         db = self.Session()
