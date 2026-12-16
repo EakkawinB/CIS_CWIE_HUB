@@ -29,6 +29,7 @@ from app.services.otp_service import (
 from app.services import role_service, session_service
 from app.services.audit_service import record_audit
 from app.models.user_session import UserSession
+from app.core import email_domains
 from app.core.dependencies import get_current_user
 from app.core.rate_limit import (
     RateLimitBackendUnavailable,
@@ -291,6 +292,11 @@ def _lookup_role(email: str, db: Session) -> Optional[tuple[str, str]]:
     if role is None:
         return None
 
+    # R11: university roles must use a university address; mentors may use
+    # any address. A wrong domain is treated as "no account" (no hint given).
+    if role != ROLE_MENTOR and not email_domains.is_allowed(user.email):
+        return None
+
     # admin ไม่มี profile table แยก ใช้ user_id เป็น subject
     if role == ROLE_ADMIN:
         return ROLE_ADMIN, str(user.user_id)
@@ -304,6 +310,19 @@ def _lookup_role(email: str, db: Session) -> Optional[tuple[str, str]]:
         return None
 
     return role, profile_id
+
+
+def _otp_identity(email: str, db: Session) -> Optional[tuple[str, str]]:
+    """Who may sign in by e-mail OTP: ``_lookup_role`` minus the Admin switch.
+
+    When ``OTP_INTERNAL_ENABLED`` is off, only mentors keep e-mail OTP and
+    everyone else must use SSO (R11, R12 Admin). The answer to the caller is
+    the same as for an unknown address.
+    """
+    result = _lookup_role(email, db)
+    if result and not settings.OTP_INTERNAL_ENABLED and result[0] != ROLE_MENTOR:
+        return None
+    return result
 
 
 @router.post("/request-otp")
@@ -328,7 +347,7 @@ async def request_otp(
     await _enforce_rate_limit(_REQUEST_OTP_IP_LIMITER, client_ip)
     request_limit = await _consume_request_limit(email)
 
-    result = _lookup_role(email, db)
+    result = _otp_identity(email, db)
 
     # User enumeration protection: always return the same 200 shape, whether
     # the email is unknown, has no usable profile, or is a real account. Only
@@ -407,7 +426,7 @@ async def verify_otp_route(
             headers={"Retry-After": str(lock_ttl)},
         )
 
-    result = _lookup_role(email, db)
+    result = _otp_identity(email, db)
 
     if not result:
         # Uniform 400: unknown email and wrong OTP are indistinguishable.

@@ -566,7 +566,9 @@ class RegistrationFlowTests(unittest.TestCase):
         # The OTP login path resolves the new user through users.role and the
         # student row linked by user_id.
         db = self.SessionLocal()
-        resolved = _lookup_role("student1@example.com", db)
+        # example.com is not a university domain; allow it for this fixture.
+        with patch.object(settings, "ALLOWED_EMAIL_DOMAINS", "example.com"):
+            resolved = _lookup_role("student1@example.com", db)
         db.close()
         self.assertEqual(resolved, ("student", "65010001"))
 

@@ -126,11 +126,15 @@ def get_landing(db: Session, today: date) -> LandingResponse:
 
 def get_otp_policy(db: Session) -> OtpPolicy:
     row = db.get(SystemSetting, 1)
+    internal = settings.OTP_INTERNAL_ENABLED
     if row is None:
-        return DEFAULT_OTP_POLICY
+        return DEFAULT_OTP_POLICY.model_copy(
+            update={"internal_otp_enabled": internal}
+        )
     return OtpPolicy(
         expires_seconds=row.otp_ttl_seconds,
         max_attempts=row.otp_max_attempts,
         lock_seconds=row.otp_lock_seconds,
         resend_seconds=row.otp_resend_seconds,
+        internal_otp_enabled=internal,
     )

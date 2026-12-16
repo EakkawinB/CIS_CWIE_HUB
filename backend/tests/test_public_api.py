@@ -228,7 +228,7 @@ class PublicApiTests(unittest.TestCase):
     def test_otp_policy_defaults_without_row(self):
         self.assertEqual(
             self.client.get("/public/otp-policy").json(),
-            {"expires_seconds": 300, "max_attempts": 5, "lock_seconds": 600, "resend_seconds": 30},
+            {"expires_seconds": 300, "max_attempts": 5, "lock_seconds": 600, "resend_seconds": 30, "internal_otp_enabled": True},
         )
 
     def test_otp_policy_reads_the_settings_row(self):
@@ -236,7 +236,7 @@ class PublicApiTests(unittest.TestCase):
 
         self.assertEqual(
             self.client.get("/public/otp-policy").json(),
-            {"expires_seconds": 120, "max_attempts": 3, "lock_seconds": 600, "resend_seconds": 45},
+            {"expires_seconds": 120, "max_attempts": 3, "lock_seconds": 600, "resend_seconds": 45, "internal_otp_enabled": True},
         )
 
     # -- rate limit ------------------------------------------------------

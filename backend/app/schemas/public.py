@@ -37,3 +37,6 @@ class OtpPolicy(BaseModel):
     max_attempts: int
     lock_seconds: int
     resend_seconds: int
+    # False when Admin has turned e-mail OTP off for university roles (R12):
+    # the sign-in page then offers SSO only, except for mentors.
+    internal_otp_enabled: bool = True

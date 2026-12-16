@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -55,6 +55,21 @@ class Settings(BaseSettings):
     # expire within ACCESS_TOKEN_EXPIRE_MINUTES; turn this off once the
     # frontend has moved to cookies (step 2g).
     AUTH_LEGACY_TOKENS_ENABLED: bool = True
+
+    # Which environment this process runs in. Only "local" may enable the dev
+    # login; anything else (including the default) is treated as real.
+    APP_ENV: str = "production"
+    # Pick-any-seeded-user login for development (R11). Refused at startup
+    # unless APP_ENV is exactly "local".
+    DEV_LOGIN_ENABLED: bool = False
+
+    # Addresses students, advisors, staff and admins must use (R11). Mentors
+    # may use any address. Comma separated; overridable by env.
+    ALLOWED_EMAIL_DOMAINS: str = "email.kmutnb.ac.th,kmutnb.ac.th,sci.kmutnb.ac.th"
+    # E-mail OTP for university roles (everyone except mentors). Admin can
+    # turn it off to force SSO (R12); setting this back to true in the
+    # environment is the break-glass way to re-enable it without the UI.
+    OTP_INTERNAL_ENABLED: bool = True
 
     RESEND_API_KEY: str | None = None
     RESEND_FROM_EMAIL: str | None = None
@@ -125,6 +140,14 @@ class Settings(BaseSettings):
             )
         return value
 
+    @model_validator(mode="after")
+    def _dev_login_only_in_local(self):
+        """The app must not start with the dev login on outside local (R11)."""
+        if self.DEV_LOGIN_ENABLED and self.APP_ENV != "local":
+            raise ValueError(
+                "DEV_LOGIN_ENABLED=true is allowed only when APP_ENV=local"
+            )
+        return self
 
     class Config:
         env_file = BASE_DIR / ".env"
