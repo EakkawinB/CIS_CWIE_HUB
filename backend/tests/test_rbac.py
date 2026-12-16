@@ -314,6 +314,9 @@ class AuthorizationSourceContractTests(unittest.TestCase):
             # public.py serves the landing and sign-in pages: read-only,
             # rate limited, and its schemas list every exposed field.
             "public.py",
+            # dev_login.py is local-only: every route 404s unless
+            # DEV_LOGIN_ENABLED and APP_ENV=local (checked next).
+            "dev_login.py",
         }
         for path, source in self._router_sources():
             if path.name in exempt:
@@ -330,6 +333,14 @@ class AuthorizationSourceContractTests(unittest.TestCase):
                 endpoints,
                 f"{path.name} has {endpoints} endpoints but only {guards} role guards",
             )
+
+    def test_dev_login_is_gated_by_the_local_only_flag(self):
+        source = (ROUTERS_DIR / "dev_login.py").read_text(encoding="utf-8")
+        self.assertIn("dependencies=[Depends(_require_dev_login)]", source)
+        self.assertIn("settings.DEV_LOGIN_ENABLED", source)
+        self.assertIn('settings.APP_ENV == "local"', source)
+        # A route that bypasses the router-level gate would be a hole.
+        self.assertEqual(source.count("@router."), 2)
 
     def test_system_status_is_public_but_admin_settings_is_guarded(self):
         source = (ROUTERS_DIR / "system.py").read_text(encoding="utf-8")

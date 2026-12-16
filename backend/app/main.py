@@ -8,6 +8,7 @@ from app.core.redis import connect_redis, disconnect_redis
 from app import models
 from app.routers import (
     auth,
+    dev_login,
     statistics,
     student,
     advisor,
@@ -123,6 +124,7 @@ async def health_check():
 # Include routers
 app.include_router(auth.router)
 app.include_router(sso.router)
+app.include_router(dev_login.router)
 app.include_router(statistics.router)
 app.include_router(student.router)
 app.include_router(advisor.router)
