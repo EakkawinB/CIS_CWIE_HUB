@@ -1,19 +1,53 @@
 'use client'
 
+import { useState, useSyncExternalStore } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
-import { ArrowLeft, Shield } from 'lucide-react'
+import { ArrowLeft, Repeat, Shield } from 'lucide-react'
+import { ROLE_LABELS } from '@/components/auth/role-switcher'
+import { toast } from '@/components/ui/toast'
 import { useAuth } from '@/lib/auth-context'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
-import { homeRouteForRole } from '@/lib/rbac'
+import { canAccessRoute, homeRouteForRole, safeRedirect, type AppRole } from '@/lib/rbac'
+
+const TEXT = {
+  th: { switchTo: (role: string) => `สลับเป็น ${role}`, failed: 'สลับบทบาทไม่สำเร็จ ลองใหม่อีกครั้ง' },
+  en: { switchTo: (role: string) => `Switch to ${role}`, failed: 'Could not switch role. Please try again' },
+}
+
+// ProtectedRoute sends the page the person tried to open in ?from=
+const subscribe = (onChange: () => void) => {
+  window.addEventListener('popstate', onChange)
+  return () => window.removeEventListener('popstate', onChange)
+}
+const fromInUrl = () => new URLSearchParams(window.location.search).get('from')
+const noFrom = () => null
 
 export default function UnauthorizedPage() {
-  const { user, isAuthenticated } = useAuth()
+  const { user, isAuthenticated, switchRole } = useAuth()
+  const from = useSyncExternalStore(subscribe, fromInUrl, noFrom)
+  const [switching, setSwitching] = useState(false)
   const { language } = useLanguage()
   const t = getTranslation(language)
   const reduceMotion = useReducedMotion()
   const homeRoute = isAuthenticated ? homeRouteForRole(user?.role) : '/login'
+  const text = TEXT[language]
+  // Another role this account holds that may open the page that was refused (R12 role switcher).
+  const otherRoles: AppRole[] = (user?.roles ?? []).filter(
+    (role) => role !== user?.role && (from === null || canAccessRoute(role, from.split('?')[0]))
+  )
+
+  const change = async (role: AppRole) => {
+    setSwitching(true)
+    try {
+      const active = await switchRole(role)
+      window.location.assign(safeRedirect(from, active))
+    } catch {
+      setSwitching(false)
+      toast.error(text.failed)
+    }
+  }
 
   return (
     <motion.main
@@ -40,6 +74,18 @@ export default function UnauthorizedPage() {
         </p>
 
         <div className="mt-6 grid gap-3">
+          {otherRoles.map((role) => (
+            <button
+              key={role}
+              type="button"
+              disabled={switching}
+              onClick={() => void change(role)}
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-60"
+            >
+              <Repeat className="size-4" />
+              {text.switchTo(ROLE_LABELS[role][language])}
+            </button>
+          ))}
           <Link
             href={homeRoute}
             className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"

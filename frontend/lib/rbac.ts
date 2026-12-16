@@ -60,6 +60,28 @@ export function homeRouteForRole(role?: string | null): string {
   return normalized ? ROLE_HOME[normalized] : '/dashboard'
 }
 
+/** Pages every signed-in role may open besides its own area. */
+const COMMON_ROUTES = ['/profile']
+
+/**
+ * Where to go after signing in. `target` comes from `?redirect=`, so it is
+ * untrusted: only a path on this site that the role may open is followed,
+ * anything else lands on the role's home.
+ */
+export function safeRedirect(target: string | null | undefined, role?: string | null): string {
+  const home = homeRouteForRole(role)
+  if (!target || !target.startsWith('/') || target.startsWith('//') || target.includes('\\')) return home
+  let url: URL
+  try {
+    url = new URL(target, 'http://redirect.invalid')
+  } catch {
+    return home
+  }
+  if (url.origin !== 'http://redirect.invalid') return home
+  const allowed = COMMON_ROUTES.includes(url.pathname) || canAccessRoute(role, url.pathname)
+  return allowed ? `${url.pathname}${url.search}` : home
+}
+
 /** Return true when `role` may open `pathname`. */
 export function canAccessRoute(
   role: string | null | undefined,

@@ -107,6 +107,7 @@ async def dev_login(
         {
             "message": "เข้าสู่ระบบ (dev) สำเร็จ",
             "success": True,
+            # TODO(before-production, R23 item 19): the cookies are the session; stop returning the token in the body.
             "access_token": issued.token,
             "token_type": "bearer",
             "role": role,

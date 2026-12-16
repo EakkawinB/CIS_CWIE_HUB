@@ -301,6 +301,7 @@ async def sso_callback(
 
     params = urllib.parse.urlencode(
         {
+            # TODO(before-production, R23 item 19): the cookies are the session; stop returning the token in the body.
             "access_token": access_token,
             "token_type": "bearer",
             "role": role,

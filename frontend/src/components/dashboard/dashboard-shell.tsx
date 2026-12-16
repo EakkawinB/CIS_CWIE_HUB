@@ -10,6 +10,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sun,
+  UserRound,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -336,6 +337,9 @@ export function DashboardShell({
             >
               {theme === 'dark' ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </button>
+            <Link href="/profile" className={iconButton} aria-label={isThai ? 'โปรไฟล์ของฉัน' : 'My profile'}>
+              <UserRound className="size-4" />
+            </Link>
             <button
               type="button"
               onClick={handleLogout}

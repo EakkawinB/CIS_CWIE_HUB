@@ -501,6 +501,7 @@ async def verify_otp_route(
         {
             "message": "เข้าสู่ระบบสำเร็จ",
             "success": True,
+            # TODO(before-production, R23 item 19): the cookies are the session; stop returning the token in the body.
             "access_token": issued.token,
             "token_type": "bearer",
             "role": role,
@@ -650,6 +651,7 @@ async def switch_role(
         {
             "success": True,
             "switched": True,
+            # TODO(before-production, R23 item 19): the cookies are the session; stop returning the token in the body.
             "access_token": issued.token,
             "token_type": "bearer",
             "role": target,

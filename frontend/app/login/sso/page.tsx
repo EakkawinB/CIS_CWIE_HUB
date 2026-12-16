@@ -7,7 +7,8 @@ import { BrandLoader } from '@/components/feedback/brand-loader'
 import { ErrorState } from '@/components/feedback/states'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
-import { homeRouteForRole } from '@/lib/rbac'
+import { AFTER_LOGIN_KEY } from '@/components/auth/auth-card'
+import { safeRedirect } from '@/lib/rbac'
 
 /** Maps backend error codes onto the translation keys under login.sso.errors. */
 const ERROR_KEYS: Record<string, string> = {
@@ -64,7 +65,9 @@ export default function SsoCallbackPage() {
 
       // Remove the fragment from the address bar and history before navigating.
       window.history.replaceState(null, '', window.location.pathname)
-      window.location.replace(homeRouteForRole(role))
+      const wanted = sessionStorage.getItem(AFTER_LOGIN_KEY)
+      sessionStorage.removeItem(AFTER_LOGIN_KEY)
+      window.location.replace(safeRedirect(wanted, role))
     }
 
     completeSignIn()

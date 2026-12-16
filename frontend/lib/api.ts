@@ -7,6 +7,7 @@ export interface ApiResponse<T> {
   detail?: string
   role?: string
   profile_id?: number | string
+  // TODO(before-production, R23 item 19): the backend still sends this; the frontend never stores or uses it.
   access_token?: string
   token_type?: string
   /** verify-otp / switch-role: every role the account holds, and the one in use. */
@@ -287,6 +288,32 @@ export const ssoApi = {
       clearTimeout(timeoutId)
     }
   },
+}
+
+/** The signed-in person's own profile (`/me/profile`). Only the phone can be changed. */
+export interface MyProfile {
+  email: string
+  phone: string | null
+  roles: string[]
+  active_role: string | null
+}
+
+export const profileApi = {
+  get: (): Promise<MyProfile> => request('/me/profile', { method: 'GET' }),
+  savePhone: (phone: string | null): Promise<MyProfile> =>
+    request('/me/profile', { method: 'PATCH', body: JSON.stringify({ phone }) }),
+}
+
+/**
+ * Local-only sign-in as any seeded account (backend `/auth/dev/*`). Every route
+ * answers 404 unless the backend runs with APP_ENV=local and DEV_LOGIN_ENABLED,
+ * which is how the sign-in page knows whether to show the panel.
+ */
+export const devLoginApi = {
+  users: (): Promise<{ users: { email: string; roles: string[] }[] }> =>
+    request('/auth/dev/users', { method: 'GET' }),
+  login: (email: string, role?: string): Promise<ApiResponse<void>> =>
+    request('/auth/dev/login', { method: 'POST', body: JSON.stringify(role ? { email, role } : { email }) }),
 }
 
 export interface RegistrationSubmitResult {

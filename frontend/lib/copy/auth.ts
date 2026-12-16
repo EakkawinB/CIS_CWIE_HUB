@@ -47,6 +47,12 @@ const th = {
     `ใส่รหัสผิดครบ ${tries} ครั้ง เพื่อความปลอดภัย ลองใหม่ได้เมื่อครบ ${minutes} นาที และถ้าผิดครบ ${tries} ครั้งอีกจะล็อก ${minutes} นาทีซ้ำ`,
   signedIn: 'เข้าสู่ระบบสำเร็จ',
   ssoFailedBack: 'กลับไปหน้าเข้าสู่ระบบ',
+  // Shown while e-mail OTP is switched off for university accounts (R23 item 16a): mentors still use it.
+  signInLeadSsoOnly: 'ไม่ใช้รหัสผ่าน นักศึกษาและบุคลากรเข้าด้วย ICIT SSO ส่วนพี่เลี้ยงใช้รหัส OTP ทางอีเมล',
+  orMentor: 'สำหรับพี่เลี้ยงเท่านั้น',
+  mentorNoteSsoOnly: 'พี่เลี้ยงจากบริษัทเข้าสู่ระบบด้วยอีเมลที่ได้รับคำเชิญ ส่วนนักศึกษาและบุคลากรใช้ SSO',
+  // Register side while university OTP is off: a student cannot get a code, so SSO is the way in (Night, 2026-12-16).
+  registerSsoOnly: 'ขณะนี้ระบบปิดรหัส OTP ชั่วคราว ให้เข้าสู่ระบบด้วย ICIT SSO ก่อน แล้วกรอกแบบฟอร์มลงทะเบียนต่อ',
 }
 
 const en: typeof th = {
@@ -97,6 +103,10 @@ const en: typeof th = {
     `${tries} wrong codes entered. For security, try again after ${minutes} minutes. Each further ${tries} wrong tries locks it for another ${minutes} min`,
   signedIn: 'Signed in',
   ssoFailedBack: 'Back to sign in',
+  signInLeadSsoOnly: 'No password. Students and staff sign in with ICIT SSO; company mentors use an email OTP',
+  orMentor: 'For company mentors only',
+  mentorNoteSsoOnly: 'Company mentors sign in with the email their invitation was sent to; students and staff use SSO',
+  registerSsoOnly: 'Email codes are switched off for now. Sign in with ICIT SSO first, then fill in the registration form',
 }
 
 export const authCopy = { th, en }

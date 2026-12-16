@@ -56,7 +56,7 @@ export function ProtectedRoute({
     }
 
     if (!allowed) {
-      router.push('/unauthorized')
+      router.push(`/unauthorized?from=${encodeURIComponent(pathname)}`)
     }
   }, [isLoading, isAuthenticated, allowed, router, pathname])
 

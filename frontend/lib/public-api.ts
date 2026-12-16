@@ -19,6 +19,8 @@ export interface OtpPolicy {
   max_attempts: number
   lock_seconds: number
   resend_seconds: number
+  /** False when e-mail OTP is switched off for university accounts (mentors still use it). */
+  internal_otp_enabled?: boolean
 }
 
 async function get<T>(path: string): Promise<T> {

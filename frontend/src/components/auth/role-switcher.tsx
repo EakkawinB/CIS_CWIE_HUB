@@ -7,7 +7,7 @@ import { useLanguage } from '@/lib/language-context'
 import { homeRouteForRole, type AppRole } from '@/lib/rbac'
 
 // Role names follow CLAUDE.md Conventions.
-const LABELS: Record<AppRole, { th: string; en: string }> = {
+export const ROLE_LABELS: Record<AppRole, { th: string; en: string }> = {
   student: { th: 'นักศึกษา', en: 'Student' },
   advisor: { th: 'อาจารย์ที่ปรึกษา', en: 'Advisor' },
   mentor: { th: 'พี่เลี้ยง', en: 'Mentor' },
@@ -59,7 +59,7 @@ export function RoleSwitcher() {
       >
         {user.roles.map((role) => (
           <option key={role} value={role}>
-            {LABELS[role][language]}
+            {ROLE_LABELS[role][language]}
           </option>
         ))}
       </select>

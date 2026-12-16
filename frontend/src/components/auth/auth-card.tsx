@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { motion } from 'motion/react'
 import { KeyRound } from 'lucide-react'
 import { BlockingPopup } from '@/components/feedback/blocking-popup'
@@ -9,8 +9,10 @@ import { ssoApi } from '@/lib/api'
 import { translateError } from '@/lib/auth-errors'
 import { authCopy } from '@/lib/copy/auth'
 import { useLanguage } from '@/lib/language-context'
-import { homeRouteForRole } from '@/lib/rbac'
+import { fetchOtpPolicy } from '@/lib/public-api'
+import { safeRedirect } from '@/lib/rbac'
 import { cn } from '@/lib/utils'
+import { DevLoginPanel } from './dev-login-panel'
 import { EmailCodeForm } from './email-code-form'
 import { OtpDialog, type RequestsLeft, type VerifiedLogin } from './otp-dialog'
 
@@ -23,6 +25,13 @@ const subscribeToUrl = (onChange: () => void) => {
 }
 const modeInUrl = (): Mode => (new URLSearchParams(window.location.search).get('mode') === 'register' ? 'register' : 'login')
 const serverMode = (): Mode => 'login'
+
+/** `?redirect=` : where to go after signing in (untrusted, checked by safeRedirect). */
+const redirectInUrl = () => new URLSearchParams(window.location.search).get('redirect')
+const serverRedirect = () => null
+
+/** The SSO round trip leaves this page, so the wanted page waits in sessionStorage. */
+export const AFTER_LOGIN_KEY = 'cwie_after_login'
 
 /** Keeps the card's height easing between the two forms. */
 function useHeight() {
@@ -46,11 +55,27 @@ export function AuthCard() {
   const [goingToSso, setGoingToSso] = useState(false)
   const [ssoError, setSsoError] = useState<string | null>(null)
   const [height, measure] = useHeight()
+  const redirect = useSyncExternalStore(subscribeToUrl, redirectInUrl, serverRedirect)
+  // False only when the API says university e-mail OTP is off; a failed read keeps the normal form.
+  const [internalOtp, setInternalOtp] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchOtpPolicy()
+      .then((policy) => {
+        if (!cancelled && policy.internal_otp_enabled === false) setInternalOtp(false)
+      })
+      .catch(() => undefined)
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const startSso = async () => {
     setGoingToSso(true)
     setSsoError(null)
     try {
+      if (redirect) sessionStorage.setItem(AFTER_LOGIN_KEY, redirect)
       // The client secret stays on the backend, which builds the URL.
       // Full-page navigation: the ICIT login form cannot run in a frame.
       window.location.assign(await ssoApi.getAuthorizationUrl())
@@ -63,7 +88,7 @@ export function AuthCard() {
   // The session is already in the cookies the server just set; only go home.
   const signIn = ({ role }: VerifiedLogin) => {
     toast.success(t.signedIn)
-    window.location.href = homeRouteForRole(role)
+    window.location.href = safeRedirect(redirect, role)
   }
 
   return (
@@ -102,7 +127,7 @@ export function AuthCard() {
               <>
                 <div>
                   <h1 className="text-2xl font-bold">{t.signInTitle}</h1>
-                  <p className="mt-1 text-sm text-muted-foreground">{t.signInLead}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{internalOtp ? t.signInLead : t.signInLeadSsoOnly}</p>
                 </div>
                 <button type="button" onClick={startSso} disabled={goingToSso} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-5 text-sm font-semibold hover:bg-muted disabled:opacity-60">
                   <KeyRound className="size-4" aria-hidden />
@@ -113,9 +138,10 @@ export function AuthCard() {
                     {ssoError}
                   </p>
                 )}
-                <p className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{t.or}</p>
+                <p className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{internalOtp ? t.or : t.orMentor}</p>
                 <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
-                <p className="text-xs text-muted-foreground">{t.mentorNote}</p>
+                <p className="text-xs text-muted-foreground">{internalOtp ? t.mentorNote : t.mentorNoteSsoOnly}</p>
+                <DevLoginPanel redirect={redirect} />
               </>
             ) : (
               <>
@@ -133,7 +159,22 @@ export function AuthCard() {
                     </li>
                   ))}
                 </ol>
-                <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
+                {internalOtp ? (
+                  <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted-foreground">{t.registerSsoOnly}</p>
+                    <button type="button" onClick={startSso} disabled={goingToSso} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border bg-card px-5 text-sm font-semibold hover:bg-muted disabled:opacity-60">
+                      <KeyRound className="size-4" aria-hidden />
+                      {t.sso}
+                    </button>
+                    {ssoError && (
+                      <p role="alert" className="text-sm font-medium text-destructive">
+                        {ssoError}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <p className="text-sm text-muted-foreground">
                   {t.haveAccount}{' '}
                   <button type="button" onClick={() => setChosen('login')} className="min-h-11 font-semibold text-primary-text underline underline-offset-4">
