@@ -9,6 +9,7 @@ Email service for sending OTP codes.
 import asyncio
 import html
 import logging
+import socket
 import smtplib
 from email.message import EmailMessage
 from typing import Optional
@@ -313,8 +314,14 @@ class EmailService:
         subject: str,
         html_body: str,
         text_body: str,
+        otp: str | None = None,
     ) -> bool:
-        """Send one prepared message through SMTP (Mailpit in development)."""
+        """Send one prepared message through SMTP (Mailpit in development).
+
+        On a developer machine (``APP_ENV=local``) with no SMTP server running,
+        the OTP is printed to the console so sign-in still works. Everywhere else,
+        and for a failure after the connection was made, this returns False.
+        """
         message = EmailMessage()
         message["From"] = self.sender_email or "no-reply@cis-cwie.local"
         message["To"] = recipient_email
@@ -322,16 +329,42 @@ class EmailService:
         message.set_content(text_body)
         message.add_alternative(html_body, subtype="html")
 
-        def _send() -> None:
-            with smtplib.SMTP(
+        def _connect() -> smtplib.SMTP:
+            return smtplib.SMTP(
                 settings.SMTP_HOST,
                 settings.SMTP_PORT,
                 timeout=10,
-            ) as smtp:
+            )
+
+        def _send(connection: smtplib.SMTP) -> None:
+            with connection as smtp:
                 smtp.send_message(message)
 
         try:
-            await asyncio.to_thread(_send)
+            try:
+                connection = await asyncio.to_thread(_connect)
+            except (
+                ConnectionRefusedError,
+                socket.gaierror,
+                TimeoutError,
+                smtplib.SMTPConnectError,
+                smtplib.SMTPHeloError,
+            ) as e:
+                if not otp or settings.APP_ENV != "local":
+                    raise
+                logger.warning(
+                    "SMTP server unreachable (%s): OTP for %s logged to console",
+                    e,
+                    recipient_email,
+                )
+                print(
+                    f"\n{'=' * 60}\n"
+                    f"[OTP DELIVERY FALLBACK] SMTP unavailable — "
+                    f"OTP for {recipient_email}: {otp}\n"
+                    f"{'=' * 60}\n"
+                )
+                return True
+            await asyncio.to_thread(_send, connection)
             logger.info("Email sent via SMTP to %s", recipient_email)
             return True
         except Exception as e:
@@ -394,12 +427,13 @@ class EmailService:
         subject: str,
         html_body: str,
         text_body: str,
+        otp: str | None = None,
     ) -> bool:
         """Route one prepared message through the configured transport."""
         transport = (settings.EMAIL_TRANSPORT or "resend").strip().lower()
         if transport == "smtp":
             return await self._send_via_smtp(
-                recipient_email, subject, html_body, text_body
+                recipient_email, subject, html_body, text_body, otp
             )
         if transport == "resend":
             return await self._send_via_resend(
@@ -425,7 +459,7 @@ class EmailService:
             recipient_email, otp, role
         )
         return await self._deliver(
-            recipient_email, subject, html_body, text_body
+            recipient_email, subject, html_body, text_body, otp
         )
 
     async def send_lockout_email(
