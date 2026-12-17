@@ -18,7 +18,6 @@ from app.core.identity import (
     get_staff_for_user as resolve_staff_for_user,
     get_student_for_user as resolve_student_for_user,
 )
-from app.core.rbac import ROLE_ADVISOR, normalize_role
 from app.schemas.application import (
     AdvisorApplicationItem,
     ApplicationCreate,
@@ -37,39 +36,6 @@ def _get_student_for_user(db: Session, current_user: dict) -> Student:
 
 def _get_staff_for_user(db: Session, current_user: dict) -> Staff:
     return resolve_staff_for_user(db, current_user)
-
-
-def _resolve_decision_actor(
-    db: Session,
-    current_user: dict,
-) -> tuple[str, UUID | None, UUID | None]:
-    """Return ``(role, staff_id, advisor_id)`` for the decision maker.
-
-    ``outcome_recorded_by`` keeps the staff FK, while an adviser is stored in
-    ``outcome_recorded_by_advisor_id`` together with ``outcome_recorded_by_role``.
-    """
-    if normalize_role(current_user.get("role")) == ROLE_ADVISOR:
-        advisor = resolve_advisor_for_user(db, current_user)
-        return "advisor", None, advisor.advisor_id
-    staff = _get_staff_for_user(db, current_user)
-    return "staff", staff.staff_id, None
-
-
-def _ensure_advisor_scope(
-    db: Session,
-    advisor_id: UUID,
-    student_id: int,
-) -> None:
-    """Advisers may only decide applications of their assigned students."""
-    assignment = db.query(AdvisorStudentAssignment).filter(
-        AdvisorStudentAssignment.advisor_id == advisor_id,
-        AdvisorStudentAssignment.student_id == student_id,
-    ).first()
-    if assignment is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Not your assigned student",
-        )
 
 
 def _get_locked_application(db: Session, application_id: UUID) -> StudentApplication:
@@ -338,19 +304,14 @@ def reject_application(
     application_id: UUID,
     data: RejectionRequest,
 ) -> ApplicationResponse:
-    role, staff_id, advisor_id = _resolve_decision_actor(db, current_user)
+    staff = _get_staff_for_user(db, current_user)
     application = _get_locked_application(db, application_id)
-    if advisor_id is not None:
-        _ensure_advisor_scope(db, advisor_id, application.student_id)
     _ensure_active(application)
 
     application.status = "rejected"
     application.rejection_reason = data.rejection_reason
-    application.outcome_recorded_by_role = role
-    if staff_id is not None:
-        application.outcome_recorded_by = staff_id
-    if advisor_id is not None:
-        application.outcome_recorded_by_advisor_id = advisor_id
+    application.outcome_recorded_by_role = "staff"
+    application.outcome_recorded_by = staff.staff_id
     application.outcome_recorded_at = datetime.now(timezone.utc)
     _commit_application(db, application)
     return _to_application_response(application)
@@ -361,10 +322,8 @@ def accept_application(
     current_user: dict,
     application_id: UUID,
 ) -> Internship:
-    role, staff_id, advisor_id = _resolve_decision_actor(db, current_user)
+    staff = _get_staff_for_user(db, current_user)
     application = _get_locked_application(db, application_id)
-    if advisor_id is not None:
-        _ensure_advisor_scope(db, advisor_id, application.student_id)
     _ensure_active(application)
 
     if db.query(Internship).filter(
@@ -376,11 +335,8 @@ def accept_application(
     position = _ensure_position_capacity(db, application)
 
     application.status = "accepted"
-    application.outcome_recorded_by_role = role
-    if staff_id is not None:
-        application.outcome_recorded_by = staff_id
-    if advisor_id is not None:
-        application.outcome_recorded_by_advisor_id = advisor_id
+    application.outcome_recorded_by_role = "staff"
+    application.outcome_recorded_by = staff.staff_id
     application.outcome_recorded_at = datetime.now(timezone.utc)
 
     if position.company_id is not None:

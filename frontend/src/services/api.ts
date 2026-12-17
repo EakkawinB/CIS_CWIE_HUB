@@ -415,22 +415,6 @@ export async function getAdvisorApplications(): Promise<AdvisorApplicationDto[]>
   return Array.isArray(response.data) ? response.data : [];
 }
 
-/**
- * Reject an application as adviser.
- * Route: PATCH /staffs/applications/{application_id}/reject
- * Body: RejectionRequest { rejection_reason: string | null } (extra="forbid")
- */
-export async function rejectApplicationAsAdvisor(
-  applicationId: string,
-  rejectionReason: string
-): Promise<ApplicationResponseDto> {
-  const response = await api.patch<ApplicationResponseDto>(
-    `/staffs/applications/${encodeURIComponent(applicationId)}/reject`,
-    { rejection_reason: rejectionReason }
-  );
-  return response.data;
-}
-
 export interface AuthMeResponseDto {
   user?: {
     email?: string | null;

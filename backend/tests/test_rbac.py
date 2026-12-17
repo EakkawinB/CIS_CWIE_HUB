@@ -153,12 +153,10 @@ class PermissionCatalogueTests(unittest.TestCase):
         self.assertFalse(advisor & mentor)
         self.assertFalse(mentor & staff)
 
-    def test_application_decision_is_shared_by_advisor_and_staff_only(self):
-        for role in (ROLE_ADVISOR, "teacher", "adviser", ROLE_STAFF):
-            self.assertTrue(
-                role_has_permission(role, PERM_APPLICATION_DECIDE), role
-            )
-        for role in (ROLE_STUDENT, ROLE_MENTOR, ROLE_ADMIN, "ghost"):
+    def test_application_decision_is_staff_only(self):
+        self.assertTrue(role_has_permission(ROLE_STAFF, PERM_APPLICATION_DECIDE))
+        for role in (ROLE_ADVISOR, "teacher", "adviser", ROLE_STUDENT,
+                     ROLE_MENTOR, ROLE_ADMIN, "ghost"):
             self.assertFalse(
                 role_has_permission(role, PERM_APPLICATION_DECIDE), role
             )
@@ -181,13 +179,13 @@ def call_guard(guard, payload):
 class RequirePermissionDependencyTests(unittest.TestCase):
     def test_permission_guard_allows_granted_roles(self):
         guard = require_permission(PERM_APPLICATION_DECIDE)
-        for role in (ROLE_ADVISOR, "teacher", ROLE_STAFF):
-            payload = {"sub": "x", "role": role}
-            self.assertEqual(call_guard(guard, payload), payload)
+        payload = {"sub": "x", "role": ROLE_STAFF}
+        self.assertEqual(call_guard(guard, payload), payload)
 
     def test_permission_guard_forbids_other_roles(self):
         guard = require_permission(PERM_APPLICATION_DECIDE)
-        for role in (ROLE_STUDENT, ROLE_MENTOR, ROLE_ADMIN, "root", None):
+        for role in (ROLE_ADVISOR, "teacher", ROLE_STUDENT, ROLE_MENTOR,
+                     ROLE_ADMIN, "root", None):
             payload = {"sub": "x", "role": role}
             with self.subTest(role=role):
                 with self.assertRaises(HTTPException) as ctx:

@@ -271,51 +271,26 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         )
 
     # ------------------------------------------------------------------
-    # B1: adviser decision
+    # R13: only department staff accept or reject
     # ------------------------------------------------------------------
-    def test_adviser_can_accept_and_reject(self):
+    def test_advisor_cannot_decide_even_for_an_assigned_student(self):
         ids = self._seed(capacity=2)
-        self._assign(1)
-        self._assign(2)
-        first = self._add_application(1, ids["position_id"])
-        second = self._add_application(2, ids["position_id"])
-
-        accepted = self._accept(first, "advisor", ADVISOR_ID)
-        self.assertEqual(accepted.status_code, 200, accepted.text)
-        body = accepted.json()
-        self.assertEqual(body["status"], "placed")
-        self.assertEqual(body["student_id"], 1)
-        self.assertEqual(body["position_id"], str(ids["position_id"]))
-
-        rejected = self._reject(second, "advisor", ADVISOR_ID)
-        self.assertEqual(rejected.status_code, 200, rejected.text)
-        self.assertEqual(rejected.json()["status"], "rejected")
-        self.assertEqual(rejected.json()["rejection_reason"], "Not eligible")
-
-        db = self.SessionLocal()
-        first_row = db.get(StudentApplication, first)
-        second_row = db.get(StudentApplication, second)
-        self.assertEqual(first_row.status, "accepted")
-        self.assertIsNotNone(first_row.outcome_recorded_at)
-        self.assertEqual(first_row.outcome_recorded_by_role, "advisor")
-        self.assertEqual(first_row.outcome_recorded_by_advisor_id, ADVISOR_ID)
-        self.assertIsNone(first_row.outcome_recorded_by)
-        self.assertEqual(second_row.status, "rejected")
-        self.assertIsNotNone(second_row.outcome_recorded_at)
-        self.assertEqual(second_row.outcome_recorded_by_role, "advisor")
-        self.assertEqual(second_row.outcome_recorded_by_advisor_id, ADVISOR_ID)
-        self.assertIsNone(second_row.outcome_recorded_by)
-        db.close()
-
-    def test_legacy_teacher_alias_can_accept(self):
-        ids = self._seed(capacity=1)
         self._assign(1)
         application_id = self._add_application(1, ids["position_id"])
 
-        response = self._accept(application_id, "teacher", ADVISOR_ID)
+        for role in ("advisor", "teacher"):
+            with self.subTest(role=role):
+                accepted = self._accept(application_id, role, ADVISOR_ID)
+                self.assertEqual(accepted.status_code, 403, accepted.text)
+                rejected = self._reject(application_id, role, ADVISOR_ID)
+                self.assertEqual(rejected.status_code, 403, rejected.text)
 
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["status"], "placed")
+        db = self.SessionLocal()
+        row = db.get(StudentApplication, application_id)
+        self.assertEqual(row.status, "applied")
+        self.assertIsNone(row.outcome_recorded_by_role)
+        self.assertEqual(db.query(Internship).count(), 0)
+        db.close()
 
     def test_staff_can_accept_and_actor_is_recorded(self):
         ids = self._seed(capacity=1)
@@ -333,23 +308,6 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         self.assertIsNotNone(row.outcome_recorded_at)
         student = db.get(Student, 1)
         self.assertEqual(student.company_id, ids["company_id"])
-        db.close()
-
-    def test_adviser_without_assignment_gets_403(self):
-        ids = self._seed(capacity=2)
-        application_id = self._add_application(1, ids["position_id"])
-
-        accepted = self._accept(application_id, "advisor", ADVISOR_ID)
-        self.assertEqual(accepted.status_code, 403, accepted.text)
-        self.assertEqual(accepted.json()["detail"], "Not your assigned student")
-
-        rejected = self._reject(application_id, "advisor", ADVISOR_ID)
-        self.assertEqual(rejected.status_code, 403, rejected.text)
-
-        db = self.SessionLocal()
-        row = db.get(StudentApplication, application_id)
-        self.assertEqual(row.status, "applied")
-        self.assertIsNone(row.outcome_recorded_by_role)
         db.close()
 
     def test_advisor_queue_lists_only_assigned_placed_applications(self):

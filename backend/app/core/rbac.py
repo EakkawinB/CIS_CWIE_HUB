@@ -93,8 +93,7 @@ PERM_STAFF_FEEDBACK_MANAGE = "staff.feedback.manage"
 PERM_STAFF_COOP_VISITS_MANAGE = "staff.coop_visits.manage"
 PERM_STAFF_EXAMINATIONS_MANAGE = "staff.examinations.manage"
 
-# Shared by staff and advisers: decide (accept/reject) an application.
-# Advisers take part in the approval step; staff administer the whole process.
+# Accept or reject an application: department staff only (R13).
 PERM_APPLICATION_DECIDE = "application.decide"
 
 PERM_ADMIN_DASHBOARD_ACCESS = "admin.dashboard.access"
@@ -139,7 +138,6 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_ADVISOR_DIARIES_READ,
             PERM_ADVISOR_DIARIES_REVIEW,
             PERM_ADVISOR_COOP_VISITS_READ,
-            PERM_APPLICATION_DECIDE,
         }
     ),
     ROLE_MENTOR: frozenset(
