@@ -7,30 +7,12 @@ import { ArrowRight, Check, ChevronLeft, Lock, Minus, TriangleAlert, X } from 'l
 import { useAuth } from '@/lib/auth-context'
 import type { LandingData } from '@/lib/public-api'
 import { homeRouteForRole } from '@/lib/rbac'
+import { creditsMistake, gpaxMistake } from '@/lib/registration-rules'
 import { cn } from '@/lib/utils'
 import { LoadError, Skeletons, type Landing } from './data'
 import { EASE, outlineButton, primaryButton, Section, useLandingCopy } from './shared'
 
 type Rules = LandingData['eligibility']
-
-type Mistake = 'errChars' | 'errDecimals' | 'errOverMax' | 'errIncomplete' | 'errWhole'
-
-// docs/ui-guide.html #eq-js: one message per mistake. `final` (the field was left)
-// also calls out a half-typed number. An empty field is not a mistake.
-function gpaxMistake(value: string, final: boolean): Mistake | null {
-  if (value === '') return null
-  if (!/^\d*\.?\d*$/.test(value)) return 'errChars'
-  if (/\.\d{3,}$/.test(value)) return 'errDecimals'
-  if (Number(value) > 4) return 'errOverMax'
-  if (final && (value === '.' || value.endsWith('.'))) return 'errIncomplete'
-  return null
-}
-// Over the cap is a typing mistake, not a failed rule (R3).
-function creditsMistake(value: string, max: number | null): 'errWhole' | 'errOverCredits' | null {
-  if (value === '') return null
-  if (!/^\d+$/.test(value)) return 'errWhole'
-  return max !== null && Number(value) > max ? 'errOverCredits' : null
-}
 
 const field =
   'block min-h-12 w-full transition-[border-color,box-shadow,background-color] duration-150 rounded-[12px] border border-input bg-card px-3.5 py-3 text-xl font-semibold tabular-nums outline-none focus-visible:border-primary-text focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/15'

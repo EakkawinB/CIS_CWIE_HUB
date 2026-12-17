@@ -83,6 +83,17 @@ class Student(Base):
         nullable=True,
     )
 
+    # English name for the EN interface (revision c7e2a91f4b35); NULL until the roster has it.
+    first_name_en = Column(String(100), nullable=True)
+    last_name_en = Column(String(100), nullable=True)
+    # R3: derived from the latest row of student_registrations, written in the same transaction.
+    eligibility_status = Column(
+        String(20),
+        nullable=False,
+        default="not_registered",
+        server_default="not_registered",
+        index=True,
+    )
     created_at = Column(DateTime(timezone=True))
     updated_at = Column(DateTime(timezone=True))
 

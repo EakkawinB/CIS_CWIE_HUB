@@ -32,6 +32,10 @@ class CwieSetting(Base):
             "max_earned_credits >= 0",
             name="ck_cwie_settings_max_earned_credits",
         ),
+        CheckConstraint(
+            "registration_opens_at < registration_closes_at",
+            name="ck_cwie_settings_registration_window",
+        ),
         UniqueConstraint(
             "academic_year_id",
             name="uq_cwie_settings_academic_year_id",
@@ -56,6 +60,9 @@ class CwieSetting(Base):
     min_gpax = Column(Numeric(3, 2), nullable=True)
     min_earned_credits = Column(Integer, nullable=True)
     max_earned_credits = Column(Integer, nullable=True)
+    # NULL means registration is closed (R3).
+    registration_opens_at = Column(DateTime(timezone=True), nullable=True)
+    registration_closes_at = Column(DateTime(timezone=True), nullable=True)
     updated_by = Column(
         UUID(as_uuid=True),
         ForeignKey(

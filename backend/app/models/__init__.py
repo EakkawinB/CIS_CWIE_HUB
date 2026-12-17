@@ -20,6 +20,7 @@ AdvisorAssignment = AdvisorStudentAssignment
 from app.models.internship import Internship
 from app.models.application import StudentApplication
 from app.models.registration import RegistrationRequest
+from app.models.student_registration import StudentRegistration
 from app.models.timesheet import Timesheet
 from app.models.evaluation import Evaluation
 from app.models.audit_log import AuditLog

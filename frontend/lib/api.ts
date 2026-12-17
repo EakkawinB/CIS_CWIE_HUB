@@ -38,7 +38,9 @@ export class ApiError extends Error {
     /** From the Retry-After header of a 429. */
     public retryAfterSeconds?: number,
     /** From a wrong OTP (400): tries left before the lock, and whether to warn. */
-    public attempts?: { remaining: number; warning: boolean }
+    public attempts?: { remaining: number; warning: boolean },
+    /** A machine-readable reason, from endpoints that send `detail: {code, message}`. */
+    public code?: string
   ) {
     super(message)
     this.name = 'ApiError'
@@ -131,7 +133,8 @@ async function request<T>(
   const url = `${API_BASE_URL}${endpoint}`
 
   const headers = new Headers(options.headers)
-  if (!headers.has('Content-Type')) {
+  // A FormData body needs the boundary the browser writes itself.
+  if (!headers.has('Content-Type') && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json')
   }
   for (const [name, value] of Object.entries(csrfHeaders(options.method ?? 'GET'))) {
@@ -148,7 +151,9 @@ async function request<T>(
     if (!response.ok) {
       if (response.status === 401 && !NO_EXPIRY_NOTICE.includes(endpoint)) notifySessionExpired()
       const errorData = await response.json().catch(() => ({}))
-      const errorDetail = errorData.detail || errorData.message
+      const sent = errorData.detail || errorData.message
+      const reason = sent && typeof sent === 'object' && !Array.isArray(sent) ? sent : null
+      const errorDetail = reason ? reason.message : sent
       const errorKey = getErrorKey(response.status, errorDetail)
 
       const retryAfter = Number(response.headers.get('Retry-After')) || undefined
@@ -156,7 +161,7 @@ async function request<T>(
         typeof errorData.attempts_remaining === 'number'
           ? { remaining: errorData.attempts_remaining, warning: Boolean(errorData.attempts_warning) }
           : undefined
-      throw new ApiError(response.status, errorKey, errorDetail, retryAfter, attempts)
+      throw new ApiError(response.status, errorKey, errorDetail, retryAfter, attempts, reason?.code)
     }
 
     return await response.json()
@@ -354,4 +359,31 @@ export const registrationApi = {
 
     return (await response.json().catch(() => ({}))) as RegistrationSubmitResult
   },
+}
+
+/** The signed-in student's registration (`/me/registration`, R3). */
+export interface MyRegistration {
+  eligibility_status: 'not_registered' | 'pending' | 'approved' | 'rejected'
+  student_code: string
+  first_name: string
+  last_name: string
+  first_name_en: string | null
+  last_name_en: string | null
+  window: { is_open: boolean; opens_at: string | null; closes_at: string | null }
+  rules: { min_gpax: number | null; min_earned_credits: number | null; max_earned_credits: number | null }
+  max_upload_mb: number
+  latest: {
+    status: 'submitted' | 'approved' | 'rejected'
+    submitted_at: string
+    gpax: number
+    earned_credits: number
+    auto_check_passed: boolean
+    checks: { rule: 'min_earned_credits' | 'min_gpax'; passed: boolean; value: number; limit: number }[]
+    review_note: string | null
+  } | null
+}
+
+export const myRegistrationApi = {
+  get: (): Promise<MyRegistration> => request('/me/registration', { method: 'GET' }),
+  submit: (form: FormData): Promise<MyRegistration> => request('/me/registration', { method: 'POST', body: form }),
 }

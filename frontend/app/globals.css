@@ -34,6 +34,7 @@
   --color-warning-bg: var(--warning-bg);
   --color-destructive-bg: var(--destructive-bg);
   --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
   --color-info: var(--info);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -84,6 +85,7 @@
   --warning-bg: #fef3c7;
   --destructive-bg: #fee2e2;
   --success: #166534;
+  --success-bg: #dcfce7;
   --info: #1d4ed8;
   --border: #e5d9de;
   --input: #d8c8ce;
@@ -129,6 +131,7 @@
   --warning-bg: #3a2d0a;
   --destructive-bg: #3d1414;
   --success: #4ade80;
+  --success-bg: #14341f;
   --info: #93c5fd;
   --border: #3a2a31;
   --input: #4d3942;
@@ -495,4 +498,38 @@ html.theme-circle::view-transition-new(root) { animation: theme-circle 320ms var
 @media (prefers-reduced-motion: reduce) {
   .press-ripple-clip, .nav-ink { display: none; }
   [data-mounted] .reveal-word, [data-mounted] .landing-rise-row, .landing-rise-answer { animation: none; }
+}
+
+/* Registration: the chosen transcript (docs/ui-guide.html .drop card: .sk lines, .prog bar, .tu-ck line). */
+.transcript-frame {
+  flex: none;
+  width: 56px;
+  height: 72px;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted);
+}
+.transcript-frame i {
+  display: block;
+  height: 12px;
+  margin: 4px 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--muted), var(--border), var(--muted)) 0 0 / 200% 100%;
+  animation: transcript-flow 1.4s linear infinite;
+}
+.transcript-frame i:first-child { margin-top: 2px; }
+.transcript-frame i:nth-child(2) { width: 70%; }
+.transcript-progress {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--primary), #c2477a, var(--primary)) 0 0 / 200% 100%;
+  animation: transcript-flow 2s linear infinite;
+}
+.transcript-check { animation: transcript-in 320ms var(--ease-out) both; }
+@keyframes transcript-flow { to { background-position: -200% 0; } }
+@keyframes transcript-in { from { opacity: 0; transform: translateX(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .transcript-frame i, .transcript-progress, .transcript-check { animation: none; }
 }
