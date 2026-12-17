@@ -295,10 +295,13 @@
   content: '';
   position: absolute;
   inset-block: 0;
-  left: -60%;
-  width: 40%;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
-  animation: light-sweep 4s ease-in-out infinite;
+  left: 0;
+  right: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent) no-repeat;
+  background-size: 40% 100%;
+  animation: light-sweep 4s ease-in-out 1s infinite both;
 }
 /* draws in from the left, then leaves to the right */
 .rotating-underline {
@@ -306,11 +309,12 @@
   animation: rotating-underline 2.5s ease-out both;
 }
 .marquee { animation: marquee 28s linear infinite; }
-.preview-float { animation: preview-float 6s ease-in-out infinite alternate; }
-@keyframes preview-float { to { transform: translateY(-10px); } }
+.preview-float { animation: preview-float 7s 800ms ease-in-out infinite alternate; }
+@keyframes preview-float { to { transform: translateY(-8px); } }
 .marquee:hover { animation-play-state: paused; }
 @keyframes blob-drift { to { transform: translate(6rem, 4rem) scale(1.1); } }
-@keyframes light-sweep { 0%, 60% { left: -60%; } 100% { left: 120%; } }
+/* -80% and 213.333% of the free 60% are the guide's translate of -120% and 320%. */
+@keyframes light-sweep { 0% { background-position: -80% 0; } 22%, 100% { background-position: 213.333% 0; } }
 @keyframes rotating-underline {
   0% { background-size: 0 2px; background-position: left bottom; }
   25%, 75% { background-size: 100% 2px; background-position: left bottom; }
@@ -348,7 +352,7 @@
   background: linear-gradient(160deg, #fbf3f6 0%, #f4dfe7 45%, #efd3de 100%);
 }
 .dark .landing-page-bg { background: linear-gradient(160deg, #1a0c12 0%, #2a0f1b 50%, #140a0e 100%); }
-.landing-page-bg span {
+.landing-page-bg :is(.q1, .q2, .q3) {
   position: absolute;
   border-radius: 50%;
   filter: blur(60px);
@@ -366,7 +370,7 @@
 @keyframes landing-drift-2 { to { transform: translate(-140px, 90px) scale(0.9); } }
 @keyframes landing-drift-3 { to { transform: translate(-100px, -60px) scale(1.2); } }
 @media (prefers-reduced-motion: reduce) {
-  .landing-page-bg span { animation: none; }
+  .landing-page-bg :is(.q1, .q2, .q3) { animation: none; }
 }
 
 /* docs/ui-guide.html: cursor light (.mv-spot), card tilt and glare (.mv-tl), card hover (.gc:hover) */
@@ -443,4 +447,52 @@
 @media (prefers-reduced-motion: reduce) {
   .ring-card::before { transition: none; }
   .ring-card:hover::before { animation: none; background: var(--primary-text); }
+}
+
+/* Landing motion (docs/ui-guide.html, the motion layer). Everything here stops under reduced motion. */
+/* A button that lifts on hover keeps this strip under it, so a pointer at its lower edge does not fall out. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lift-button::before { content: ''; position: absolute; inset-inline: 0; top: 100%; height: 3px; }
+}
+.press-ripple-clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.press-ripple-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.28;
+  transform: scale(0);
+  animation: press-ripple 320ms var(--ease-out) forwards;
+}
+@keyframes press-ripple { to { transform: scale(1); opacity: 0; } }
+.nav-ink {
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  width: 100px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary-text);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 320ms var(--ease-out), opacity 320ms var(--ease-out);
+}
+.reveal-word { display: inline-block; }
+[data-mounted] .reveal-word { animation: reveal-word 320ms var(--ease-out) both; animation-delay: calc(var(--i) * 55ms + 150ms); }
+@keyframes reveal-word { from { opacity: 0; transform: translateY(0.45em); filter: blur(6px); } }
+[data-mounted] .landing-rise-row { animation: landing-rise 320ms var(--ease-out) both; animation-delay: calc(var(--i) * 120ms + 800ms); }
+.landing-rise-answer { animation: landing-rise 220ms var(--ease-out) both; }
+@keyframes landing-rise { from { opacity: 0; transform: translateY(10px); } }
+/* the new theme opens as a circle from the button */
+html.theme-circle::view-transition-old(root), html.theme-circle::view-transition-new(root) { mix-blend-mode: normal; }
+html.theme-circle::view-transition-old(root) { animation: none; }
+html.theme-circle::view-transition-new(root) { animation: theme-circle 320ms var(--ease-out); }
+@keyframes theme-circle {
+  from { clip-path: circle(0 at var(--vx, 50%) var(--vy, 0)); }
+  to { clip-path: circle(150vmax at var(--vx, 50%) var(--vy, 0)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .press-ripple-clip, .nav-ink { display: none; }
+  [data-mounted] .reveal-word, [data-mounted] .landing-rise-row, .landing-rise-answer { animation: none; }
 }

@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { useState, useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore, type MouseEvent } from 'react'
 import { motion, useScroll } from 'motion/react'
 import { LogIn, Menu, Moon, Sun, X } from 'lucide-react'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -11,6 +11,7 @@ import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from '@/com
 import { useAuth } from '@/lib/auth-context'
 import { homeRouteForRole } from '@/lib/rbac'
 import { cn } from '@/lib/utils'
+import { switchThemeFrom, useSectionInk } from './motion'
 import { EntryLinks, primaryButton, useLandingCopy } from './shared'
 
 const GLASS_AFTER_PX = 80
@@ -36,6 +37,8 @@ export function Navbar() {
   )
   const { scrollYProgress } = useScroll()
 
+  const { list, ink } = useSectionInk(t)
+
   const links = (['roles', 'steps', 'positions', 'eligibility', 'faq'] as const).map((id) => ({
     href: `#${id}`,
     label: t.nav[id],
@@ -54,22 +57,28 @@ export function Navbar() {
           <strong className="hidden whitespace-nowrap text-base text-primary-text sm:block">CIS CWIE Hub</strong>
         </Link>
 
-        <div className="hidden items-center gap-1 lg:flex">
+        <div ref={list} className="relative hidden items-center gap-1 lg:flex">
           {links.map((link) => (
-            <a key={link.href} href={link.href} className="grid min-h-11 place-items-center whitespace-nowrap rounded-lg px-2.5 text-sm transition-colors duration-150 hover:bg-[var(--glass)] hover:text-primary-text">
+            <a key={link.href} href={link.href} className="grid min-h-11 place-items-center whitespace-nowrap rounded-[8px] px-2.5 text-sm transition-colors duration-150 hover:bg-[var(--glass)] hover:text-primary-text">
               {link.label}
             </a>
           ))}
+          <span
+            aria-hidden
+            data-nav-ink
+            className="nav-ink"
+            style={ink ? { opacity: 1, transform: `translateX(${ink.x}px) scaleX(${ink.width / 100})` } : undefined}
+          />
         </div>
 
         <div className="flex items-center gap-1.5">
           <LanguageSwitcher variant="text" />
-          <button type="button" onClick={toggleTheme} className={themeButton} aria-label={theme === 'dark' ? t.nav.light : t.nav.dark}>
+          <button type="button" onClick={(event: MouseEvent<HTMLButtonElement>) => switchThemeFrom(event.currentTarget, toggleTheme)} className={themeButton} aria-label={theme === 'dark' ? t.nav.light : t.nav.dark}>
             {theme === 'dark' ? <Sun className="size-[18px]" aria-hidden /> : <Moon className="size-[18px]" aria-hidden />}
           </button>
           <Link
             href={isAuthenticated && user ? homeRouteForRole(user.role) : '/login'}
-            className={cn(primaryButton, 'whitespace-nowrap px-3')}
+            className={cn(primaryButton, 'light-sweep whitespace-nowrap px-3')}
           >
             <LogIn className="size-[18px]" aria-hidden />
             {isAuthenticated ? t.nav.dashboard : t.nav.signIn}

@@ -33,7 +33,7 @@ function creditsMistake(value: string, max: number | null): 'errWhole' | 'errOve
 }
 
 const field =
-  'block min-h-12 w-full rounded-[12px] border border-input bg-card px-3.5 py-3 text-xl font-semibold tabular-nums outline-none focus-visible:border-primary-text focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/15'
+  'block min-h-12 w-full transition-[border-color,box-shadow,background-color] duration-150 rounded-[12px] border border-input bg-card px-3.5 py-3 text-xl font-semibold tabular-nums outline-none focus-visible:border-primary-text focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/15'
 
 // GPAX has two decimals: compare whole hundredths, not floating point.
 const hundredths = (value: number | string) => Math.round(Number(value) * 100)
@@ -240,7 +240,7 @@ function Checker({ rules }: { rules: Rules }) {
         <Field id="check-gpax" label={e.gpax} value={gpax} onChange={change('gpax', setGpax)} onLeave={leave('gpax')} inputMode="decimal" hint={e.gpaxHint} mistake={gpaxKey && e[gpaxKey]} unset={minGpax === null ? e.unsetGpax : null} inputRef={gpaxInput} />
         <Field id="check-credits" label={e.credits} value={credits} onChange={change('credits', setCredits)} onLeave={leave('credits')} inputMode="numeric" hint={maxCredits === null ? e.creditsHint : e.creditsHintMax(maxCredits)} mistake={creditsError} unset={minCredits === null ? e.unsetCredits : null} inputRef={creditsInput} />
         <div className="flex flex-wrap items-center gap-2.5">
-          <button type="submit" disabled={!ready} className={cn(primaryButton, 'disabled:pointer-events-none disabled:opacity-45')}>
+          <button type="submit" disabled={!ready} className={cn(primaryButton, 'light-sweep disabled:pointer-events-none disabled:opacity-45')}>
             {e.check}
           </button>
           {wrong ? <p className="text-xs font-semibold text-destructive">{e.fixFirst}</p> : empty && <p className="text-xs text-muted-foreground">{need}</p>}

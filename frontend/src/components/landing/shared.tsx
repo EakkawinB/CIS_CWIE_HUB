@@ -52,27 +52,31 @@ export function Reveal({ children, delay = 0, className }: { children: ReactNode
   )
 }
 
+// docs/ui-guide.html .lp-sec h3: clamp on a phone, 30px on a desktop.
+export const sectionHeading = 'text-balance text-[clamp(20px,3.4vw,26px)] font-bold leading-[1.3] lg:text-[30px]'
+
 /** `split` puts the heading beside the content on a desktop; `center` centres it over the content. */
 export function Section({ id, title, lead, children, className, split = false, center = false }: { id: string; title: string; lead?: string; children: ReactNode; className?: string; split?: boolean; center?: boolean }) {
   return (
-    <section id={id} className={cn('scroll-mt-20 px-4 py-16 sm:px-6 lg:py-20', className)}>
-      <div className={cn('mx-auto max-w-6xl', split && 'lg:grid lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:gap-10')}>
+    <section id={id} className={cn('scroll-mt-20 px-[18px] py-11 lg:px-10 lg:py-16', className)}>
+      <div className={cn('mx-auto max-w-[980px]', split && 'lg:grid lg:grid-cols-[0.8fr_1.2fr] lg:items-start lg:gap-10')}>
         <Reveal className={cn(center && 'text-center')}>
-          <h2 className="text-balance text-2xl font-bold sm:text-3xl">
+          <h2 className={sectionHeading}>
             <Phrases text={title} />
           </h2>
-          {lead && <p className={cn('mt-2 max-w-2xl text-muted-foreground', center && 'mx-auto max-w-[844px]')}>{lead}</p>}
+          {lead && <p className={cn('mt-1.5 max-w-2xl text-[15px] text-muted-foreground', center && 'mx-auto max-w-[844px]')}>{lead}</p>}
         </Reveal>
-        <div className={cn('mt-8', split && 'lg:mt-0')}>{children}</div>
+        <div className={cn('mt-5', split && 'lg:mt-0')}>{children}</div>
       </div>
     </section>
   )
 }
 
 // docs/ui-guide.html .btn: radius 10, 15px/600, lifts 2px with a soft maroon shadow on hover.
-const lift = 'transition-[transform,box-shadow,background-color,opacity] duration-200 motion-safe:hover:-translate-y-0.5 active:scale-[0.97]'
+// `lift-button` keeps the pointer inside while the button is up; `press-ripple` sends a ring out on a press.
+const lift = 'lift-button press-ripple relative transition-[transform,translate,scale,box-shadow,background-color,opacity] duration-200 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97]'
 export const primaryButton = cn(
-  'relative inline-flex min-h-11 items-center justify-center gap-1.5 overflow-hidden rounded-[10px] bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:shadow-[0_8px_20px_rgba(123,28,62,0.3)]',
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] bg-primary px-4 text-[15px] font-semibold text-primary-foreground hover:shadow-[0_8px_20px_rgba(123,28,62,0.3)]',
   lift
 )
 export const outlineButton = cn(
@@ -81,10 +85,10 @@ export const outlineButton = cn(
 )
 
 /** Sign in and Register, or one way back to the dashboard for a signed-in visitor. */
-export function EntryLinks({ sweep = false, registerIcon = true, className }: { sweep?: boolean; registerIcon?: boolean; className?: string }) {
+export function EntryLinks({ registerIcon = true, className }: { registerIcon?: boolean; className?: string }) {
   const { t } = useLandingCopy()
   const { user, isAuthenticated } = useAuth()
-  const primary = cn(primaryButton, sweep && 'light-sweep')
+  const primary = cn(primaryButton, 'light-sweep')
 
   return (
     <div className={cn('flex flex-wrap gap-2.5', className)}>

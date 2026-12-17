@@ -31,10 +31,10 @@ export function PreviewCard() {
         </div>
         <p className="mb-3.5 mt-1.5 text-sm leading-normal text-muted-foreground">{a.sub}</p>
         <ul className="grid grid-cols-2 gap-2">
-          {a.items.map((item) => {
+          {a.items.map((item, index) => {
             const Icon = ICONS[item.icon]
             return (
-              <li key={item.title} className="grid content-start gap-1.5 rounded-[14px] border border-border bg-card p-3">
+              <li key={item.title} style={{ '--i': index } as React.CSSProperties} className="landing-rise-row grid content-start gap-1.5 rounded-[14px] border border-border bg-card p-3">
                 <span className="grid size-[34px] place-items-center rounded-[10px] bg-primary-soft text-primary-text">
                   <Icon className="size-[17px]" aria-hidden />
                 </span>
@@ -44,7 +44,7 @@ export function PreviewCard() {
             )
           })}
         </ul>
-        <p className="mt-3 flex items-center gap-2 rounded-xl bg-primary-soft px-3 py-2.5 text-[13px] font-semibold text-primary-text">
+        <p className="mt-3 flex items-center gap-2 rounded-[12px] bg-primary-soft px-3 py-2.5 text-[13px] font-semibold text-primary-text">
           <KeyRound className="size-4 shrink-0" aria-hidden />
           {a.footer}
         </p>

@@ -5,7 +5,7 @@ import { ChevronDown, Mail, MapPin, Phone } from 'lucide-react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
-import { EntryLinks, Phrases, Reveal, Section, useLandingCopy } from './shared'
+import { EntryLinks, Phrases, Reveal, Section, sectionHeading, useLandingCopy } from './shared'
 
 export function Faq() {
   const { t } = useLandingCopy()
@@ -20,7 +20,9 @@ export function Faq() {
               {item.q}
               <ChevronDown className="size-[18px] shrink-0 transition-transform duration-200 group-aria-expanded/accordion-trigger:rotate-180" strokeWidth={1.5} aria-hidden />
             </AccordionTrigger>
-            <AccordionContent className="text-[15px] leading-relaxed text-muted-foreground">{item.a}</AccordionContent>
+            <AccordionContent className="text-[15px] leading-relaxed text-muted-foreground">
+              <div data-faq-answer className="landing-rise-answer">{item.a}</div>
+            </AccordionContent>
           </AccordionItem>
         ))}
       </Accordion>
@@ -32,12 +34,12 @@ export function Cta() {
   const { t } = useLandingCopy()
 
   return (
-    <section id="cta" className="scroll-mt-20 px-4 py-16 sm:px-6">
-      <Reveal className="mx-auto max-w-4xl lg:max-w-6xl">
+    <section id="cta" className="scroll-mt-20 px-[18px] pb-7 pt-11 lg:px-10 lg:pt-16">
+      <Reveal className="mx-auto max-w-[980px]">
         {/* Night, 2026-12-16: the banner stays still (the guide's card tilts and lifts). */}
         <div className="landing-glass still-card rounded-[16px] border px-[18px] py-7 text-center lg:flex lg:items-center lg:justify-between lg:gap-6 lg:bg-[linear-gradient(120deg,color-mix(in_srgb,var(--primary)_14%,var(--glass)),var(--glass))] lg:px-10 lg:py-9 lg:text-left">
           <div>
-            <h2 className="text-balance text-2xl font-bold sm:text-3xl">
+            <h2 className={sectionHeading}>
               <Phrases text={t.cta.title} />
             </h2>
             <p className="mt-1.5 text-[15px] text-muted-foreground">{t.cta.lead}</p>
@@ -55,8 +57,9 @@ export function Footer() {
   const t = getTranslation(language).footer
 
   return (
-    <footer className="border-t border-border px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-10 sm:px-6">
-      <div className="mx-auto grid max-w-6xl gap-8 md:grid-cols-2">
+    <footer className="px-[18px] pb-[calc(env(safe-area-inset-bottom)+1.75rem)] lg:px-10">
+      {/* guide .lp-foot: the rule is as wide as the content, not the screen */}
+      <div className="mx-auto grid max-w-[980px] gap-6 border-t border-border pt-7 md:grid-cols-2">
         <div className="flex items-start gap-3">
           <Image src="/cis-kmutnb-logo.png" alt="" width={76} height={54} className="h-12 w-auto object-contain" />
           <p className="text-sm">

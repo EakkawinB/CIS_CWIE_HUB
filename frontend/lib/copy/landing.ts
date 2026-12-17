@@ -20,7 +20,8 @@ const th = {
   },
   hero: {
     eyebrow: 'สหกิจศึกษา · คณะวิทยาศาสตร์ประยุกต์',
-    title: 'ทุกขั้นตอนสหกิจ อยู่ในที่เดียว',
+    // The title word by word: each inner list stays together on a line.
+    titleParts: [['ทุก', 'ขั้นตอน', 'สหกิจ'], ['อยู่', 'ใน', 'ที่', 'เดียว']],
     body: 'สมัครตำแหน่ง ส่งเอกสาร เขียน diary และติดตามการสอบ สำหรับนักศึกษา อาจารย์ พี่เลี้ยง และเจ้าหน้าที่ภาควิชา',
     rotatingLead: 'ที่เดียวสำหรับ',
     words: ['สมัครตำแหน่ง', 'ส่งเอกสาร', 'เขียน Diary', 'ติดตามผลสอบ'],
@@ -148,7 +149,8 @@ const en: typeof th = {
   },
   hero: {
     eyebrow: 'Cooperative education · Faculty of Applied Science',
-    title: 'Every co-op step in one place',
+    // The title word by word: each inner list stays together on a line.
+    titleParts: [['Every'], ['co-op'], ['step'], ['in'], ['one'], ['place']],
     body: 'Apply for positions, submit documents, write your diary and track exams, for students, advisors, mentors and department staff',
     rotatingLead: 'One place for',
     words: ['applying', 'documents', 'your diary', 'exam results'],
