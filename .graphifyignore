@@ -1,0 +1,5 @@
+# The graph covers application code only: backend/ and frontend/.
+/skills/
+/docs/
+/README.md
+/docker-compose.yml

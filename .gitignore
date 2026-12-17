@@ -207,6 +207,7 @@ backend/backups/
 # ============================
 docs/ui-guide.html
 docs/ui-feedback.html
+graphify-out/
 test-results/
 playwright-report/
 .claude/
