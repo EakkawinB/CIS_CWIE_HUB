@@ -28,6 +28,10 @@ class CwieSetting(Base):
             "min_earned_credits >= 0",
             name="ck_cwie_settings_min_earned_credits",
         ),
+        CheckConstraint(
+            "max_earned_credits >= 0",
+            name="ck_cwie_settings_max_earned_credits",
+        ),
         UniqueConstraint(
             "academic_year_id",
             name="uq_cwie_settings_academic_year_id",
@@ -51,6 +55,7 @@ class CwieSetting(Base):
     )
     min_gpax = Column(Numeric(3, 2), nullable=True)
     min_earned_credits = Column(Integer, nullable=True)
+    max_earned_credits = Column(Integer, nullable=True)
     updated_by = Column(
         UUID(as_uuid=True),
         ForeignKey(

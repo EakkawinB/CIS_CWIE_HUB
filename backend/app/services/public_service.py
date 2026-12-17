@@ -113,6 +113,7 @@ def _eligibility(db: Session) -> PublicEligibility:
     return PublicEligibility(
         min_gpax=None if row is None or row.min_gpax is None else float(row.min_gpax),
         min_earned_credits=None if row is None else row.min_earned_credits,
+        max_earned_credits=None if row is None else row.max_earned_credits,
     )
 
 

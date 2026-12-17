@@ -24,6 +24,7 @@ class PublicEligibility(BaseModel):
     # float, not Decimal: Decimal would reach the browser as a string.
     min_gpax: float | None
     min_earned_credits: int | None
+    max_earned_credits: int | None
 
 
 class LandingResponse(BaseModel):

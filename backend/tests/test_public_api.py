@@ -192,12 +192,12 @@ class PublicApiTests(unittest.TestCase):
         now = self._year(2569, True)
         self.add(
             CwieSetting(cwie_setting_id=uuid4(), academic_year_id=old, min_gpax=Decimal("3.00"), min_earned_credits=10),
-            CwieSetting(cwie_setting_id=uuid4(), academic_year_id=now, min_gpax=Decimal("2.25")),
+            CwieSetting(cwie_setting_id=uuid4(), academic_year_id=now, min_gpax=Decimal("2.25"), max_earned_credits=110),
         )
 
         eligibility = self.landing()["eligibility"]
 
-        self.assertEqual(eligibility, {"min_gpax": 2.25, "min_earned_credits": None})
+        self.assertEqual(eligibility, {"min_gpax": 2.25, "min_earned_credits": None, "max_earned_credits": 110})
         self.assertIsInstance(eligibility["min_gpax"], float)
 
     def test_eligibility_null_when_no_row(self):
@@ -205,7 +205,7 @@ class PublicApiTests(unittest.TestCase):
 
         self.assertEqual(
             self.landing()["eligibility"],
-            {"min_gpax": None, "min_earned_credits": None},
+            {"min_gpax": None, "min_earned_credits": None, "max_earned_credits": None},
         )
 
     # -- shape -----------------------------------------------------------
