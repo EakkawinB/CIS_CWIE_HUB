@@ -31,7 +31,7 @@ export function StudentDashboardOverview({ profile, documents, resume, advisor, 
   const meta = [
     profile.student_id || (isThai ? 'ไม่มีรหัสนักศึกษา' : 'No student ID'),
     profile.major || (isThai ? 'ไม่ระบุสาขา' : 'Major not specified'),
-    profile.gpax !== null ? `GPAX ${profile.gpax}` : null,
+    profile.gpax != null ? `GPAX ${profile.gpax}` : null,
   ].filter(Boolean)
   const readinessTargets: (StudentTab | null)[] = ['profile', 'documents', null]
 

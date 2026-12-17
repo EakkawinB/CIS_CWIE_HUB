@@ -115,7 +115,7 @@ export function StudentProfileModule({
               icon: BadgeCheck,
               label: 'GPAX',
               value:
-                profile.gpax !== null
+                profile.gpax != null
                   ? String(profile.gpax)
                   : isThai
                     ? 'ไม่ระบุ'
