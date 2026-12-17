@@ -81,7 +81,8 @@ class SsoCallbackTests(Base2b):
 
     def _callback(self):
         with (
-            patch.object(sso_router, "_consume_state", new=AsyncMock(return_value={"verifier": "v", "nonce": "n"})),
+            patch.object(sso_router, "_consume_state", new=AsyncMock(return_value={
+                "verifier": "v", "nonce": "n", "browser": sso_router._digest("this-browser")})),
             patch.object(sso_service, "verify_id_token", return_value={"sub": "x"}),
             patch.object(sso_service, "missing_configuration", return_value=[]),
             patch.object(sso_service, "exchange_code_for_token", return_value={"access_token": "sso", "id_token": "tok"}),
@@ -92,7 +93,7 @@ class SsoCallbackTests(Base2b):
             return self.client.get(
                 "/auth/sso/callback",
                 params={"code": "c", "state": "s"},
-                headers={"User-Agent": "sso-test"},
+                headers={"User-Agent": "sso-test", "Cookie": f"{sso_router.STATE_COOKIE_NAME}=this-browser"},
             )
 
     def test_callback_starts_a_session_and_sets_the_cookies(self):
@@ -114,7 +115,9 @@ class SsoCallbackTests(Base2b):
         res = self._callback()
         self.assertEqual(res.status_code, 302)
         self.assertIn("error=", res.headers["location"])
-        self.assertNotIn("set-cookie", {k.lower() for k in res.headers})
+        cookies = " ".join(res.headers.get_list("set-cookie"))
+        self.assertNotIn(settings.SESSION_COOKIE_NAME + "=", cookies)
+        self.assertNotIn(settings.CSRF_COOKIE_NAME + "=", cookies)
 
 
 class ForceLogoutTests(Base2b):

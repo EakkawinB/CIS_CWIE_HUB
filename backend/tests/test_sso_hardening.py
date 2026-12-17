@@ -228,7 +228,7 @@ class CallbackBase(Base2b):
         p.start()
         self.addCleanup(p.stop)
         self.app.include_router(sso_router.router)
-        self.client = TestClient(self.app, follow_redirects=False)
+        self.client = TestClient(self.app, base_url="https://testserver", follow_redirects=False)
         p = patch.object(auth_router, "_profile_for_role", side_effect=lambda db, role, user: SimpleNamespace(
             id=1, student_id="6500000001", mentor_id="mentor-1"))
         p.start()
@@ -299,6 +299,41 @@ class CallbackFlowTests(CallbackBase):
         db = self.Session()
         self.assertEqual(db.query(User).filter(User.user_id == USER_ID).one().sso_person_key, "PK-1")
         db.close()
+
+    def state_cookie(self, res):
+        return next(c for c in res.headers.get_list("set-cookie") if c.startswith("cwie_sso_state="))
+
+    def assert_refused_without_exchanging(self, state, nonce):
+        res, captured = self.finish(state, nonce, self.info())
+        self.assertEqual(self.error_of(res), "invalid_state")
+        self.assertEqual(captured, {})
+        self.assertNotIn(settings.SESSION_COOKIE_NAME + "=", " ".join(res.headers.get_list("set-cookie")))
+
+    def test_authorize_binds_the_flow_to_this_browser(self):
+        with patch.object(settings, "COOKIE_SAMESITE", "strict"):
+            res = self.client.get("/auth/sso/authorize")
+        cookie = self.state_cookie(res).lower()
+        # Lax whatever the session cookies use: the provider's redirect back is cross-site.
+        for part in ("httponly", "secure", "samesite=lax", "path=/auth/sso", "max-age=600"):
+            self.assertIn(part, cookie)
+
+    def test_a_callback_opened_in_another_browser_is_refused(self):
+        state, nonce, _ = self.start()
+        self.client.cookies.clear()
+        self.assert_refused_without_exchanging(state, nonce)
+
+    def test_a_callback_from_another_flow_is_refused(self):
+        state, nonce, _ = self.start()
+        self.start()  # this browser now holds the cookie of its own flow
+        self.assert_refused_without_exchanging(state, nonce)
+
+    def test_the_browser_cookie_is_cleared_when_the_flow_ends(self):
+        state, nonce, _ = self.start()
+        done, _ = self.finish(state, nonce, self.info())
+        self.assertIn("max-age=0", self.state_cookie(done).lower())
+        state, nonce, _ = self.start()
+        failed, _ = self.finish(state, nonce, self.info(), token_response={"access_token": "a"})
+        self.assertIn("max-age=0", self.state_cookie(failed).lower())
 
     def test_the_state_works_only_once(self):
         state, nonce, _ = self.start()

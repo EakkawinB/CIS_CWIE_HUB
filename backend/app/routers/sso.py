@@ -10,11 +10,13 @@ from ``public.users`` on the server (never from the request), so an SSO sign in
 grants exactly the same access as an OTP sign in for the same account.
 """
 
+import hashlib
+import hmac
 import json
 import urllib.parse
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse
 from redis.exceptions import RedisError
@@ -44,6 +46,9 @@ router = APIRouter(
 STATE_TTL_SECONDS = 600
 FRONTEND_FALLBACK_URL = "http://localhost:3000"
 CALLBACK_PATH = "/login/sso"
+# Ties a flow to the browser that started it. Without it anyone could run a sign-in up to
+# the provider's redirect and have another person's browser finish it (login CSRF).
+STATE_COOKIE_NAME = "cwie_sso_state"
 
 # OAuth error codes from the provider mapped onto the codes the frontend knows.
 PROVIDER_ERROR_CODES = {
@@ -63,14 +68,30 @@ def _state_key(state: str) -> str:
     return f"sso:state:{state}"
 
 
-async def _store_state(state: str, verifier: str, nonce: str) -> None:
+def _digest(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def _state_cookie_args() -> Dict[str, Any]:
+    return {
+        "path": "/auth/sso",
+        "domain": settings.COOKIE_DOMAIN,
+        "secure": settings.COOKIE_SECURE,
+        # Not COOKIE_SAMESITE: the provider's redirect back is a cross-site top-level GET,
+        # which a Strict cookie does not travel with.
+        "samesite": "lax",
+        "httponly": True,
+    }
+
+
+async def _store_state(state: str, verifier: str, nonce: str, browser: str) -> None:
     redis = await get_redis()
     if redis is None:
         raise RedisError("redis is not connected")
     await redis.setex(
         _state_key(state),
         STATE_TTL_SECONDS,
-        json.dumps({"verifier": verifier, "nonce": nonce}),
+        json.dumps({"verifier": verifier, "nonce": nonce, "browser": _digest(browser)}),
     )
 
 
@@ -88,7 +109,7 @@ async def _consume_state(state: Optional[str]) -> Optional[Dict[str, str]]:
         record = json.loads(raw)
     except ValueError:
         return None
-    if not isinstance(record, dict) or not record.get("verifier") or not record.get("nonce"):
+    if not isinstance(record, dict) or not all(record.get(k) for k in ("verifier", "nonce", "browser")):
         return None
     return record
 
@@ -163,12 +184,13 @@ def sso_status() -> Dict[str, Any]:
 
 
 @router.get("/authorize")
-async def sso_authorize() -> Dict[str, Any]:
+async def sso_authorize(response: Response) -> Dict[str, Any]:
     """
     Return the KMUTNB ICIT SSO URL the browser must navigate to.
 
     Each call makes a fresh ``state``, ``nonce`` and PKCE verifier; the
     verifier never leaves the server (it is kept in Redis for 10 minutes).
+    A cookie marks this browser, and only it can finish the sign-in.
     A 503 with a stable ``detail`` value is returned while the client
     id/secret are not configured, so the login card can explain the situation
     instead of spinning forever.
@@ -189,14 +211,18 @@ async def sso_authorize() -> Dict[str, Any]:
     state = sso_service.new_state()
     nonce = sso_service.new_nonce()
     verifier = sso_service.new_code_verifier()
+    browser = sso_service.new_state()
     try:
-        await _store_state(state, verifier, nonce)
+        await _store_state(state, verifier, nonce, browser)
     except RedisError:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=session_service.AUTH_UNAVAILABLE_MESSAGE,
         ) from None
 
+    response.set_cookie(
+        STATE_COOKIE_NAME, browser, max_age=STATE_TTL_SECONDS, **_state_cookie_args()
+    )
     return {
         "enabled": True,
         "authorization_url": sso_service.authorization_url(
@@ -235,9 +261,21 @@ async def sso_callback(
         record = await _consume_state(state)
     except RedisError:
         return _redirect_with_error("sso_unavailable")
-    if record is None:
+    sent = request.cookies.get(STATE_COOKIE_NAME)
+    if record is None or not sent or not hmac.compare_digest(_digest(sent), str(record["browser"])):
         return _redirect_with_error("invalid_state")
 
+    # This browser's flow ends here, however it ends. A refused callback above leaves the
+    # cookie alone: it may belong to a flow still open in another tab.
+    response = await _finish_sign_in(request, db, code, record)
+    response.delete_cookie(STATE_COOKIE_NAME, **_state_cookie_args())
+    return response
+
+
+async def _finish_sign_in(
+    request: Request, db: Session, code: str, record: Dict[str, str]
+) -> RedirectResponse:
+    """Exchange the code of a checked callback and start the session."""
     try:
         # Blocking HTTP calls: keep them off the event loop.
         token_response = await run_in_threadpool(

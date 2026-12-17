@@ -60,3 +60,12 @@ test('a 401 on the sign-in check itself is not an expiry', async ({ page }) => {
 
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+test('the SSO button asks the API with cookies, so the sign-in stays tied to this browser', async ({ page }) => {
+  await stubApi(page, { '/auth/sso/authorize': { enabled: true, authorization_url: 'http://localhost:3100/?sso-started' } })
+  await page.context().addCookies([{ name: 'probe', value: '1', domain: 'localhost', path: '/' }])
+  await page.goto('/login')
+  const asked = page.waitForRequest(/\/auth\/sso\/authorize/)
+  await page.getByRole('button', { name: /ICIT Account/ }).click()
+  expect((await (await asked).allHeaders()).cookie).toContain('probe=1')
+})

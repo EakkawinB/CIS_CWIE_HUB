@@ -215,7 +215,8 @@ class SsoRoleChoiceTests(RolesBase):
         run(session_service.revoke_session(db, old.jti))
         db.close()
         with (
-            patch.object(sso_router, "_consume_state", new=AsyncMock(return_value={"verifier": "v", "nonce": "n"})),
+            patch.object(sso_router, "_consume_state", new=AsyncMock(return_value={
+                "verifier": "v", "nonce": "n", "browser": sso_router._digest("this-browser")})),
             patch.object(sso_service, "verify_id_token", return_value={"sub": "x"}),
             patch.object(sso_service, "missing_configuration", return_value=[]),
             patch.object(sso_service, "exchange_code_for_token", return_value={"access_token": "sso", "id_token": "tok"}),
@@ -223,7 +224,8 @@ class SsoRoleChoiceTests(RolesBase):
             patch.object(sso_service, "candidate_emails", return_value=[MULTI_EMAIL]),
             patch.object(sso_router, "_lookup_role", return_value=("staff", "staff-profile-1")),
         ):
-            res = self.client.get("/auth/sso/callback", params={"code": "c", "state": "s"})
+            res = self.client.get("/auth/sso/callback", params={"code": "c", "state": "s"},
+                                  headers={"Cookie": f"{sso_router.STATE_COOKIE_NAME}=this-browser"})
         from urllib.parse import parse_qs
         fragment = parse_qs(res.headers["location"].split("#", 1)[1])
         self.assertEqual(fragment["role"], ["advisor"])

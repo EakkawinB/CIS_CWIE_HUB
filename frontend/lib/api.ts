@@ -256,6 +256,8 @@ export const ssoApi = {
     try {
       const response = await fetch(`${API_BASE_URL}/auth/sso/authorize`, {
         method: 'GET',
+        // Keeps the cookie that ties the sign-in to this browser.
+        credentials: 'include',
         headers: { Accept: 'application/json' },
         signal: controller.signal,
       })
