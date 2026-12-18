@@ -24,6 +24,7 @@ import {
   StaffPanel,
   StaffPanelTitle,
 } from './staff-module-primitives'
+import { StaffRegistrationQueue } from './staff-registration-queue'
 import type { StaffWorkspaceData } from './staff-types'
 
 const formatInternshipStatus = createEnumFormatter('internshipStatus')
@@ -42,6 +43,8 @@ export function StaffStudentsModule({ data }: { data: StaffWorkspaceData }) {
 
   return (
     <div id="staff-students-module" className="space-y-6">
+      <StaffRegistrationQueue />
+
       <StaffModuleHeader
         title={isThai ? 'นักศึกษา CWIE' : 'CWIE Students'}
         description={isThai ? 'แสดงนักศึกษาที่มีสถานะฝึกงานและพร้อมรับการมอบหมายที่ปรึกษา' : 'Shows students with placement records who are eligible for advisor assignment.'}

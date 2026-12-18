@@ -309,6 +309,11 @@ class CallbackFlowTests(CallbackBase):
         self.assertEqual(captured, {})
         self.assertNotIn(settings.SESSION_COOKIE_NAME + "=", " ".join(res.headers.get_list("set-cookie")))
 
+    def test_the_state_cookie_reaches_an_api_on_another_site(self):
+        with patch.object(settings, "COOKIE_SAMESITE", "none"):
+            res = self.client.get("/auth/sso/authorize")
+        self.assertIn("samesite=none", self.state_cookie(res).lower())
+
     def test_authorize_binds_the_flow_to_this_browser(self):
         with patch.object(settings, "COOKIE_SAMESITE", "strict"):
             res = self.client.get("/auth/sso/authorize")

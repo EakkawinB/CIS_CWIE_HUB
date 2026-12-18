@@ -230,3 +230,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await check()
   })
 }
+
+// Night, 2026-12-17: sign-in and register have the landing page's light under the mouse.
+for (const path of ['/login', '/login?mode=register']) {
+  test(`the light follows the mouse on ${path}`, async ({ page }) => {
+    await stubApi(page)
+    await page.goto(path)
+    const spot = page.locator('.landing-spot')
+    await expect(spot).toHaveCSS('opacity', '0')
+    await expect(async () => {
+      await page.mouse.move(200, 300)
+      await page.mouse.move(240, 320)
+      await expect(spot).toHaveAttribute('data-hot', 'true', { timeout: 500 })
+    }).toPass()
+    await expect.poll(async () => {
+      const box = (await spot.boundingBox())!
+      return Math.abs(box.x + box.width / 2 - 240) + Math.abs(box.y + box.height / 2 - 320)
+    }).toBeLessThan(3)
+  })
+}

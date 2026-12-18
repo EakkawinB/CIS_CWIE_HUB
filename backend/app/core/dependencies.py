@@ -8,6 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
+from app.core import eligibility
 from app.core.rbac import normalize_role, role_has_permission
 from app.core.security import verify_token
 from app.database import get_db
@@ -109,7 +110,19 @@ async def _verified_payload(
     return payload
 
 
+def _require_approved_student(db: Session, payload: Dict[str, Any], route: str) -> None:
+    """R3: until approved, a student reaches registration and profile only."""
+    if normalize_role(payload.get("role")) != "student" or route in eligibility.OPEN_ROUTES:
+        return
+    if eligibility.student_eligibility(db, payload.get("email")) != "approved":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=eligibility.NOT_APPROVED_DETAIL,
+        )
+
+
 def get_current_user(
+    request: Request,
     payload: Dict[str, Any] = Depends(_verified_payload),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
@@ -128,6 +141,7 @@ def get_current_user(
         503 ถ้า Redis ใช้ไม่ได้
     """
     _require_active_account(db, payload)
+    _require_approved_student(db, payload, getattr(request.scope.get("route"), "path", ""))
     return payload
 
 

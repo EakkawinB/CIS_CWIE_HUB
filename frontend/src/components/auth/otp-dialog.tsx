@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react'
-import { Lock, Mail, TimerOff, X } from 'lucide-react'
+import { Clock, Lock, Mail, TimerOff, X } from 'lucide-react'
 import { BlockingPopup } from '@/components/feedback/blocking-popup'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { toast } from '@/components/ui/toast'
 import { ApiError, authApi } from '@/lib/api'
+import { getTranslation } from '@/lib/translations'
 import { translateError } from '@/lib/auth-errors'
 import { authCopy } from '@/lib/copy/auth'
 import { useLanguage } from '@/lib/language-context'
@@ -66,6 +67,8 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
   const [error, setError] = useState<string | null>(null)
   const [shaking, setShaking] = useState(false)
   const [verifying, setVerifying] = useState(false)
+  // R23 item 23: the code was right, but the registration is still waiting.
+  const [waiting, setWaiting] = useState(false)
   const [resending, setResending] = useState(false)
   const [requests, setRequests] = useState<RequestsLeft | null>(initialRequests)
   const [tries, setTries] = useState<RequestsLeft | null>(null)
@@ -91,7 +94,7 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
   const lockLeft = lockedUntil === null ? 0 : Math.max(0, Math.ceil((lockedUntil - now) / 1000))
   const requestsLockLeft = requestsLockedUntil === null ? 0 : Math.max(0, Math.ceil((requestsLockedUntil - now) / 1000))
   const complete = digits.every(Boolean)
-  const view = lockLeft > 0 ? 'locked' : expiresLeft === 0 ? 'expired' : 'entry'
+  const view = waiting ? 'waiting' : lockLeft > 0 ? 'locked' : expiresLeft === 0 ? 'expired' : 'entry'
 
   const restart = () => {
     setDigits(EMPTY)
@@ -138,6 +141,10 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
     } catch (failure) {
       setVerifying(false)
       const key = failure instanceof ApiError ? failure.message : ''
+      if (key === 'login.errors.registrationPending') {
+        setWaiting(true)
+        return
+      }
       if (failure instanceof ApiError && key === 'login.errors.otpLocked') {
         const seconds = failure.retryAfterSeconds ?? policy?.lock_seconds
         if (seconds) {
@@ -196,6 +203,16 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
         <DialogClose aria-label={t.close} className="absolute right-2 top-2 grid size-11 place-items-center rounded-lg hover:bg-muted">
           <X className="size-4" aria-hidden />
         </DialogClose>
+
+        {view === 'waiting' && (
+          // The code is used up, so there is nothing left to type: only the message.
+          <div className="flex flex-col items-center gap-3 px-6 pt-4 text-center">
+            <span aria-hidden className="grid size-11 place-items-center rounded-full bg-warning-bg text-warning">
+              <Clock className="size-5" strokeWidth={1.75} />
+            </span>
+            <DialogTitle className="text-base font-semibold">{getTranslation(language).login.errors.registrationPending}</DialogTitle>
+          </div>
+        )}
 
         {view === 'entry' && (
           <div className="space-y-3">

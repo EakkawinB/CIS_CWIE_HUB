@@ -1,28 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import {
-  BarChart3,
-  Building2,
-  ClipboardCheck,
-  FileText,
-  GraduationCap,
-  LayoutDashboard,
-  Settings,
-  UserCog,
-  UserRound,
-  Users,
-  type LucideIcon,
-} from 'lucide-react'
 
 import {
   DashboardError,
   DashboardSkeleton,
 } from '@/components/dashboard/dashboard-primitives'
-import {
-  DashboardShell,
-  type DashboardNavigationItem,
-} from '@/components/dashboard/dashboard-shell'
+import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { navigationByRole } from '@/components/dashboard/navigation'
 import { useLanguage } from '@/lib/language-context'
 import {
   getActiveAdvisors,
@@ -52,87 +37,7 @@ import {
 } from './staff/staff-operations-modules'
 import { StaffProfileModule } from './staff/staff-profile-module'
 import { StaffUserManagementModule } from './staff/staff-user-management-module'
-import type { StaffTab, StaffWorkspaceData } from './staff/staff-types'
-
-type StaffNavigationItem = DashboardNavigationItem & {
-  tab: StaffTab
-  icon: LucideIcon
-}
-
-const staffNavigation: StaffNavigationItem[] = [
-  {
-    id: 'dashboard',
-    tab: 'dashboard',
-    label: { en: 'Dashboard', th: 'ภาพรวม' },
-    icon: LayoutDashboard,
-  },
-  {
-    id: 'students',
-    tab: 'students',
-    label: { en: 'Students', th: 'นักศึกษา' },
-    icon: Users,
-  },
-  {
-    id: 'companies',
-    tab: 'companies',
-    label: { en: 'Companies', th: 'บริษัทและตำแหน่ง' },
-    icon: Building2,
-  },
-  {
-    id: 'mentors',
-    tab: 'mentors',
-    label: { en: 'Mentors', th: 'พี่เลี้ยง' },
-    icon: UserRound,
-  },
-  {
-    id: 'advisors',
-    tab: 'advisors',
-    label: { en: 'Advisors', th: 'อาจารย์ที่ปรึกษา' },
-    icon: GraduationCap,
-  },
-  {
-    id: 'documents',
-    tab: 'documents',
-    label: { en: 'Documents', th: 'เอกสาร' },
-    icon: FileText,
-  },
-  {
-    id: 'examination',
-    tab: 'examination',
-    label: { en: 'Examination', th: 'การสอบ' },
-    icon: ClipboardCheck,
-  },
-  {
-    id: 'evaluation',
-    tab: 'evaluation',
-    label: { en: 'Evaluation', th: 'การประเมิน' },
-    icon: ClipboardCheck,
-  },
-  {
-    id: 'reports',
-    tab: 'reports',
-    label: { en: 'Reports', th: 'รายงาน' },
-    icon: BarChart3,
-  },
-  {
-    id: 'user-management',
-    tab: 'user-management',
-    label: { en: 'User management', th: 'จัดการผู้ใช้และคำขอ' },
-    icon: UserCog,
-  },
-  {
-    id: 'settings',
-    tab: 'settings',
-    label: { en: 'Settings', th: 'ตั้งค่าระบบ' },
-    icon: Settings,
-  },
-  {
-    id: 'profile',
-    tab: 'profile',
-    label: { en: 'Profile', th: 'ข้อมูลส่วนตัว' },
-    icon: UserRound,
-  },
-]
+import { SHOW_LEGACY_REGISTRATION_QUEUE, type StaffTab, type StaffWorkspaceData } from './staff/staff-types'
 
 async function capture<T>(
   key: string,
@@ -188,7 +93,11 @@ export function StaffDashboardView() {
       capture('eligible students', getEligibleAdvisorStudents(), language),
       capture('placed students', getEligibleAdvisorStudents(true), language),
       capture('applications', getStaffApplications(1, 100), language),
-      capture('registration requests', getRegistrationRequests('pending'), language),
+      capture(
+        'registration requests',
+        SHOW_LEGACY_REGISTRATION_QUEUE ? getRegistrationRequests('pending') : Promise.resolve([]),
+        language
+      ),
       capture('companies', getAllCompanies(), language),
       capture('positions', getAllPositions(), language),
       capture('identity', getCurrentAuthMe(), language),
@@ -230,15 +139,6 @@ export function StaffDashboardView() {
     void loadDashboard()
   }, [loadDashboard])
 
-  const currentNavigationItem =
-    staffNavigation.find((item) => item.tab === activeTab) ?? staffNavigation[0]
-  const headerTitle = currentNavigationItem.label[language]
-  const navigation: DashboardNavigationItem[] = staffNavigation
-
-  const handleItemChange = (id: string) => {
-    const nextItem = staffNavigation.find((item) => item.id === id)
-    if (nextItem) setActiveTab(nextItem.tab)
-  }
 
   let content: React.ReactNode
   if (loading && !data) {
@@ -311,12 +211,10 @@ export function StaffDashboardView() {
   return (
     <DashboardShell
       role="staff"
-      navigation={navigation}
+      navigation={navigationByRole.staff}
       activeItemId={activeTab}
-      onItemChange={handleItemChange}
-      headerTitle={headerTitle}
+      onItemChange={(id) => setActiveTab(id as StaffTab)}
       headerMeta={data?.authEmail}
-      brandCaption={isThai ? 'ศูนย์ควบคุมเจ้าหน้าที่' : 'Staff Control Center'}
     >
       {content}
     </DashboardShell>

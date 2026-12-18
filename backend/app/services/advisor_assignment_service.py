@@ -12,6 +12,7 @@ from app.models.position import Position
 from app.models.staff import Staff
 from app.models.student import Student
 from app.models.user import User
+from app.services.role_service import holds_role, roles_for_user
 from app.core.academic_year import current_academic_year
 from app.core.identity import (
     get_advisor_for_user as resolve_advisor_for_user,
@@ -140,7 +141,7 @@ def list_active_advisors(
     advisors = (
         db.query(Advisor)
         .join(Advisor.user)
-        .filter(User.role == "advisor", User.is_active.is_(True))
+        .filter(holds_role("advisor"), User.is_active.is_(True))
         .order_by(Advisor.first_name, Advisor.last_name)
         .all()
     )
@@ -234,7 +235,7 @@ def create_assignment(
     if advisor is None:
         db.rollback()
         raise HTTPException(status_code=404, detail="Advisor not found")
-    if advisor.user.role != "advisor" or not advisor.user.is_active:
+    if "advisor" not in roles_for_user(db, advisor.user) or not advisor.user.is_active:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,

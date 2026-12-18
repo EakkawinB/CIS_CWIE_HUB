@@ -1,26 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import {
-  BookOpen,
-  BriefcaseBusiness,
-  Calendar,
-  Clock,
-  FileText,
-  LayoutDashboard,
-  Megaphone,
-  UserRound,
-  UserRoundCheck,
-} from 'lucide-react'
 
 import {
   DashboardError,
   DashboardSkeleton,
 } from '@/components/dashboard/dashboard-primitives'
-import {
-  DashboardShell,
-  type DashboardNavigationItem,
-} from '@/components/dashboard/dashboard-shell'
+import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { navigationByRole } from '@/components/dashboard/navigation'
 import { useLanguage } from '@/lib/language-context'
 import {
   browseCompanies,
@@ -50,67 +37,6 @@ import { StudentMatchingModule } from './student/student-matching-module'
 import { StudentProfileModule } from './student/student-profile-module'
 import { StudentTimesheetsModule } from './student/student-timesheets-module'
 import type { StudentTab } from './student/student-types'
-
-type StudentNavigationItem = DashboardNavigationItem & {
-  tab: StudentTab
-}
-
-const studentNavigation: StudentNavigationItem[] = [
-  {
-    id: 'dashboard',
-    tab: 'dashboard',
-    label: { en: 'Dashboard', th: 'ภาพรวม' },
-    icon: LayoutDashboard,
-  },
-  {
-    id: 'documents',
-    tab: 'documents',
-    label: { en: 'Documents', th: 'เอกสาร' },
-    icon: FileText,
-  },
-  {
-    id: 'announcements',
-    tab: 'announcements',
-    label: { en: 'Announcements', th: 'ประกาศ' },
-    icon: Megaphone,
-  },
-  {
-    id: 'matching',
-    tab: 'matching',
-    label: { en: 'Matching status', th: 'สถานะการจับคู่' },
-    icon: UserRoundCheck,
-  },
-  {
-    id: 'timesheets',
-    tab: 'timesheets',
-    label: { en: 'Timesheets', th: 'ใบลงเวลา' },
-    icon: Clock,
-  },
-  {
-    id: 'diaries',
-    tab: 'diaries',
-    label: { en: 'Weekly diaries', th: 'บันทึกประจำสัปดาห์' },
-    icon: BookOpen,
-  },
-  {
-    id: 'examination',
-    tab: 'examination',
-    label: { en: 'Examination', th: 'การสอบ' },
-    icon: Calendar,
-  },
-  {
-    id: 'companies',
-    tab: 'companies',
-    label: { en: 'Companies', th: 'บริษัทและตำแหน่ง' },
-    icon: BriefcaseBusiness,
-  },
-  {
-    id: 'profile',
-    tab: 'profile',
-    label: { en: 'Profile', th: 'ข้อมูลส่วนตัว' },
-    icon: UserRound,
-  },
-]
 
 type StudentDashboardData = {
   profile: StudentProfileResponseDto
@@ -201,15 +127,6 @@ export function StudentDashboardView() {
     void loadTimesheets()
   }, [loadDashboard, loadTimesheets])
 
-  const currentNavigationItem =
-    studentNavigation.find((item) => item.tab === activeTab) ?? studentNavigation[0]
-  const headerTitle = currentNavigationItem.label[language]
-  const navigation: DashboardNavigationItem[] = studentNavigation
-
-  const handleItemChange = (id: string) => {
-    const nextItem = studentNavigation.find((item) => item.id === id)
-    if (nextItem) setActiveTab(nextItem.tab)
-  }
 
   let content: React.ReactNode
   if (loading) {
@@ -290,12 +207,10 @@ export function StudentDashboardView() {
   return (
     <DashboardShell
       role="student"
-      navigation={navigation}
+      navigation={navigationByRole.student}
       activeItemId={activeTab}
-      onItemChange={handleItemChange}
-      headerTitle={headerTitle}
+      onItemChange={(id) => setActiveTab(id as StudentTab)}
       headerMeta={data?.authEmail}
-      brandCaption={isThai ? 'พื้นที่นักศึกษา' : 'Student Workspace'}
     >
       {content}
     </DashboardShell>

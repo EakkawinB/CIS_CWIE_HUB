@@ -22,6 +22,7 @@ fake_database = types.ModuleType("app.database")
 fake_database.Base = declarative_base()
 sys.modules.setdefault("app.database", fake_database)
 
+from app.models.user_role import UserRole
 from app.models.advisor import Advisor
 from app.models.advisor_assignment import AdvisorStudentAssignment
 from app.models.student import Student
@@ -124,6 +125,8 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
                 return assignment_query
             if first_entity is Advisor:
                 return advisor_query
+            if first_entity is UserRole.role:
+                return QueryStub(rows=[])  # no user_roles rows: users.role decides
             raise AssertionError(f"Unexpected query entity: {first_entity}")
 
         db.query.side_effect = query

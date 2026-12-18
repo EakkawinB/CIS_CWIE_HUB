@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { MotionConfig } from 'motion/react'
 import { ArrowLeft, Moon, Sun } from 'lucide-react'
 import { AuthCard } from '@/components/auth/auth-card'
+import { CursorLight } from '@/components/landing/pointer-effects'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { ThemeProvider, useTheme } from '@/components/theme-provider'
 import { authCopy } from '@/lib/copy/auth'
@@ -36,7 +37,10 @@ export default function LoginPage() {
     <ThemeProvider>
       <MotionConfig reducedMotion="user">
         <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
-          <div aria-hidden className="landing-bg" />
+          <div aria-hidden className="landing-bg">
+            {/* The landing page's light that follows the mouse (Night, 2026-12-17). */}
+            <CursorLight />
+          </div>
           <TopBar />
           <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-6">
             <div className="flex items-center gap-3">

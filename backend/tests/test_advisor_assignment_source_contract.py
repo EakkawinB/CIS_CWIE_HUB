@@ -73,9 +73,10 @@ class AdvisorAssignmentSourceContractTests(unittest.TestCase):
         source = (
             BACKEND_ROOT / "app/services/advisor_assignment_service.py"
         ).read_text(encoding="utf-8")
-        self.assertIn('User.role == "advisor"', source)
+        # R12: the role comes from user_roles, so a second role counts too.
+        self.assertIn('holds_role("advisor")', source)
         self.assertIn("User.is_active.is_(True)", source)
-        self.assertIn('advisor.user.role != "advisor"', source)
+        self.assertIn('"advisor" not in roles_for_user(db, advisor.user)', source)
         self.assertIn("not advisor.user.is_active", source)
 
     def test_advisor_students_are_placed_current_year_and_active(self):

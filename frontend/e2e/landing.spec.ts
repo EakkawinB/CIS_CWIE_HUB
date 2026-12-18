@@ -299,12 +299,21 @@ test.describe('on a desktop', () => {
     await expect(card).toBeVisible()
 
     // The sign-in line must sit below every item, and no item may spill out of the card.
-    const frame = (await card.boundingBox())!
-    const items = await card.locator('li').evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()))
-    for (const item of items) expect(item.right).toBeLessThanOrEqual(frame.x + frame.width)
-    const lastBottom = Math.max(...items.map((item) => item.bottom))
-    const footer = (await card.getByText('เข้าด้วยรหัส OTP ทางอีเมล').boundingBox())!
-    expect(footer.y).toBeGreaterThanOrEqual(lastBottom)
+    // All boxes are read in one go: the card floats, so two separate reads can disagree.
+    const boxes = await card.evaluate((node) => {
+      const items = [...node.querySelectorAll('li')].map((item) => item.getBoundingClientRect())
+      const line = [...node.querySelectorAll('*')]
+        .filter((el) => el.textContent?.trim().startsWith('เข้าด้วยรหัส OTP ทางอีเมล'))
+        .pop()!
+      return {
+        frameRight: node.getBoundingClientRect().right,
+        itemRight: Math.max(...items.map((item) => item.right)),
+        lastBottom: Math.max(...items.map((item) => item.bottom)),
+        lineTop: line.getBoundingClientRect().top,
+      }
+    })
+    expect(boxes.itemRight).toBeLessThanOrEqual(boxes.frameRight)
+    expect(boxes.lineTop).toBeGreaterThanOrEqual(boxes.lastBottom)
   })
 
   test('lays the steps out in one row, and FAQ and the closing banner side by side', async ({ page }) => {

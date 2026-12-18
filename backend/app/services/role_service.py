@@ -15,6 +15,7 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy import and_, exists, or_
 from sqlalchemy.orm import Session
 
 from app.core.rbac import (
@@ -45,6 +46,15 @@ def validate_role_set(roles: Iterable[str]) -> None:
         raise ValueError(f"unknown role: {', '.join(sorted(unknown))}")
     if len(held) > 1 and held & STANDALONE_ROLES:
         raise ValueError("a student or mentor account can hold only one role")
+
+
+def holds_role(role: str):
+    """SQL condition on ``User``: the account holds this role (R12).
+
+    ``users.role`` only counts for an account that has no ``user_roles`` row.
+    """
+    own = exists().where(UserRole.user_id == User.user_id)
+    return or_(own.where(UserRole.role == role), and_(~own, User.role == role))
 
 
 def roles_for_user(db: Session, user: User) -> list[str]:

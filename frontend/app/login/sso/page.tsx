@@ -13,6 +13,7 @@ import { safeRedirect } from '@/lib/rbac'
 /** Maps backend error codes onto the translation keys under login.sso.errors. */
 const ERROR_KEYS: Record<string, string> = {
   no_account: 'noAccount',
+  registration_pending: 'registrationPending',
   access_denied: 'accessDenied',
   sso_not_configured: 'notConfigured',
   not_configured: 'notConfigured',

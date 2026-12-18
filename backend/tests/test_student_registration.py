@@ -4,7 +4,11 @@ Offline: in-memory SQLite, a fake Redis and a fake Storage.
 """
 
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
+
+from fastapi import HTTPException
+
+from app.config import settings
 
 from app.models.academic_year import AcademicYear
 from app.models.cwie_setting import CwieSetting
@@ -103,6 +107,24 @@ class RegistrationBase(Base2b):
 
 
 class OpenWindowTests(RegistrationBase):
+    def test_sending_the_form_signs_the_student_out(self):
+        """R23 item 23: a waiting student is not signed in."""
+        headers = self.auth()
+        response = self.post(headers=headers)
+        self.assertEqual(response.status_code, 201, response.text)
+        cleared = " ".join(response.headers.get_list("set-cookie"))
+        for name in (settings.SESSION_COOKIE_NAME, settings.CSRF_COOKIE_NAME):
+            self.assertIn(f'{name}=""', cleared)
+        self.assertEqual(self.get(headers=headers).status_code, 401)
+
+    def test_a_saved_form_is_not_reported_as_an_error_when_sign_out_fails(self):
+        failing = AsyncMock(side_effect=HTTPException(status_code=503))
+        with patch.object(router_module.session_service, "revoke_session", new=failing):
+            response = self.post()
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertIn(f'{settings.SESSION_COOKIE_NAME}=""', " ".join(response.headers.get_list("set-cookie")))
+        self.assertEqual(len(self.rows()), 1)
+
     def test_the_form_reads_the_roster_and_the_rules(self):
         body = self.get().json()
         self.assertEqual(body["eligibility_status"], "not_registered")

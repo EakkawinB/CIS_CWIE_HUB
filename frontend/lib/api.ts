@@ -27,6 +27,8 @@ export interface SessionUser {
   active_role: string
   roles: string[]
   profile_id: string | number
+  /** Students only: how their registration stands (R3). */
+  eligibility_status?: string | null
   permissions?: string[]
 }
 
@@ -154,7 +156,10 @@ async function request<T>(
       const sent = errorData.detail || errorData.message
       const reason = sent && typeof sent === 'object' && !Array.isArray(sent) ? sent : null
       const errorDetail = reason ? reason.message : sent
-      const errorKey = getErrorKey(response.status, errorDetail)
+      const errorKey =
+        reason?.code === 'registration_pending'
+          ? 'login.errors.registrationPending'
+          : getErrorKey(response.status, errorDetail)
 
       const retryAfter = Number(response.headers.get('Retry-After')) || undefined
       const attempts =
@@ -388,4 +393,45 @@ export interface MyRegistration {
 export const myRegistrationApi = {
   get: (): Promise<MyRegistration> => request('/me/registration', { method: 'GET' }),
   submit: (form: FormData): Promise<MyRegistration> => request('/me/registration', { method: 'POST', body: form }),
+}
+
+/** Department staff: the R3 review queue and the registration window. */
+export interface ReviewItem {
+  registration_id: string
+  student_code: string
+  first_name: string
+  last_name: string
+  gpax: number
+  earned_credits: number
+  auto_check_passed: boolean
+  checks: { rule: 'min_earned_credits' | 'min_gpax'; passed: boolean; value: number; limit: number }[]
+  submitted_at: string
+}
+
+export interface ReviewDecision {
+  status: 'approved' | 'rejected'
+  email_sent: boolean
+}
+
+export interface RegistrationWindowSetting {
+  year_be: number
+  /** Whole days in Asia/Bangkok, as YYYY-MM-DD; the closing day is included. */
+  opens_on: string | null
+  closes_on: string | null
+  is_open: boolean
+  thresholds_set: boolean
+}
+
+export const registrationReviewApi = {
+  list: (): Promise<{ items: ReviewItem[]; total: number }> =>
+    request('/staffs/student-registrations', { method: 'GET' }),
+  transcript: (id: string): Promise<{ url: string }> =>
+    request(`/staffs/student-registrations/${id}/transcript`, { method: 'GET' }),
+  approve: (id: string): Promise<ReviewDecision> =>
+    request(`/staffs/student-registrations/${id}/approve`, { method: 'POST' }),
+  reject: (id: string, reason: string): Promise<ReviewDecision> =>
+    request(`/staffs/student-registrations/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  window: (): Promise<RegistrationWindowSetting> => request('/staffs/registration-window', { method: 'GET' }),
+  saveWindow: (opens_on: string | null, closes_on: string | null): Promise<RegistrationWindowSetting> =>
+    request('/staffs/registration-window', { method: 'PUT', body: JSON.stringify({ opens_on, closes_on }) }),
 }

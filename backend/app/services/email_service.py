@@ -398,7 +398,8 @@ class EmailService:
 
             resend.api_key = self.api_key
 
-            response = resend.Emails.send({
+            # The client is blocking; a thread keeps other requests moving meanwhile.
+            response = await asyncio.to_thread(resend.Emails.send, {
                 "from": self.sender_email,
                 "to": [recipient_email],
                 "subject": subject,
@@ -461,6 +462,39 @@ class EmailService:
         return await self._deliver(
             recipient_email, subject, html_body, text_body, otp
         )
+
+    async def send_registration_decision(
+        self,
+        recipient_email: str,
+        name: str,
+        *,
+        approved: bool,
+        reason: str | None,
+    ) -> bool:
+        """Tell a student what staff decided about their registration (R11)."""
+        if approved:
+            subject = "คำขอลงทะเบียนสหกิจศึกษาได้รับการอนุมัติ - CIS CWIE Hub"
+            lines = [
+                f"สวัสดี {name}",
+                "คำขอลงทะเบียนสหกิจศึกษาของคุณได้รับการอนุมัติแล้ว",
+                "เข้าสู่ระบบด้วยอีเมลมหาวิทยาลัยเพื่อใช้งาน CIS CWIE Hub",
+            ]
+        else:
+            subject = "คำขอลงทะเบียนสหกิจศึกษาไม่ได้รับการอนุมัติ - CIS CWIE Hub"
+            lines = [
+                f"สวัสดี {name}",
+                "คำขอลงทะเบียนสหกิจศึกษาของคุณไม่ได้รับการอนุมัติ",
+                f"เหตุผล: {reason}",
+                "แก้ไขแล้วส่งใหม่ได้ระหว่างช่วงเปิดรับลงทะเบียน",
+            ]
+        text_body = "\n\n".join(lines)
+        # The name and the reason are typed text: never markup.
+        html_body = (
+            '<html><head><meta charset="UTF-8"></head><body>'
+            + "".join(f"<p>{html.escape(line)}</p>" for line in lines)
+            + "</body></html>"
+        )
+        return await self._deliver(recipient_email, subject, html_body, text_body)
 
     async def send_lockout_email(
         self, recipient_email: str, role: str

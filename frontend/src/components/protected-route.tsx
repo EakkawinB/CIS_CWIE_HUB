@@ -46,6 +46,10 @@ export function ProtectedRoute({
     allowedRoles === null
       ? isAuthenticated
       : role !== null && allowedRoles.includes(role)
+  // R3: a student who is not approved has no home page yet, only the registration form.
+  const mustRegister =
+    // null = on no roster, which the server refuses too; absent = the server did not say.
+    allowedRoles !== null && allowed && role === 'student' && user?.eligibility !== undefined && user.eligibility !== 'approved'
 
   useEffect(() => {
     if (isLoading) return
@@ -57,14 +61,16 @@ export function ProtectedRoute({
 
     if (!allowed) {
       router.push(`/unauthorized?from=${encodeURIComponent(pathname)}`)
+    } else if (mustRegister) {
+      router.replace('/login?mode=register')
     }
-  }, [isLoading, isAuthenticated, allowed, router, pathname])
+  }, [isLoading, isAuthenticated, allowed, mustRegister, router, pathname])
 
   if (isLoading) {
     return <BrandLoader step={t.authBoundary.loading} />
   }
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated || mustRegister) {
     return (
       <div className="min-h-screen bg-surface text-foreground" role="status" aria-live="polite">
         <div className="flex min-h-screen items-center justify-center px-5 text-center">

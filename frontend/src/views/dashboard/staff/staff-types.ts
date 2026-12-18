@@ -38,3 +38,6 @@ export type StaffWorkspaceData = {
   permissions: string[]
   errors: Partial<Record<string, string>>
 }
+
+/** The old `registration_requests` queue: hidden until the new review queue replaces it. */
+export const SHOW_LEGACY_REGISTRATION_QUEUE: boolean = false

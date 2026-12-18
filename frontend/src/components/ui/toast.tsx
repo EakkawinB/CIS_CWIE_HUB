@@ -68,7 +68,7 @@ export function Toaster() {
     <Toast.Provider toastManager={manager} limit={3}>
       <Toast.Portal>
         {/* phones: bottom centre above the bottom bar; wider: bottom right */}
-        <Toast.Viewport className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+1rem)] z-[60] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-4 sm:w-[380px] sm:items-end">
+        <Toast.Viewport className="pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+var(--bottom-nav,0px)+1rem)] z-[60] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-4 sm:w-[380px] sm:items-end">
           <ToastList />
         </Toast.Viewport>
       </Toast.Portal>

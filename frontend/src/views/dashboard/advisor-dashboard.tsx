@@ -1,24 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import {
-  BookOpen,
-  Calendar,
-  ClipboardCheck,
-  FileText,
-  LayoutDashboard,
-  UserRound,
-  Users,
-} from 'lucide-react'
 
 import {
   DashboardError,
   DashboardSkeleton,
 } from '@/components/dashboard/dashboard-primitives'
-import {
-  DashboardShell,
-  type DashboardNavigationItem,
-} from '@/components/dashboard/dashboard-shell'
+import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { navigationByRole } from '@/components/dashboard/navigation'
 import { useLanguage } from '@/lib/language-context'
 import {
   getCurrentAuthMe,
@@ -38,55 +27,6 @@ import {
 import { AdvisorProfileModule } from './advisor/advisor-profile-module'
 import { AdvisorStudentsModule } from './advisor/advisor-students-module'
 import type { AdvisorTab } from './advisor/advisor-types'
-
-type AdvisorNavigationItem = DashboardNavigationItem & {
-  tab: AdvisorTab
-}
-
-const advisorNavigation: AdvisorNavigationItem[] = [
-  {
-    id: 'dashboard',
-    tab: 'dashboard',
-    label: { en: 'Dashboard', th: 'ภาพรวม' },
-    icon: LayoutDashboard,
-  },
-  {
-    id: 'students',
-    tab: 'students',
-    label: { en: 'Students', th: 'นักศึกษา' },
-    icon: Users,
-  },
-  {
-    id: 'documents',
-    tab: 'documents',
-    label: { en: 'Documents', th: 'เอกสาร' },
-    icon: FileText,
-  },
-  {
-    id: 'diary-review',
-    tab: 'diary-review',
-    label: { en: 'Diary review', th: 'ตรวจบันทึกประจำสัปดาห์' },
-    icon: BookOpen,
-  },
-  {
-    id: 'coop-visit',
-    tab: 'coop-visit',
-    label: { en: 'Co-op visits', th: 'การนิเทศงาน' },
-    icon: Calendar,
-  },
-  {
-    id: 'examination',
-    tab: 'examination',
-    label: { en: 'Examination', th: 'การสอบและประเมิน' },
-    icon: ClipboardCheck,
-  },
-  {
-    id: 'profile',
-    tab: 'profile',
-    label: { en: 'Profile', th: 'ข้อมูลส่วนตัว' },
-    icon: UserRound,
-  },
-]
 
 type AdvisorDashboardData = {
   profile: AdvisorProfileResponseDto
@@ -139,15 +79,6 @@ export function AdvisorDashboardView() {
     void loadDashboard()
   }, [loadDashboard])
 
-  const currentNavigationItem =
-    advisorNavigation.find((item) => item.tab === activeTab) ?? advisorNavigation[0]
-  const headerTitle = currentNavigationItem.label[language]
-  const navigation: DashboardNavigationItem[] = advisorNavigation
-
-  const handleItemChange = (id: string) => {
-    const nextItem = advisorNavigation.find((item) => item.id === id)
-    if (nextItem) setActiveTab(nextItem.tab)
-  }
 
   let content: React.ReactNode
   if (loading) {
@@ -204,12 +135,10 @@ export function AdvisorDashboardView() {
   return (
     <DashboardShell
       role="advisor"
-      navigation={navigation}
+      navigation={navigationByRole.advisor}
       activeItemId={activeTab}
-      onItemChange={handleItemChange}
-      headerTitle={headerTitle}
+      onItemChange={(id) => setActiveTab(id as AdvisorTab)}
       headerMeta={data?.authEmail}
-      brandCaption={isThai ? 'พื้นที่อาจารย์ที่ปรึกษา' : 'Advisor Workspace'}
     >
       {content}
     </DashboardShell>

@@ -101,7 +101,8 @@ test.describe('motion of the guide', () => {
     await page.waitForTimeout(800)
     const box = (await button.boundingBox())!
     await page.mouse.move(box.x + box.width / 2, box.y + box.height - 0.5)
-    await page.waitForTimeout(400)
+    // Under load the transition can take longer than a fixed wait.
+    await expect.poll(() => style(button, 'translate')).toBe('0px -2px')
     const seen = new Set<string>()
     for (let i = 0; i < 8; i += 1) {
       seen.add(await style(button, 'translate'))

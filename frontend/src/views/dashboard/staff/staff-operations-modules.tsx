@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Award, BarChart3, Calendar, Pencil, Plus, RefreshCw, Settings } from 'lucide-react'
+import { Award, BarChart3, Calendar, Pencil, Plus, RefreshCw } from 'lucide-react'
 
 import {
   DashboardBadge,
@@ -32,6 +32,7 @@ import {
   StaffPanel,
   StaffPanelTitle,
 } from './staff-module-primitives'
+import { StaffRegistrationWindow } from './staff-registration-window'
 
 const formatExaminationStatus = createEnumFormatter('examinationStatus')
 
@@ -218,12 +219,9 @@ export function StaffReportsModule() {
 }
 
 export function StaffSettingsModule() {
-  const { language } = useLanguage()
-  const isThai = language === 'th'
   return (
-    <div id="staff-settings-module" className="space-y-6">
-      <StaffModuleHeader title={isThai ? 'การตั้งค่าระบบ' : 'System Settings'} description={isThai ? 'การตั้งค่าเฉพาะเจ้าหน้าที่จะแสดงเมื่อมีข้อมูล' : 'Staff-specific settings will appear when available.'} />
-      <DashboardNotAvailable icon={Settings} title={isThai ? 'ยังไม่มีข้อมูลตั้งค่าระบบ' : 'System configuration is unavailable'} description={isThai ? 'ยังไม่มีการตั้งค่าเฉพาะเจ้าหน้าที่' : 'Staff-specific configuration is not available yet.'} />
+    <div id="staff-settings-module">
+      <StaffRegistrationWindow />
     </div>
   )
 }

@@ -533,3 +533,10 @@ html.theme-circle::view-transition-new(root) { animation: theme-circle 320ms var
 @media (prefers-reduced-motion: reduce) {
   .transcript-frame i, .transcript-progress, .transcript-check { animation: none; }
 }
+
+/* A phone screen with the dashboard's bottom menu: toasts sit above it (docs/ui-guide.html). */
+@media (max-width: 767px) {
+  body:has([data-bottom-nav]) {
+    --bottom-nav: 3.75rem;
+  }
+}

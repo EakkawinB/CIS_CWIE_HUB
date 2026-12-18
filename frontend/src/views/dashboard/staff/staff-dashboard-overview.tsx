@@ -6,6 +6,7 @@ import {
   GraduationCap,
   Users,
 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 
 import {
   DashboardPanel,
@@ -14,6 +15,7 @@ import {
   DashboardModuleHeader,
   DashboardStats,
 } from '@/components/dashboard/dashboard-primitives'
+import { registrationReviewApi } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
 
 import type { StaffTab, StaffWorkspaceData } from './staff-types'
@@ -30,6 +32,14 @@ export function StaffDashboardOverview({
   const displayName = data.profile
     ? `${data.profile.first_name || ''} ${data.profile.last_name || ''}`.trim()
     : data.authEmail
+  // How many registrations wait in the review queue under the Students tab.
+  const [pendingRegistrations, setPendingRegistrations] = useState(0)
+  useEffect(() => {
+    registrationReviewApi.list().then(
+      (queue) => setPendingRegistrations(queue.items.length),
+      () => {} // no number rather than a wrong one
+    )
+  }, [])
   const openPositions =
     data.positions?.filter((position) => position.status === 'open').length ?? 0
 
@@ -84,14 +94,12 @@ export function StaffDashboardOverview({
     },
     {
       tab: 'user-management' as StaffTab,
-      title: isThai ? 'จัดการคำขอ' : 'Request Management',
+      title: isThai ? 'ใบสมัครและนัดสัมภาษณ์' : 'Applications & interviews',
       detail: isThai
-        ? 'ใบสมัคร การสัมภาษณ์ และคำขอสมัครใช้งาน'
-        : 'Applications, interviews, and registration requests.',
+        ? 'คิวใบสมัคร การนัดสัมภาษณ์ และผล'
+        : 'The application queue, interviews and results.',
     },
   ]
-
-  const pendingRegistrations = data.registrations?.length
 
   return (
     <div id="staff-dashboard-overview" className="space-y-6">
@@ -109,7 +117,7 @@ export function StaffDashboardOverview({
             title: item.title,
             detail: item.detail,
             value:
-              item.tab === 'user-management' && pendingRegistrations
+              item.tab === 'students' && pendingRegistrations
                 ? isThai ? `${pendingRegistrations} คำขอรอตรวจ` : `${pendingRegistrations} pending`
                 : undefined,
             onClick: () => onNavigate(item.tab),

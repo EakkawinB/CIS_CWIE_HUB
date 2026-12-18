@@ -25,7 +25,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.rbac import ROLE_MENTOR
+from app.core.eligibility import student_eligibility
+from app.core.rbac import ROLE_MENTOR, ROLE_STUDENT
 from app.core.redis import get_redis
 from app.database import get_db
 from app.models.student import Student
@@ -77,9 +78,9 @@ def _state_cookie_args() -> Dict[str, Any]:
         "path": "/auth/sso",
         "domain": settings.COOKIE_DOMAIN,
         "secure": settings.COOKIE_SECURE,
-        # Not COOKIE_SAMESITE: the provider's redirect back is a cross-site top-level GET,
-        # which a Strict cookie does not travel with.
-        "samesite": "lax",
+        # Never Strict: the provider's redirect back is a cross-site top-level GET. "none" only
+        # when the screens are on another site, where a Lax cookie is not stored at all.
+        "samesite": "none" if settings.COOKIE_SAMESITE == "none" else "lax",
         "httponly": True,
     }
 
@@ -317,6 +318,8 @@ async def _finish_sign_in(
         # R11: mentors are external and sign in with e-mail OTP only.
         return _redirect_with_error("no_account")
     email = user.email.lower()
+    if role == ROLE_STUDENT and await run_in_threadpool(student_eligibility, db, email) == "pending":
+        return _redirect_with_error("registration_pending")
 
     # An account with several roles starts in the one used last (R12).
     role, profile_id, _roles = _login_identity(db, user, role, profile_id)

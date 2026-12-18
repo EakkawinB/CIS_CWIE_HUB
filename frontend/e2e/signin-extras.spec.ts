@@ -131,7 +131,7 @@ test.describe('profile', () => {
 
     await field.fill('089 999 9999')
     const patch = page.waitForRequest((request) => request.method() === 'PATCH')
-    await page.getByRole('button', { name: 'บันทึก' }).click()
+    await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
     expect((await patch).postDataJSON()).toEqual({ phone: '089 999 9999' })
   })
 
@@ -143,7 +143,7 @@ test.describe('profile', () => {
     await page.goto('/profile')
 
     await page.getByLabel('เบอร์โทร (ไม่บังคับ)').fill('12345')
-    await page.getByRole('button', { name: 'บันทึก' }).click()
+    await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
 
     await expect(page.getByText('เบอร์โทรต้องเป็นตัวเลข 8–15 หลัก')).toBeVisible()
     expect(patches).toEqual([])

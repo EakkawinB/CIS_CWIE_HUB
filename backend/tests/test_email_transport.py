@@ -150,5 +150,29 @@ class EmailTransportTests(unittest.TestCase):
         self.assertEqual(Settings.model_fields["SMTP_PORT"].default, 1025)
 
 
+class ResendOffTheLoopTests(unittest.TestCase):
+    def test_the_blocking_client_runs_in_another_thread(self):
+        import asyncio
+        import threading
+        from unittest.mock import patch
+
+        import resend
+
+        from app.services.email_service import EmailService
+
+        seen = []
+
+        def send(params):
+            seen.append(threading.current_thread())
+            return {"id": "x"}
+
+        service = EmailService()
+        service.api_key, service.sender_email = "key", "from@example.com"
+        with patch.object(resend.Emails, "send", new=send):
+            accepted = asyncio.run(service._send_via_resend("to@example.com", "s", "<p>h</p>", "h"))
+        self.assertTrue(accepted)
+        self.assertIsNot(seen[0], threading.main_thread())
+
+
 if __name__ == "__main__":
     unittest.main()

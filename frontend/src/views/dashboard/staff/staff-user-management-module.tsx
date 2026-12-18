@@ -41,7 +41,7 @@ import {
   StaffPanel,
   StaffPanelTitle,
 } from './staff-module-primitives'
-import type { StaffWorkspaceData } from './staff-types'
+import { SHOW_LEGACY_REGISTRATION_QUEUE, type StaffWorkspaceData } from './staff-types'
 
 const formatApplicationStatus = createEnumFormatter('applicationStatus')
 const formatInternshipStatus = createEnumFormatter('internshipStatus')
@@ -171,26 +171,29 @@ export function StaffUserManagementModule({
   return (
     <div id="staff-user-management-module" className="space-y-6">
       <StaffModuleHeader
-        title={isThai ? 'การจัดการผู้ใช้และคำขอ' : 'User & Request Management'}
-        description={isThai ? 'เชื่อมคิวใบสมัครและคำขอสมัครใช้งาน โดยการแก้ไขใช้ขั้นตอนที่มีอยู่' : 'Application and registration request queues with the available action steps.'}
+        title={isThai ? 'ใบสมัครและนัดสัมภาษณ์' : 'Applications & interviews'}
+        description={isThai ? 'ดูคิวใบสมัคร นัดสัมภาษณ์ และบันทึกผล' : 'The application queue: schedule interviews and record results.'}
         action={<DashboardButton type="button" variant="outline" size="md" onClick={() => void onRefresh()}><RefreshCw className="size-4" />{isThai ? 'รีเฟรช' : 'Refresh'}</DashboardButton>}
       />
 
-      <div className="flex flex-wrap gap-2 rounded-lg border border-border bg-card p-4" role="tablist" aria-label={isThai ? 'มุมมองคำขอ' : 'Request views'}>
-        {[
-          { id: 'applications' as const, label: isThai ? 'ใบสมัคร' : 'Applications', icon: ClipboardCheck, count: data.applications?.total },
-          { id: 'registrations' as const, label: isThai ? 'คำขอสมัครใช้งาน' : 'Registration requests', icon: UserPlus, count: registrations.length },
-          { id: 'assignments' as const, label: isThai ? 'การมอบหมายที่ปรึกษา' : 'Advisor assignments', icon: UserCheck, count: assignments.length },
-        ].map((tab) => {
-          const Icon = tab.icon
-          return (
-            <DashboardButton key={tab.id} type="button" role="tab" aria-selected={subTab === tab.id} variant={subTab === tab.id ? 'primary' : 'outline'} size="md" onClick={() => setSubTab(tab.id)}>
-              <Icon className="size-4" />{tab.label}
-              {typeof tab.count === 'number' ? <DashboardBadge label={String(tab.count)} className={subTab === tab.id ? 'bg-primary-foreground/20 text-primary-foreground ring-primary-foreground/30' : undefined} /> : null}
-            </DashboardButton>
-          )
-        })}
-      </div>
+      {/* Advisor assignments are listed under the advisors tab; this row only served the old queue. */}
+      {SHOW_LEGACY_REGISTRATION_QUEUE ? (
+        <div className="flex flex-wrap gap-2 rounded-lg border border-border bg-card p-4" role="tablist" aria-label={isThai ? 'มุมมองคำขอ' : 'Request views'}>
+          {[
+            { id: 'applications' as const, label: isThai ? 'ใบสมัคร' : 'Applications', icon: ClipboardCheck, count: data.applications?.total },
+            { id: 'registrations' as const, label: isThai ? 'คำขอสมัครใช้งาน' : 'Registration requests', icon: UserPlus, count: registrations.length },
+            { id: 'assignments' as const, label: isThai ? 'การมอบหมายที่ปรึกษา' : 'Advisor assignments', icon: UserCheck, count: assignments.length },
+          ].map((tab) => {
+            const Icon = tab.icon
+            return (
+              <DashboardButton key={tab.id} type="button" role="tab" aria-selected={subTab === tab.id} variant={subTab === tab.id ? 'primary' : 'outline'} size="md" onClick={() => setSubTab(tab.id)}>
+                <Icon className="size-4" />{tab.label}
+                {typeof tab.count === 'number' ? <DashboardBadge label={String(tab.count)} className={subTab === tab.id ? 'bg-primary-foreground/20 text-primary-foreground ring-primary-foreground/30' : undefined} /> : null}
+              </DashboardButton>
+            )
+          })}
+        </div>
+      ) : null}
 
       {actionError ? <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">{actionError}</div> : null}
 

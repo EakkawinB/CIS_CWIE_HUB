@@ -143,7 +143,8 @@ function Form({ data, onSent }: { data: MyRegistration; onSent: (next: MyRegistr
     if (!gpax || !credits || !file || gpaxMistake(gpax, true) || creditsMistake(credits, max)) return
     setSending(true)
     const body = new FormData()
-    body.set('gpax', gpax)
+    // ".5" and "03.5" pass the field check; send them the way the server reads numbers.
+    body.set('gpax', Number(gpax).toFixed(2))
     body.set('earned_credits', credits)
     body.set('transcript', file)
     try {
@@ -231,7 +232,17 @@ function Form({ data, onSent }: { data: MyRegistration; onSent: (next: MyRegistr
   )
 }
 
-export function RegistrationPanel() {
+/** The result of the request just sent. The server has signed the student out by now, so nothing is read again. */
+export function RegistrationSent({ data }: { data: MyRegistration }) {
+  const { language } = useLanguage()
+  return (
+    <div data-registration>
+      <Waiting data={data} t={registrationCopy[language]} />
+    </div>
+  )
+}
+
+export function RegistrationPanel({ onSent }: { onSent: (result: MyRegistration) => void }) {
   const { language } = useLanguage()
   const t = registrationCopy[language]
   const [data, setData] = useState<MyRegistration | null>(null)
@@ -272,7 +283,10 @@ export function RegistrationPanel() {
   return (
     <div data-registration className="space-y-3">
       {status === 'pending' ? (
-        <Waiting data={data} t={t} />
+        // R23 item 23: someone still signed in while waiting is told that and nothing more.
+        <p role="status" className="rounded-[12px] bg-warning-bg px-3.5 py-3 text-sm font-semibold text-warning">
+          {t.waiting}
+        </p>
       ) : status === 'approved' ? (
         <>
           <p role="status" className="rounded-[12px] bg-success-bg px-3.5 py-3 text-sm font-semibold text-success">
@@ -296,7 +310,7 @@ export function RegistrationPanel() {
               {t.closed}
             </p>
           )}
-          <Form data={data} onSent={setData} />
+          <Form data={data} onSent={onSent} />
         </>
       )}
     </div>

@@ -25,6 +25,7 @@ from app.schemas.admin import (
     RbacRoleResponse,
 )
 from app.services import session_service
+from app.services.role_service import holds_role
 from app.services.otp_service import clear_lockout, revoke_otp
 
 
@@ -41,7 +42,7 @@ def list_users(
         needle = f"%{search.strip().lower()}%"
         query = query.filter(func.lower(User.email).like(needle))
     if role:
-        query = query.filter(User.role == role)
+        query = query.filter(holds_role(role))
     if status_filter:
         query = query.filter(User.status == status_filter)
 

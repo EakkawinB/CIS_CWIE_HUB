@@ -129,11 +129,46 @@ test('sends the two numbers and the file, then shows what was checked', async ({
   expect([...body.matchAll(/; name="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(['earned_credits', 'gpax', 'transcript'])
 })
 
-test('a waiting request shows its status, with a failed rule marked', async ({ page }) => {
+test('the result marks a rule that was not met', async ({ page }) => {
   const latest = { ...LATEST, gpax: 2, auto_check_passed: false, checks: [LATEST.checks[0], { rule: 'min_gpax', passed: false, value: 2, limit: 2.25 }] }
-  await open(page, { ...PENDING, latest })
-  await expect(card(page)).toContainText('ส่งคำขอลงทะเบียนแล้ว')
+  await open(page, FORM, { status: 201, json: { ...PENDING, latest } })
+  await gpax(page).fill('2.00')
+  await credits(page).fill('96')
+  await file(page).setInputFiles(PDF)
+  await send(page).click()
   await expect(card(page)).toContainText('GPAX 2.00 ต่ำกว่า 2.25')
+  await expect(file(page)).toHaveCount(0)
+})
+
+// R23 item 23: a waiting student is not signed in.
+test('after sending, the result stays, and a reload is signed out', async ({ page }) => {
+  await open(page)
+  let ended = false
+  await page.route(/:8000\/auth\/me$/, (route) =>
+    ended ? route.fulfill({ status: 401, json: { detail: 'Not authenticated' }, headers: corsFor(route) }) : route.fallback(),
+  )
+  const later: string[] = []
+  await gpax(page).fill('3.42')
+  await credits(page).fill('96')
+  await file(page).setInputFiles(PDF)
+  await send(page).click()
+  await expect(card(page)).toContainText('ส่งคำขอลงทะเบียนแล้ว')
+  page.on('request', (request) => {
+    if (request.url().includes(':8000/me/')) later.push(request.url())
+  })
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await page.waitForTimeout(500)
+  expect(later).toEqual([])
+
+  ended = true
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'ส่งรหัส OTP' })).toBeVisible()
+  await expect(card(page)).toHaveCount(0)
+})
+
+test('someone still signed in while waiting sees only that', async ({ page }) => {
+  await open(page, PENDING)
+  await expect(card(page)).toHaveText('คำขอลงทะเบียนของคุณอยู่ระหว่างรออนุมัติ')
   await expect(file(page)).toHaveCount(0)
 })
 
@@ -374,4 +409,14 @@ test('a file the server refuses is shown as refused', async ({ page }) => {
   await send(page).click()
   await expect(box(page).getByRole('alert')).toContainText('ไฟล์ต้องเป็น PDF เท่านั้น')
   await expect(box(page).getByRole('alert')).toContainText(PDF.name)
+})
+
+test('a GPAX without a leading digit is sent the way the server reads it', async ({ page }) => {
+  const posted = await open(page)
+  await gpax(page).fill('03.5')
+  await credits(page).fill('96')
+  await file(page).setInputFiles(PDF)
+  await send(page).click()
+  await expect.poll(() => posted.length).toBe(1)
+  expect(posted[0].body).toMatch(/name="gpax"\r\n\r\n3\.50\r\n/)
 })

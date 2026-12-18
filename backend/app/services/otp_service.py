@@ -6,6 +6,7 @@ import string
 from datetime import datetime, timedelta, timezone
 
 from redis.exceptions import RedisError
+from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -219,7 +220,9 @@ async def record_failed_attempt(
         raise RedisUnavailableError(str(exc)) from exc
 
 
-async def create_otp(email: str, role: str, db: Session) -> str:
+async def create_otp(
+    email: str, role: str, db: Session, background: BackgroundTasks | None = None
+) -> str:
     """
     สร้าง OTP
     - เก็บใน Redis (primary) TTL 3 นาที
@@ -254,18 +257,37 @@ async def create_otp(email: str, role: str, db: Session) -> str:
     db.add(record)
     db.commit()
 
-    # ส่ง OTP ผ่าน transport ที่ตั้งค่าไว้ (Resend production / SMTP dev)
-    email_service = get_email_service()
-    send_success = await email_service.send_otp_email(email, otp, role)
+    if background is not None:
+        # Send after the answer has gone out, so a slow or failed send looks
+        # the same to the caller as an address with no account.
+        background.add_task(deliver_otp, email, role, otp)
+        return otp
 
-    if not send_success:
-        # ส่งไม่สำเร็จ: ห้ามรายงานว่าสำเร็จ และเพิกถอน OTP ที่สร้างไว้
-        await revoke_otp(email, role)
+    if not await deliver_otp(email, role, otp):
         raise EmailDeliveryError(
             f"ไม่สามารถส่งอีเมล OTP ไปยัง {email} ผ่าน transport ที่ตั้งค่าไว้"
         )
-
     return otp
+
+
+async def deliver_otp(email: str, role: str, otp: str) -> bool:
+    """Send a stored code (Resend or SMTP); withdraw that code if sending fails.
+
+    Only this code is removed: a newer one requested meanwhile stays.
+    """
+    try:
+        sent = await get_email_service().send_otp_email(email, otp, role)
+    except Exception:
+        logger.exception("OTP e-mail could not be sent to %s", email)
+        sent = False
+    if not sent:
+        logger.error("OTP e-mail was not delivered to %s; the code is withdrawn", email)
+        try:
+            redis = await _redis_or_raise()
+            await redis.eval(_VERIFY_SCRIPT, 1, _key(email, role), otp)
+        except (RedisUnavailableError, RedisError, OSError):
+            logger.warning("Undelivered OTP for %s could not be withdrawn", email)
+    return sent
 
 
 async def verify_otp(

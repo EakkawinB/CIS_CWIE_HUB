@@ -1,22 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import {
-  Award,
-  Clock,
-  LayoutDashboard,
-  UserRound,
-  Users,
-} from 'lucide-react'
 
 import {
   DashboardError,
   DashboardSkeleton,
 } from '@/components/dashboard/dashboard-primitives'
-import {
-  DashboardShell,
-  type DashboardNavigationItem,
-} from '@/components/dashboard/dashboard-shell'
+import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { navigationByRole } from '@/components/dashboard/navigation'
 import { useLanguage } from '@/lib/language-context'
 import {
   getCurrentAuthMe,
@@ -40,43 +31,6 @@ import {
 } from './mentor/mentor-empty-modules'
 import { MentorProfileModule } from './mentor/mentor-profile-module'
 import type { MentorTab } from './mentor/mentor-types'
-
-type MentorNavigationItem = DashboardNavigationItem & {
-  tab: MentorTab
-}
-
-const mentorNavigation: MentorNavigationItem[] = [
-  {
-    id: 'dashboard',
-    tab: 'dashboard',
-    label: { en: 'Dashboard', th: 'ภาพรวม' },
-    icon: LayoutDashboard,
-  },
-  {
-    id: 'students',
-    tab: 'students',
-    label: { en: 'Students', th: 'นักศึกษา' },
-    icon: Users,
-  },
-  {
-    id: 'timesheets-review',
-    tab: 'timesheets-review',
-    label: { en: 'Timesheet review', th: 'ตรวจใบลงเวลา' },
-    icon: Clock,
-  },
-  {
-    id: 'evaluation',
-    tab: 'evaluation',
-    label: { en: 'Evaluation', th: 'การประเมิน' },
-    icon: Award,
-  },
-  {
-    id: 'profile',
-    tab: 'profile',
-    label: { en: 'Profile', th: 'ข้อมูลส่วนตัว' },
-    icon: UserRound,
-  },
-]
 
 type MentorDashboardData = {
   profile: MentorProfileResponseDto
@@ -187,15 +141,6 @@ export function MentorDashboardView() {
     void loadModuleData()
   }, [loadDashboard, loadModuleData])
 
-  const currentNavigationItem =
-    mentorNavigation.find((item) => item.tab === activeTab) ?? mentorNavigation[0]
-  const headerTitle = currentNavigationItem.label[language]
-  const navigation: DashboardNavigationItem[] = mentorNavigation
-
-  const handleItemChange = (id: string) => {
-    const nextItem = mentorNavigation.find((item) => item.id === id)
-    if (nextItem) setActiveTab(nextItem.tab)
-  }
 
   let content: React.ReactNode
   if (loading) {
@@ -274,12 +219,10 @@ export function MentorDashboardView() {
   return (
     <DashboardShell
       role="mentor"
-      navigation={navigation}
+      navigation={navigationByRole.mentor}
       activeItemId={activeTab}
-      onItemChange={handleItemChange}
-      headerTitle={headerTitle}
+      onItemChange={(id) => setActiveTab(id as MentorTab)}
       headerMeta={data?.authEmail}
-      brandCaption={isThai ? 'พื้นที่พี่เลี้ยง' : 'Mentor Workspace'}
     >
       {content}
     </DashboardShell>

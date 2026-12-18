@@ -1,25 +1,13 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import {
-  Calendar,
-  Database,
-  LayoutDashboard,
-  Megaphone,
-  Settings,
-  ShieldAlert,
-  User,
-  Users,
-} from 'lucide-react'
 
 import {
   DashboardError,
   DashboardSkeleton,
 } from '@/components/dashboard/dashboard-primitives'
-import {
-  DashboardShell,
-  type DashboardNavigationItem,
-} from '@/components/dashboard/dashboard-shell'
+import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { navigationByRole } from '@/components/dashboard/navigation'
 import { useLanguage } from '@/lib/language-context'
 import {
   getCurrentAuthMe,
@@ -41,61 +29,6 @@ import { AdminProfileModule } from './admin/admin-profile-module'
 import { AdminSystemConfigModule } from './admin/admin-system-config-module'
 import { AdminUsersModule } from './admin/admin-users-module'
 import type { AdminAuthUser, AdminTab } from './admin/admin-types'
-
-type AdminNavigationItem = DashboardNavigationItem & {
-  tab: AdminTab
-}
-
-const adminNavigation: AdminNavigationItem[] = [
-  {
-    id: 'dashboard',
-    tab: 'dashboard',
-    label: { en: 'System Overview', th: 'ภาพรวมระบบ' },
-    icon: LayoutDashboard,
-  },
-  {
-    id: 'users',
-    tab: 'users',
-    label: { en: 'Users & Access (RBAC)', th: 'ผู้ใช้และสิทธิ์ (RBAC)' },
-    icon: Users,
-  },
-  {
-    id: 'academic-year',
-    tab: 'academic-year',
-    label: { en: 'Academic Cohort', th: 'ปีการศึกษาและหลักสูตร' },
-    icon: Calendar,
-  },
-  {
-    id: 'system-config',
-    tab: 'system-config',
-    label: { en: 'System Configuration', th: 'ตั้งค่าระบบ' },
-    icon: Settings,
-  },
-  {
-    id: 'announcements',
-    tab: 'announcements',
-    label: { en: 'Broadcasts', th: 'ประกาศระบบ' },
-    icon: Megaphone,
-  },
-  {
-    id: 'audit-logs',
-    tab: 'audit-logs',
-    label: { en: 'Audit Logs', th: 'บันทึกประวัติ' },
-    icon: ShieldAlert,
-  },
-  {
-    id: 'backup-restore',
-    tab: 'backup-restore',
-    label: { en: 'Backup & Recovery', th: 'สำรองและกู้คืน' },
-    icon: Database,
-  },
-  {
-    id: 'profile',
-    tab: 'profile',
-    label: { en: 'Admin Profile', th: 'ข้อมูลผู้ดูแล' },
-    icon: User,
-  },
-]
 
 type AdminSummary = {
   users: number
@@ -172,15 +105,6 @@ export function AdminDashboardView() {
     void loadDashboard()
   }, [loadDashboard])
 
-  const currentNavigationItem =
-    adminNavigation.find((item) => item.tab === activeTab) ?? adminNavigation[0]
-  const headerTitle = currentNavigationItem.label[language]
-  const navigation: DashboardNavigationItem[] = adminNavigation
-
-  const handleItemChange = (id: string) => {
-    const nextItem = adminNavigation.find((item) => item.id === id)
-    if (nextItem) setActiveTab(nextItem.tab)
-  }
 
   let content: React.ReactNode
   if (loading) {
@@ -235,14 +159,10 @@ export function AdminDashboardView() {
   return (
     <DashboardShell
       role="admin"
-      navigation={navigation}
+      navigation={navigationByRole.admin}
       activeItemId={activeTab}
-      onItemChange={handleItemChange}
-      headerTitle={headerTitle}
+      onItemChange={(id) => setActiveTab(id as AdminTab)}
       headerMeta={data?.authUser.email}
-      brandCaption={
-        isThai ? 'ศูนย์ควบคุมผู้ดูแล' : 'Admin Control Panel'
-      }
     >
       {content}
     </DashboardShell>

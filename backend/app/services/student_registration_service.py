@@ -21,7 +21,6 @@ from app.core.identity import get_student_for_user
 from app.models.cwie_setting import CwieSetting
 from app.models.student import Student
 from app.models.student_registration import StudentRegistration
-from app.models.system_setting import SystemSetting
 from app.schemas.student_registration import (
     MyRegistration,
     RegistrationCheck,
@@ -29,11 +28,11 @@ from app.schemas.student_registration import (
     RegistrationRules,
     RegistrationWindow,
 )
+from app.services import system_setting_service
 from app.services.storage_service import delete_file, upload_file
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MAX_UPLOAD_MB = 10
 PDF_TYPE = "application/pdf"
 PDF_MAGIC = b"%PDF-"
 MAY_SUBMIT = ("not_registered", "rejected")
@@ -83,8 +82,7 @@ def _window(setting: CwieSetting | None, now: datetime) -> RegistrationWindow:
 
 
 def _max_upload_mb(db: Session) -> int:
-    row = db.get(SystemSetting, 1)
-    return DEFAULT_MAX_UPLOAD_MB if row is None else row.max_upload_size_mb
+    return system_setting_service.get_settings(db).max_upload_size_mb
 
 
 def _latest(db: Session, student: Student) -> RegistrationRecord | None:

@@ -41,3 +41,18 @@ def _skip_active_account_check(request, monkeypatch):
 
     monkeypatch.setattr(dependencies, "_require_active_account", lambda db, payload: None)
 
+
+
+@pytest.fixture(autouse=True)
+def _skip_approval_gate(request, monkeypatch):
+    """Older tests use student accounts without a roster row.
+
+    The R3 gate (only approved students get past registration and profile) is
+    off for them; a class that sets ``real_eligibility_check = True`` runs it
+    (see tests/test_registration_gate.py).
+    """
+    if getattr(request.cls, "real_eligibility_check", False):
+        return
+    from app.core import dependencies
+
+    monkeypatch.setattr(dependencies, "_require_approved_student", lambda db, payload, route: None)

@@ -1,12 +1,13 @@
 from datetime import timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.config import settings
+from app.core.eligibility import refuse_if_waiting, student_eligibility
 from app.core.academic_year import order_by_current_academic_year
 from app.database import get_db
 from app.models.student import Student
@@ -18,7 +19,6 @@ from app.models.user import User
 from app.schemas.auth import OTPRequest, OTPVerify, SwitchRoleRequest
 
 from app.services.otp_service import (
-    EmailDeliveryError,
     OTPLockedError,
     create_otp,
     get_attempts_remaining,
@@ -329,6 +329,7 @@ def _otp_identity(email: str, db: Session) -> Optional[tuple[str, str]]:
 async def request_otp(
     data: OTPRequest,
     request: Request,
+    background: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """
@@ -351,22 +352,17 @@ async def request_otp(
 
     # User enumeration protection: always return the same 200 shape, whether
     # the email is unknown, has no usable profile, or is a real account. Only
-    # a real account receives an email; transport/Redis failures still surface
-    # as 502/503 for that account.
+    # a real account receives an email, sent after this answer: a failed send
+    # is logged and never shows in the response.
     if result:
         role, _ = result
         try:
             await create_otp(
                 email=email,
                 role=role,
-                db=db
+                db=db,
+                background=background,
             )
-        except EmailDeliveryError as e:
-            # transport ไม่ยอมรับคำขอส่งอีเมล: คืนค่า error ไม่ให้ frontend แจ้งว่าส่งสำเร็จ
-            raise HTTPException(
-                status_code=502,
-                detail="ไม่สามารถส่งอีเมล OTP ได้ กรุณาลองใหม่ภายหลัง",
-            ) from e
         except RedisUnavailableError as e:
             # Redis เก็บ OTP ไม่ได้: อย่าปล่อย 500 ให้ frontend เดาเอง
             raise HTTPException(
@@ -478,6 +474,8 @@ async def verify_otp_route(
     )
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
+    # Told only after the code proved who is asking (R23 item 23).
+    refuse_if_waiting(db, email, role)
     # The code was checked for the primary role; the session starts in the
     # last-used role when the account holds several (R12).
     role, profile_id, roles = _login_identity(db, user, role, profile_id)
@@ -560,6 +558,10 @@ async def get_current_user_info(
             # RBAC: permissions granted to the authenticated (active) role
             "permissions": sorted(
                 permissions_for_role(current_user.get("role"))
+            ),
+            # R3: the screens send a student who is not approved to the form.
+            "eligibility_status": (
+                student_eligibility(db, current_user.get("email")) if active == "student" else None
             ),
         }
     }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { reply, signedInAs, stubApi } from './helpers'
+import { corsFor, reply, signedInAs, stubApi } from './helpers'
 
 const SETTINGS = { maintenance_mode: false, otp_ttl_seconds: 300, max_upload_size_mb: 10, updated_by: null, updated_at: null }
 const OVERVIEW = { total_students: 0, total_advisors: 0, total_companies: 0, completion_rate: 0 }
@@ -68,4 +68,46 @@ test('the SSO button asks the API with cookies, so the sign-in stays tied to thi
   const asked = page.waitForRequest(/\/auth\/sso\/authorize/)
   await page.getByRole('button', { name: /ICIT Account/ }).click()
   expect((await (await asked).allHeaders()).cookie).toContain('probe=1')
+})
+
+// R3 / R23 item 23: no home page before the registration is approved.
+for (const status of ['not_registered', 'rejected', 'pending', null]) {
+  test(`a ${status ?? 'no-roster'} student is sent to the registration side`, async ({ page }) => {
+    await stubApi(page, {
+      '/auth/me': {
+        user: { email: 's@email.kmutnb.ac.th', role: 'student', active_role: 'student', roles: ['student'], profile_id: '1', eligibility_status: status },
+      },
+    })
+    await page.goto('/student')
+    await page.waitForURL('**/login?mode=register')
+  })
+}
+
+test('a waiting student who signs in sees only that the request is waiting', async ({ page }) => {
+  await stubApi(page, {
+    '/auth/request-otp': { success: true, requests_remaining: 2, request_warning: false },
+  })
+  await page.route('**:8000/auth/verify-otp', (route) =>
+    route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 403,
+      headers: corsFor(route),
+      json: { detail: { code: 'registration_pending', message: 'คำขอลงทะเบียนของคุณอยู่ระหว่างรออนุมัติ' } },
+    })
+  )
+  await page.goto('/login')
+  await page.getByRole('textbox').first().fill('s@email.kmutnb.ac.th')
+  await page.getByRole('button', { name: 'ส่งรหัส OTP' }).click()
+  const popup = page.getByTestId('otp-dialog')
+  await popup.getByRole('textbox').first().pressSequentially('123456')
+  await popup.getByRole('button', { name: /ยืนยัน/ }).click()
+  await expect(popup.getByRole('heading', { name: 'คำขอลงทะเบียนของคุณอยู่ระหว่างรออนุมัติ' })).toBeVisible()
+  await expect(popup.getByRole('textbox')).toHaveCount(0)
+  await expect(popup.getByRole('button', { name: /ยืนยัน/ })).toHaveCount(0)
+  await expect(page).toHaveURL(/\/login/)
+})
+
+test('the SSO return says the same to a waiting student', async ({ page }) => {
+  await stubApi(page)
+  await page.goto('/login/sso#error=registration_pending')
+  await expect(page.getByText('คำขอลงทะเบียนของคุณอยู่ระหว่างรออนุมัติ')).toBeVisible()
 })

@@ -11,6 +11,8 @@ export interface AuthUser {
   /** Every role the account holds (R12); more than one only for advisor / staff / admin. */
   roles: AppRole[]
   profile_id: string | number
+  /** Students only: null when on no roster, absent when the server did not say. */
+  eligibility?: string | null
 }
 
 interface AuthContextType {
@@ -44,6 +46,7 @@ function toAuthUser(session: SessionUser): AuthUser | null {
     role,
     roles: roles.includes(role) ? roles : [role, ...roles],
     profile_id: session.profile_id,
+    eligibility: role === 'student' ? session.eligibility_status : undefined,
   }
 }
 

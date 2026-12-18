@@ -1,11 +1,11 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
-import Link from 'next/link'
-import { ArrowLeft } from 'lucide-react'
-import { LanguageSwitcher } from '@/components/language-switcher'
+import { useRouter } from 'next/navigation'
 import { ProtectedRoute } from '@/components/protected-route'
 import { ROLE_LABELS } from '@/components/auth/role-switcher'
+import { DashboardShell } from '@/components/dashboard/dashboard-shell'
+import { navigationByRole } from '@/components/dashboard/navigation'
 import { ThemeProvider } from '@/components/theme-provider'
 import { toast } from '@/components/ui/toast'
 import { profileApi } from '@/lib/api'
@@ -15,7 +15,6 @@ import { homeRouteForRole } from '@/lib/rbac'
 
 const TEXT = {
   th: {
-    back: 'กลับ',
     title: 'โปรไฟล์ของฉัน',
     email: 'อีเมล',
     roles: 'บทบาท',
@@ -30,7 +29,6 @@ const TEXT = {
     loadFailed: 'โหลดข้อมูลไม่สำเร็จ',
   },
   en: {
-    back: 'Back',
     title: 'My profile',
     email: 'Email',
     roles: 'Roles',
@@ -100,80 +98,90 @@ function ProfileBody() {
 
   const initial = (user?.email ?? '?').charAt(0).toUpperCase()
   return (
-    <div className="min-h-dvh bg-surface text-foreground">
-      <header className="flex items-center justify-between gap-2 border-b border-border bg-card px-4 py-2 sm:px-6">
-        <Link href={homeRouteForRole(user?.role)} className="flex min-h-11 items-center gap-2 text-sm font-semibold">
-          <ArrowLeft className="size-4" aria-hidden />
-          {t.back}
-        </Link>
-        <LanguageSwitcher variant="solid" />
-      </header>
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-8">
-        <h1 className="mb-3 text-[22px] font-bold">{t.title}</h1>
-        <div className="overflow-hidden rounded-[14px] border border-border bg-card">
-          <section className="flex flex-wrap items-center gap-4 bg-primary-soft p-5">
-            <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
-              {initial}
-            </span>
-            <div className="min-w-0">
-              <p className="break-all text-lg font-bold">{user?.email}</p>
-              <p className="mt-1.5 flex flex-wrap gap-1.5">
-                <span className="sr-only">{t.roles}</span>
-                {user?.roles.map((role) => (
-                  <span key={role} className="rounded-full bg-card px-2.5 py-0.5 text-[13px] font-semibold text-primary-text">
-                    {ROLE_LABELS[role][language]}
-                  </span>
-                ))}
+    <div className="mx-auto w-full max-w-3xl">
+      <h1 className="mb-3 text-[22px] font-bold">{t.title}</h1>
+      <div className="overflow-hidden rounded-[14px] border border-border bg-card">
+        <section className="flex flex-wrap items-center gap-4 bg-primary-soft p-5">
+          <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-primary text-2xl font-bold text-primary-foreground">
+            {initial}
+          </span>
+          <div className="min-w-0">
+            <p className="break-all text-lg font-bold">{user?.email}</p>
+            <p className="mt-1.5 flex flex-wrap gap-1.5">
+              <span className="sr-only">{t.roles}</span>
+              {user?.roles.map((role) => (
+                <span key={role} className="rounded-full bg-card px-2.5 py-0.5 text-[13px] font-semibold text-primary-text">
+                  {ROLE_LABELS[role][language]}
+                </span>
+              ))}
+            </p>
+          </div>
+        </section>
+        <form onSubmit={save} className="p-5">
+          <h2 className="text-[13px] text-muted-foreground">{t.contact}</h2>
+          {loadFailed ? (
+            <p role="alert" className="mt-2 flex items-center gap-1.5 text-sm text-destructive">
+              {t.loadFailed}
+            </p>
+          ) : (
+            <>
+              <label htmlFor="profile-phone" className="mt-1 block text-sm font-semibold">
+                {t.phone}
+              </label>
+              <div className="mt-1 flex gap-2">
+                <input
+                  id="profile-phone"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  maxLength={50}
+                  value={phone}
+                  disabled={!loaded}
+                  onChange={(event) => setPhone(event.target.value)}
+                  aria-describedby="profile-phone-hint"
+                  aria-invalid={error ? true : undefined}
+                  className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 text-[15px] outline-none transition-[border-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive"
+                />
+                <button
+                  type="submit"
+                  disabled={!loaded || saving}
+                  className="min-h-11 shrink-0 rounded-[10px] bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
+                >
+                  {saving ? t.saving : t.save}
+                </button>
+              </div>
+              <p id="profile-phone-hint" className="mt-1.5 text-[13px] text-muted-foreground">
+                {t.hint}
               </p>
-            </div>
-          </section>
-          <form onSubmit={save} className="p-5">
-            <h2 className="text-[13px] text-muted-foreground">{t.contact}</h2>
-            {loadFailed ? (
-              <p role="alert" className="mt-2 flex items-center gap-1.5 text-sm text-destructive">
-                {t.loadFailed}
-              </p>
-            ) : (
-              <>
-                <label htmlFor="profile-phone" className="mt-1 block text-sm font-semibold">
-                  {t.phone}
-                </label>
-                <div className="mt-1 flex gap-2">
-                  <input
-                    id="profile-phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    maxLength={50}
-                    value={phone}
-                    disabled={!loaded}
-                    onChange={(event) => setPhone(event.target.value)}
-                    aria-describedby="profile-phone-hint"
-                    aria-invalid={error ? true : undefined}
-                    className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-border bg-card px-3 text-[15px] outline-none transition-[border-color,box-shadow] duration-200 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive"
-                  />
-                  <button
-                    type="submit"
-                    disabled={!loaded || saving}
-                    className="min-h-11 shrink-0 rounded-[10px] bg-primary px-5 text-[15px] font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90 active:scale-[0.97] disabled:opacity-60"
-                  >
-                    {saving ? t.saving : t.save}
-                  </button>
-                </div>
-                <p id="profile-phone-hint" className="mt-1.5 text-[13px] text-muted-foreground">
-                  {t.hint}
+              {error && (
+                <p role="alert" className="mt-1.5 text-[13px] text-destructive">
+                  {error}
                 </p>
-                {error && (
-                  <p role="alert" className="mt-1.5 text-[13px] text-destructive">
-                    {error}
-                  </p>
-                )}
-              </>
-            )}
-          </form>
-        </div>
-      </main>
+              )}
+            </>
+          )}
+        </form>
+      </div>
     </div>
+  )
+}
+
+/** The profile has no sidebar entry (it opens from the top bar), so none is marked. */
+function ProfileInShell() {
+  const { user } = useAuth()
+  const router = useRouter()
+  if (!user) return null
+  const home = homeRouteForRole(user.role)
+  const navigation = navigationByRole[user.role]
+  return (
+    <DashboardShell
+      role={user.role}
+      navigation={navigation}
+      activeItemId={null}
+      onItemChange={(id) => router.push(id === navigation[0].id ? home : `${home}?tab=${id}`)}
+    >
+      <ProfileBody />
+    </DashboardShell>
   )
 }
 
@@ -181,7 +189,7 @@ export default function ProfilePage() {
   return (
     <ThemeProvider>
       <ProtectedRoute>
-        <ProfileBody />
+        <ProfileInShell />
       </ProtectedRoute>
     </ThemeProvider>
   )
