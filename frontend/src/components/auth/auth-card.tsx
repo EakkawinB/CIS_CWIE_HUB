@@ -99,13 +99,15 @@ export function AuthCard() {
   )
 
   // The session is already in the cookies the server just set; only go home.
-  const signIn = ({ role }: VerifiedLogin) => {
+  const signIn = async ({ role }: VerifiedLogin) => {
     toast.success(t.signedIn)
     setSent(null)
-    // A student who came to register stays on the card, where the form now shows.
+    // A student who came to register stays on the card, where the form now shows,
+    // unless the registration is already approved: then the home page is the place.
     if (mode === 'register' && role === 'student' && !redirect) {
       setCodeFor(null)
-      void refresh()
+      const me = await refresh()
+      if (me?.eligibility === 'approved') window.location.href = safeRedirect(null, role)
       return
     }
     window.location.href = safeRedirect(redirect, role)
@@ -184,39 +186,27 @@ export function AuthCard() {
                 </div>
                 {sent ? (
                   <RegistrationSent data={sent} />
-                ) : user?.role === 'student' ? (
+                ) : (
                   <RegistrationPanel
+                    email={user?.role === 'student' ? user.email : null}
+                    onCode={(email, requests) => setCodeFor({ email, requests })}
+                    otpOn={internalOtp}
+                    sso={
+                      <>
+                        <p className="text-sm text-muted-foreground">{t.registerSsoOnly}</p>
+                        {ssoButton}
+                        {ssoError && (
+                          <p role="alert" className="text-sm font-medium text-destructive">
+                            {ssoError}
+                          </p>
+                        )}
+                      </>
+                    }
                     onSent={(result) => {
                       setSent(result)
                       clearExpired()
                     }}
                   />
-                ) : (
-                  <>
-                  <ol className="space-y-2">
-                    {t.registerSteps.map((step, index) => (
-                      <li key={step} className="flex gap-3 text-sm">
-                        <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary-text">
-                          {index + 1}
-                        </span>
-                        {step}
-                      </li>
-                    ))}
-                  </ol>
-                  {internalOtp ? (
-                    <EmailCodeForm onSent={(email, requests) => setCodeFor({ email, requests })} />
-                  ) : (
-                    <div className="space-y-3">
-                      <p className="text-sm text-muted-foreground">{t.registerSsoOnly}</p>
-                      {ssoButton}
-                      {ssoError && (
-                        <p role="alert" className="text-sm font-medium text-destructive">
-                          {ssoError}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  </>
                 )}
                 <p className="text-center text-[13px] text-muted-foreground">
                   {t.haveAccount}{' '}

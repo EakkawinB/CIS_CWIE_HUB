@@ -3,7 +3,7 @@
 // The transcript box (docs/ui-guide.html "อัปโหลดไฟล์: ลากวาง + preview PDF", with the check line of
 // #register). The server checks the file again; the checks here only save a round trip.
 import { useEffect, useRef, useState, type DragEvent } from 'react'
-import { ArrowLeftRight, Check, Trash2, TriangleAlert, X } from 'lucide-react'
+import { ArrowLeftRight, Check, Trash2, X } from 'lucide-react'
 import type { RegistrationCopy } from '@/lib/copy/registration'
 import { cn } from '@/lib/utils'
 
@@ -28,7 +28,6 @@ const iconButton =
 export function TranscriptUpload({
   file,
   refused,
-  missing,
   maxMb,
   disabled,
   sending,
@@ -38,8 +37,6 @@ export function TranscriptUpload({
 }: {
   file: File | null
   refused: RefusedFile | null
-  /** The form was sent with nothing attached. */
-  missing: boolean
   maxMb: number
   disabled: boolean
   sending: boolean
@@ -172,7 +169,6 @@ export function TranscriptUpload({
             disabled={disabled}
             data-over={over}
             aria-labelledby="reg-transcript-label reg-transcript-drop reg-transcript-hint"
-            aria-describedby="reg-transcript-mistake"
             className={cn(
               'block w-full cursor-pointer rounded-[12px] border-2 border-dashed border-border p-5 text-center text-sm text-muted-foreground outline-none transition-[background-color,border-color] duration-[220ms] hover:border-primary-text hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-60',
               lit,
@@ -195,10 +191,6 @@ export function TranscriptUpload({
           {t.fileOk(sizeInMb(file.size), maxMb)}
         </div>
       )}
-      <p id="reg-transcript-mistake" aria-live="polite" className={cn(missing && 'mt-1 flex items-start gap-1.5 text-[13px] font-semibold text-destructive')}>
-        {missing && <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
-        {missing && t.needFile}
-      </p>
       <p className="mt-2 text-xs text-muted-foreground">{t.fileNote}</p>
     </div>
   )

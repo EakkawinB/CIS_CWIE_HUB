@@ -22,7 +22,7 @@ interface AuthContextType {
   /** True after a call answered 401 while signed in; the session popup shows. */
   sessionExpired: boolean
   /** Ask the server who is signed in (the cookie decides). */
-  refresh: () => Promise<void>
+  refresh: () => Promise<AuthUser | null>
   /** End the session on the server, then forget the user here. */
   logout: () => Promise<void>
   /** Continue as another held role; the server re-issues the session cookies. */
@@ -58,12 +58,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const { user: session } = await authApi.getCurrentUser()
-      setUser(toAuthUser(session))
+      const next = toAuthUser(session)
+      setUser(next)
+      return next
     } catch (error) {
       // 401 = nobody is signed in. A network error leaves the page signed out
       // rather than guessing; the next navigation asks again.
       if (!(error instanceof ApiError)) console.error('Failed to read the session:', error)
       setUser(null)
+      return null
     }
   }, [])
 

@@ -10,15 +10,14 @@ import { getTranslation } from '@/lib/translations'
 import { requestsLeft } from './otp-dialog'
 
 /** Asks for a code; the reply is the same whether or not the address is known. */
-export function EmailCodeForm({ onSent }: { onSent: (email: string, requests: RequestsLeft | null) => void }) {
+export function useCodeRequest(onSent: (email: string, requests: RequestsLeft | null) => void) {
   const { language } = useLanguage()
-  const t = authCopy[language]
   const [email, setEmail] = useState('')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const send = async (event: FormEvent) => {
-    event.preventDefault()
+  const send = async (event?: FormEvent) => {
+    event?.preventDefault()
     if (sending) return
     setError(null)
     if (!email.trim()) {
@@ -38,6 +37,14 @@ export function EmailCodeForm({ onSent }: { onSent: (email: string, requests: Re
       setSending(false)
     }
   }
+
+  return { email, setEmail, sending, error, send }
+}
+
+export function EmailCodeForm({ onSent }: { onSent: (email: string, requests: RequestsLeft | null) => void }) {
+  const { language } = useLanguage()
+  const t = authCopy[language]
+  const { email, setEmail, sending, error, send } = useCodeRequest(onSent)
 
   return (
     <form onSubmit={send} className="space-y-3">

@@ -176,13 +176,15 @@ test('blocks the screen while a slow verification runs', async ({ page }) => {
   await expect(page.getByText('กำลังยืนยันรหัส OTP…')).toBeVisible()
 })
 
-test('opens the register side from the link and offers no public upload', async ({ page }) => {
+test('opens the register side from the link, with the whole form and nothing sendable before the code', async ({ page }) => {
   await open(page, '/login?mode=register')
 
   await expect(page.getByRole('radio', { name: 'ลงทะเบียน' })).toBeChecked()
   await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
-  await expect(page.getByRole('listitem')).toContainText(['รับรหัส OTP ทางอีเมลมหาวิทยาลัย', 'กรอก GPAX', 'รอเจ้าหน้าที่ภาควิชาอนุมัติ'])
-  await expect(page.locator('input[type="file"]')).toHaveCount(0)
+  // One page (R24, Night 2026-12-18): every field is there; the file box only picks a file, and the
+  // register button stays off until the code is verified (the server refuses a request without a session).
+  await expect(page.locator('input[type="file"]')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'ลงทะเบียน', exact: true })).toBeDisabled()
   await expect(await requestCode(page)).toContainText(EMAIL)
 })
 

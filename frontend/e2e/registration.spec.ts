@@ -64,8 +64,46 @@ test('a signed-in student gets the form, with name and ID from the roster', asyn
   }
   await expect(card(page)).toContainText('ลากไฟล์มาวาง หรือ')
   await expect(card(page)).toContainText('PDF ไม่เกิน 10 MB')
-  await expect(page.getByLabel('อีเมล')).toHaveCount(0)
+  // The address that was verified stays in the form, locked, with a badge instead of the button.
+  await expect(card(page).getByLabel('อีเมล')).toHaveValue('student@email.kmutnb.ac.th')
+  await expect(card(page).getByLabel('อีเมล')).toHaveAttribute('readonly', '')
+  await expect(card(page)).toContainText('ยืนยันอีเมลแล้ว')
+  await expect(card(page).getByRole('button', { name: 'ส่งรหัส OTP' })).toHaveCount(0)
   expect(errors).toEqual([])
+})
+
+test('before the code is verified every field is on the page, and nothing can be sent', async ({ page }) => {
+  // Not signed in: /auth/me answers 401 and the roster is never asked.
+  await stubApi(page, { '/public/otp-policy': { expires_seconds: 300, max_attempts: 5, lock_seconds: 600, resend_seconds: 30 } })
+  await page.goto('/login?mode=register')
+  await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
+
+  // E-mail with its button beside it.
+  const email = card(page).getByLabel('อีเมล')
+  await expect(email).toBeEditable()
+  await expect(card(page).getByRole('button', { name: 'ส่งรหัส OTP' })).toBeVisible()
+  // Name and ID are locked and empty until the roster is read.
+  for (const label of ['ชื่อ', 'นามสกุล', 'รหัสนักศึกษา']) {
+    const field = card(page).getByRole('textbox', { name: label, exact: true })
+    await expect(field).toHaveValue('')
+    await expect(field).toHaveAttribute('readonly', '')
+  }
+  // The rest can be filled at once, and the button still waits for the code.
+  await gpax(page).fill('3.42')
+  await credits(page).fill('96')
+  await file(page).setInputFiles(PDF)
+  await expect(card(page)).toContainText('transcript_6704062611234.pdf')
+  await expect(send(page)).toBeDisabled()
+  await expect(card(page)).toContainText('ยืนยันอีเมลด้วย OTP ก่อน')
+})
+
+test('with university OTP off the form shows SSO in place of the e-mail row', async ({ page }) => {
+  await stubApi(page, { '/public/otp-policy': { expires_seconds: 300, max_attempts: 5, lock_seconds: 600, resend_seconds: 30, internal_otp_enabled: false } })
+  await page.goto('/login?mode=register')
+  await expect(card(page).getByRole('button', { name: /ICIT Account/ })).toBeVisible()
+  await expect(card(page).getByLabel('อีเมล')).toHaveCount(0)
+  await expect(gpax(page)).toBeVisible()
+  await expect(send(page)).toBeDisabled()
 })
 
 test('English shows the English name from the roster', async ({ page }) => {
@@ -78,10 +116,8 @@ test('English shows the English name from the roster', async ({ page }) => {
 test('says what is wrong and sends nothing until it is right', async ({ page }) => {
   const posted = await open(page)
 
-  await send(page).click()
-  await expect(card(page)).toContainText('กรอก GPAX')
-  await expect(card(page)).toContainText('กรอกหน่วยกิตสะสม')
-  await expect(card(page)).toContainText('แนบไฟล์ transcript')
+  // Night, 2026-12-18: the button waits until the code is verified and everything is filled in.
+  await expect(send(page)).toBeDisabled()
 
   await gpax(page).fill('4.5')
   await credits(page).fill('111')
@@ -97,7 +133,7 @@ test('says what is wrong and sends nothing until it is right', async ({ page }) 
   await file(page).setInputFiles({ name: 'big.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-' + 'x'.repeat(10 * 1024 * 1024)) })
   await expect(card(page)).toContainText('ไฟล์ใหญ่เกิน 10 MB')
 
-  await send(page).click()
+  await expect(send(page)).toBeDisabled()
   expect(posted).toEqual([])
 })
 
@@ -163,7 +199,10 @@ test('after sending, the result stays, and a reload is signed out', async ({ pag
   ended = true
   await page.reload()
   await expect(page.getByRole('button', { name: 'ส่งรหัส OTP' })).toBeVisible()
-  await expect(card(page)).toHaveCount(0)
+  // Signed out: the result card is gone and the form is back, empty, with nothing to send.
+  await expect(card(page)).not.toContainText('ส่งคำขอลงทะเบียนแล้ว')
+  await expect(card(page).getByRole('textbox', { name: 'รหัสนักศึกษา', exact: true })).toHaveValue('')
+  await expect(send(page)).toBeDisabled()
 })
 
 test('someone still signed in while waiting sees only that', async ({ page }) => {
@@ -185,6 +224,10 @@ test('a rejected student sees the reason and may send again', async ({ page }) =
   await open(page, { ...FORM, eligibility_status: 'rejected', latest: { ...LATEST, status: 'rejected', review_note: 'ไฟล์ไม่ชัด' } })
   await expect(card(page)).toContainText('คำขอครั้งก่อนไม่ผ่านการอนุมัติ')
   await expect(card(page)).toContainText('ไฟล์ไม่ชัด')
+  await expect(send(page)).toBeDisabled()
+  await gpax(page).fill('3.42')
+  await credits(page).fill('96')
+  await file(page).setInputFiles(PDF)
   await expect(send(page)).toBeEnabled()
 })
 
@@ -223,6 +266,11 @@ test('verifying the code on the register side stays on the card', async ({ page 
   await page.goto('/login?mode=register')
   // The server renders the sign-in side first; wait for the switch before typing.
   await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
+  // Everything the student can type is typed before the code; only name and ID wait for it.
+  await gpax(page).fill('3.42')
+  await credits(page).fill('96')
+  await file(page).setInputFiles(PDF)
+  await expect(send(page)).toBeDisabled()
   await page.getByLabel('อีเมล').fill('s6704062611234@email.kmutnb.ac.th')
   await page.getByRole('button', { name: 'ส่งรหัส OTP' }).click()
   const dialog = page.getByTestId('otp-dialog')
@@ -231,6 +279,10 @@ test('verifying the code on the register side stays on the card', async ({ page 
   await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
 
   await expect(card(page).getByLabel('รหัสนักศึกษา')).toHaveValue('6704062611234')
+  await expect(card(page).getByRole('textbox', { name: 'ชื่อ', exact: true })).toHaveValue('ภูมิ')
+  await expect(gpax(page)).toHaveValue('3.42')
+  await expect(credits(page)).toHaveValue('96')
+  await expect(send(page)).toBeEnabled()
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/login?mode=register')
 })
 
