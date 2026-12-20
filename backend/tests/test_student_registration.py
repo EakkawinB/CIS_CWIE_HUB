@@ -1,34 +1,31 @@
-"""The R3 registration form: GET and POST /me/registration.
+"""The public registration form (R25): GET and POST /public/registration.
 
-Offline: in-memory SQLite, a fake Redis and a fake Storage.
+No sign-in and no OTP. Offline: in-memory SQLite, a fake Redis and a fake Storage.
 """
 
 import unittest
 from unittest.mock import AsyncMock, patch
-
-from fastapi import HTTPException
-
-from app.config import settings
 
 from app.models.academic_year import AcademicYear
 from app.models.cwie_setting import CwieSetting
 from app.models.student import Student
 from app.models.student_registration import StudentRegistration
 from app.models.system_setting import SystemSetting
-from app.models.user_role import UserRole
+from app.models.user import User
 from app.routers import student_registration as router_module
 from app.services import student_registration_service as service
 from tests.session_helpers import *  # noqa: F401,F403
 from tests.session_helpers import Base2b
 
 YEAR = UUID("e0000000-0000-4000-8000-000000000001")
-OLD_YEAR = UUID("e0000000-0000-4000-8000-000000000002")
 PDF = b"%PDF-1.7\n" + b"x" * 200
+URL = "/public/registration"
+# On the roster below.
+EMAIL = "s6704062600001@email.kmutnb.ac.th"
+CODE = "6704062600001"
 
 
 class RegistrationBase(Base2b):
-    real_account_check = True
-    status = "not_registered"
     opens_in = -timedelta(days=1)
     closes_in = timedelta(days=1)
     min_gpax = 2.25
@@ -41,22 +38,14 @@ class RegistrationBase(Base2b):
         db = self.Session()
         db.add(AcademicYear(year_id=YEAR, year_be=2569, year_ce=2026, semester=1, is_current=True,
                             created_at=now, updated_at=now))
-        db.add(AcademicYear(year_id=OLD_YEAR, year_be=2568, year_ce=2025, semester=1, is_current=False,
-                            created_at=now, updated_at=now))
         db.add(CwieSetting(
             cwie_setting_id=uuid4(), academic_year_id=YEAR, min_gpax=self.min_gpax,
             min_earned_credits=self.min_credits, max_earned_credits=110,
             registration_opens_at=None if self.opens_in is None else now + self.opens_in,
             registration_closes_at=None if self.closes_in is None else now + self.closes_in,
         ))
-        db.add(Student(student_id="6704062600001", user_id=USER_ID, email="s1@email.kmutnb.ac.th",
-                       first_name="ภูมิ", last_name="ใจดี", first_name_en="Phum", last_name_en="Jaidee",
-                       is_active=True, academic_year_id=YEAR, eligibility_status=self.status))
-        # This account is only on last year's roster.
-        db.add(Student(student_id="6604062600002", user_id=OTHER_ID, email="s2@email.kmutnb.ac.th",
-                       first_name="A", last_name="B", is_active=True, academic_year_id=OLD_YEAR))
-        for uid, role in ((USER_ID, "student"), (OTHER_ID, "student"), (ADMIN_ID, "admin")):
-            db.add(UserRole(user_id=uid, role=role))
+        db.add(Student(id=1, student_id=CODE, user_id=USER_ID, email=EMAIL, first_name="ภูมิ",
+                       last_name="ใจดี", is_active=True, academic_year_id=YEAR))
         db.commit()
         db.close()
 
@@ -66,26 +55,19 @@ class RegistrationBase(Base2b):
             patcher = patch.object(service, name, side_effect=fake)
             patcher.start()
             self.addCleanup(patcher.stop)
+        patcher = patch("app.core.rate_limit.get_redis", new=AsyncMock(return_value=self.redis))
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     def fake_upload(self, path, content, content_type, upsert=True):
         self.uploads.append({"path": path, "size": len(content), "type": content_type, "upsert": upsert})
         return path
 
-    def auth(self, user_id=USER_ID, email="s1@email.kmutnb.ac.th", role="student"):
-        issued = self.issue(user_id=user_id, email=email, role=role)
-        return {"Authorization": f"Bearer {issued.token}"}
-
-    def get(self, headers=None):
-        return self.client.get("/me/registration", headers=headers or self.auth())
-
-    def post(self, gpax="3.42", credits="96", content=PDF, name="transcript.pdf",
-             mime="application/pdf", extra=None, headers=None):
-        return self.client.post(
-            "/me/registration",
-            headers=headers or self.auth(),
-            data={"gpax": gpax, "earned_credits": credits, **(extra or {})},
-            files={"transcript": (name, content, mime)},
-        )
+    def post(self, content=PDF, name="transcript.pdf", mime="application/pdf", extra=None, **fields):
+        data = {"email": EMAIL, "student_code": CODE, "first_name": "ภูมิ", "last_name": "ใจดี",
+                "gpax": "3.42", "earned_credits": "96", **fields, **(extra or {})}
+        files = None if content is None else {"transcript": (name, content, mime)}
+        return self.client.post(URL, data=data, files=files)
 
     def rows(self):
         db = self.Session()
@@ -94,96 +76,99 @@ class RegistrationBase(Base2b):
         finally:
             db.close()
 
-    def eligibility(self):
+    def snapshot(self):
+        """The student records, which only an approval may change."""
         db = self.Session()
         try:
-            return db.query(Student).filter(Student.user_id == USER_ID).one().eligibility_status
+            students = [(s.id, s.email, s.first_name, s.student_id, s.eligibility_status, s.gpax)
+                        for s in db.query(Student).order_by(Student.id)]
+            return students, db.query(User).count()
         finally:
             db.close()
 
-    def assert_nothing_saved(self):
+    def assert_refused(self, response, code, status_code=422):
+        self.assertEqual(response.status_code, status_code, response.text)
+        self.assertEqual(response.json()["detail"]["code"], code)
         self.assertEqual(self.uploads, [])
         self.assertEqual(self.rows(), [])
 
 
 class OpenWindowTests(RegistrationBase):
-    def test_sending_the_form_signs_the_student_out(self):
-        """R23 item 23: a waiting student is not signed in."""
-        headers = self.auth()
-        response = self.post(headers=headers)
-        self.assertEqual(response.status_code, 201, response.text)
-        cleared = " ".join(response.headers.get_list("set-cookie"))
-        for name in (settings.SESSION_COOKIE_NAME, settings.CSRF_COOKIE_NAME):
-            self.assertIn(f'{name}=""', cleared)
-        self.assertEqual(self.get(headers=headers).status_code, 401)
-
-    def test_a_saved_form_is_not_reported_as_an_error_when_sign_out_fails(self):
-        failing = AsyncMock(side_effect=HTTPException(status_code=503))
-        with patch.object(router_module.session_service, "revoke_session", new=failing):
-            response = self.post()
-        self.assertEqual(response.status_code, 201, response.text)
-        self.assertIn(f'{settings.SESSION_COOKIE_NAME}=""', " ".join(response.headers.get_list("set-cookie")))
-        self.assertEqual(len(self.rows()), 1)
-
-    def test_the_form_reads_the_roster_and_the_rules(self):
-        body = self.get().json()
-        self.assertEqual(body["eligibility_status"], "not_registered")
-        self.assertEqual(body["student_code"], "6704062600001")
-        self.assertEqual((body["first_name"], body["last_name"]), ("ภูมิ", "ใจดี"))
-        self.assertEqual((body["first_name_en"], body["last_name_en"]), ("Phum", "Jaidee"))
+    def test_anyone_can_read_the_rules_of_the_form(self):
+        body = self.client.get(URL).json()
         self.assertTrue(body["window"]["is_open"])
         self.assertEqual(body["rules"], {"min_gpax": 2.25, "min_earned_credits": 78, "max_earned_credits": 110})
         self.assertEqual(body["max_upload_mb"], 10)
-        self.assertIsNone(body["latest"])
 
-    def test_a_submission_is_stored_and_waits_for_staff(self):
-        response = self.post()
+    def test_a_request_is_stored_without_touching_the_student_records(self):
+        before = self.snapshot()
+        response = self.post(first_name="  สมชาย ", email="S6704062600001@Email.KMUTNB.ac.th")
         self.assertEqual(response.status_code, 201, response.text)
-        body = response.json()
-        self.assertEqual(body["eligibility_status"], "pending")
-        self.assertEqual(body["latest"]["status"], "submitted")
-        self.assertTrue(body["latest"]["auto_check_passed"])
-        self.assertEqual([c["rule"] for c in body["latest"]["checks"]], ["min_earned_credits", "min_gpax"])
-        self.assertNotIn("transcript_path", response.text)
-
         [row] = self.rows()
+        self.assertEqual((row.email, row.student_code, row.first_name, row.last_name, row.student_row_id),
+                         (EMAIL, CODE, "สมชาย", "ใจดี", 1))
+        self.assertEqual((row.status, row.academic_year_id), ("submitted", YEAR))
+        self.assertEqual(self.snapshot(), before)
+
         [upload] = self.uploads
         self.assertEqual(row.transcript_path, upload["path"])
         self.assertTrue(upload["path"].startswith(f"registrations/{YEAR}/"), upload["path"])
         self.assertTrue(upload["path"].endswith(".pdf"))
         self.assertNotIn("transcript.pdf", upload["path"])  # never built from the sent name
         self.assertEqual((upload["type"], upload["upsert"]), ("application/pdf", False))
-        self.assertEqual(self.eligibility(), "pending")
+
+    def test_the_answer_does_not_say_whether_the_person_is_known(self):
+        known = self.post().json()
+        unknown = self.post(email="nobody@kmutnb.ac.th", student_code="6704062699999",
+                            first_name="ใคร", last_name="ก็ได้").json()
+        for body in (known, unknown):
+            body.pop("submitted_at")
+        self.assertEqual(known, unknown)
+        self.assertEqual(sorted(known), ["checks", "earned_credits", "gpax", "max_upload_mb"])
+        self.assertIsNone(self.rows()[1].student_row_id)
 
     def test_a_failed_rule_still_reaches_staff_with_a_flag(self):
-        response = self.post(gpax="2.00", credits="60")
+        response = self.post(gpax="2.00", earned_credits="60")
         self.assertEqual(response.status_code, 201, response.text)
-        latest = response.json()["latest"]
-        self.assertFalse(latest["auto_check_passed"])
         self.assertEqual(
-            latest["checks"],
+            response.json()["checks"],
             [{"rule": "min_earned_credits", "passed": False, "value": 60, "limit": 78},
              {"rule": "min_gpax", "passed": False, "value": 2.0, "limit": 2.25}],
         )
+        self.assertFalse(self.rows()[0].auto_check_passed)
 
-    def test_a_second_submission_while_waiting_is_refused(self):
+    def test_a_second_request_is_accepted_and_both_are_kept(self):
+        # A unique rule here would let someone else block the real student.
         self.assertEqual(self.post().status_code, 201)
-        again = self.post()
-        self.assertEqual(again.status_code, 409)
-        self.assertEqual(again.json()["detail"]["code"], "already_submitted")
-        self.assertEqual(len(self.uploads), 1)
+        self.assertEqual(self.post().status_code, 201)
+        self.assertEqual(len(self.rows()), 2)
+
+    def test_only_university_addresses(self):
+        for email in ("a@gmail.com", "a@mail.kmutnb.ac.th", "a@email.kmutnb.ac.th.evil.com", "not-an-email", ""):
+            with self.subTest(email=email):
+                self.assert_refused(self.post(email=email), "email")
+
+    def test_the_student_id_is_13_digits(self):
+        for code in ("670406260000", "67040626000011", "670406260000a", ""):
+            with self.subTest(code=code):
+                self.assert_refused(self.post(student_code=code), "student_code")
+
+    def test_names_are_required_and_capped(self):
+        for field in ("first_name", "last_name"):
+            for value in ("", "   ", "x" * 101, "a\nb"):
+                with self.subTest(field=field, value=value[:5]):
+                    self.assert_refused(self.post(**{field: value}), field)
 
     def test_bad_numbers_are_input_errors(self):
         cases = [("4.01", "96", "gpax"), ("3.123", "96", "gpax"), ("abc", "96", "gpax"), ("-1", "96", "gpax"),
                  ("3.00", "-1", "earned_credits"), ("3.00", "96.5", "earned_credits"),
                  ("3.00", "111", "credits_over_max")]
-        headers = self.auth()
         for gpax, credits, code in cases:
             with self.subTest(gpax=gpax, credits=credits):
-                response = self.post(gpax=gpax, credits=credits, headers=headers)
-                self.assertEqual(response.status_code, 422, response.text)
-                self.assertEqual(response.json()["detail"]["code"], code)
-        self.assert_nothing_saved()
+                self.assert_refused(self.post(gpax=gpax, earned_credits=credits), code)
+
+    def test_the_transcript_is_required(self):
+        self.assert_refused(self.post(content=None), "transcript_required")
 
     def test_only_a_real_pdf_is_accepted(self):
         cases = [
@@ -193,114 +178,66 @@ class OpenWindowTests(RegistrationBase):
             {"content": b"not a pdf"},
             {"content": b""},
         ]
-        headers = self.auth()
         for case in cases:
             with self.subTest(**{k: str(v)[:20] for k, v in case.items()}):
-                response = self.post(headers=headers, **case)
-                self.assertEqual(response.status_code, 422, response.text)
-                self.assertEqual(response.json()["detail"]["code"], "transcript_not_pdf")
-        self.assert_nothing_saved()
+                self.assert_refused(self.post(**case), "transcript_not_pdf")
+
+    def test_other_fields_are_refused(self):
+        self.assert_refused(self.post(extra={"status": "approved"}), "unknown_field")
 
     def test_the_size_limit_comes_from_the_system_settings(self):
         db = self.Session()
         db.add(SystemSetting(id=1, max_upload_size_mb=1))
         db.commit()
         db.close()
-        response = self.post(content=b"%PDF-" + b"x" * (1024 * 1024))
-        self.assertEqual(response.status_code, 422)
-        self.assertEqual(response.json()["detail"]["code"], "transcript_too_large")
-        self.assert_nothing_saved()
-
-    def test_a_file_of_exactly_the_limit_is_accepted(self):
-        db = self.Session()
-        db.add(SystemSetting(id=1, max_upload_size_mb=1))
-        db.commit()
-        db.close()
         head = b"%PDF-"
-        over = self.post(content=head + b"x" * (1024 * 1024 - len(head) + 1))
-        self.assertEqual(over.json()["detail"]["code"], "transcript_too_large")
+        # Just over the file limit, and far over the limit of the whole request.
+        for size in (1024 * 1024 - len(head) + 1, 3 * 1024 * 1024):
+            with self.subTest(size=size):
+                self.assert_refused(self.post(content=head + b"x" * size), "transcript_too_large")
         exact = self.post(content=head + b"x" * (1024 * 1024 - len(head)))
         self.assertEqual(exact.status_code, 201, exact.text)
-
-    def test_name_and_student_id_cannot_be_sent(self):
-        response = self.post(extra={"first_name": "Someone"})
-        self.assertEqual(response.status_code, 422)
-        self.assert_nothing_saved()
-
-    def test_only_a_student_may_use_it(self):
-        admin = self.auth(user_id=ADMIN_ID, email="admin@email.kmutnb.ac.th", role="admin")
-        self.assertEqual(self.get(admin).status_code, 403)
-        self.assertEqual(self.post(headers=admin).status_code, 403)
-        self.assertEqual(self.client.get("/me/registration").status_code, 401)
-        self.assert_nothing_saved()
-
-    def test_a_student_not_on_this_years_roster_is_refused(self):
-        old = self.auth(user_id=OTHER_ID, email="s2@email.kmutnb.ac.th")
-        self.assertEqual(self.get(old).status_code, 404)
-        self.assertEqual(self.post(headers=old).status_code, 404)
-        self.assert_nothing_saved()
-
-    def test_a_cookie_session_needs_the_csrf_header(self):
-        issued = self.issue(user_id=USER_ID)
-        response = self.post(headers=self.cookie(issued.token))
-        self.assertEqual(response.status_code, 403)
-        self.assert_nothing_saved()
 
     def test_nothing_is_recorded_when_storage_fails(self):
         with patch.object(service, "upload_file", side_effect=RuntimeError("down")):
             response = self.post()
         self.assertEqual(response.status_code, 503)
         self.assertEqual(self.rows(), [])
-        self.assertEqual(self.eligibility(), "not_registered")
 
-    def test_a_lost_race_removes_the_uploaded_file(self):
-        db = self.Session()
-        student = db.query(Student).filter(Student.user_id == USER_ID).one()
-        db.add(StudentRegistration(student_row_id=student.id, academic_year_id=YEAR, gpax=3, earned_credits=90,
-                                   transcript_path="p", auto_check_passed=True))
-        db.commit()
-        db.close()
-        response = self.post()
-        self.assertEqual(response.status_code, 409, response.text)
+    def test_the_uploaded_file_is_removed_when_the_row_cannot_be_saved(self):
+        with patch("sqlalchemy.orm.Session.commit", side_effect=RuntimeError("db down")):
+            with self.assertRaises(RuntimeError):
+                self.post()
         self.assertEqual(self.deleted, [self.uploads[0]["path"]])
 
 
-class RejectedMayResubmitTests(RegistrationBase):
-    status = "rejected"
-
-    def test_the_history_is_kept(self):
-        db = self.Session()
-        student = db.query(Student).filter(Student.user_id == USER_ID).one()
-        db.add(StudentRegistration(student_row_id=student.id, academic_year_id=YEAR, gpax=3, earned_credits=90,
-                                   transcript_path="p", auto_check_passed=True, status="rejected",
-                                   review_note="ไฟล์ไม่ชัด",
-                                   submitted_at=datetime.now(timezone.utc) - timedelta(days=1)))
-        db.commit()
-        db.close()
-        self.assertEqual(self.get().json()["latest"]["review_note"], "ไฟล์ไม่ชัด")
+class LimitTests(RegistrationBase):
+    def test_one_address_cannot_send_without_end(self):
+        limit = router_module.settings.REGISTRATION_EMAIL_LIMIT
+        for _ in range(limit):
+            self.assertEqual(self.post().status_code, 201)
         response = self.post()
-        self.assertEqual(response.status_code, 201, response.text)
-        self.assertEqual(response.json()["latest"]["status"], "submitted")
-        self.assertEqual(len(self.rows()), 2)
+        self.assertEqual(response.status_code, 429)
+        self.assertIn("retry-after", response.headers)
+        self.assertEqual(len(self.uploads), limit)
 
+    def test_one_network_address_cannot_send_without_end(self):
+        with patch.object(router_module._IP_LIMITER, "limit", 2):
+            for number in range(2):
+                self.assertEqual(self.post(email=f"a{number}@kmutnb.ac.th").status_code, 201)
+            self.assertEqual(self.post(email="a9@kmutnb.ac.th").status_code, 429)
 
-class ApprovedTests(RegistrationBase):
-    status = "approved"
-
-    def test_an_approved_student_does_not_register_again(self):
-        response = self.post()
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json()["detail"]["code"], "already_approved")
-        self.assert_nothing_saved()
+    def test_without_redis_nothing_is_accepted(self):
+        with patch("app.core.rate_limit.get_redis", new=AsyncMock(return_value=None)):
+            response = self.post()
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(self.uploads, [])
 
 
 class ClosedWindow:
     def assert_closed(self):
-        self.assertFalse(self.get().json()["window"]["is_open"])
-        response = self.post()
-        self.assertEqual(response.status_code, 403, response.text)
-        self.assertEqual(response.json()["detail"]["code"], "window_closed")
-        self.assert_nothing_saved()
+        self.assertFalse(self.client.get(URL).json()["window"]["is_open"])
+        self.assert_refused(self.post(), "window_closed", 403)
 
 
 class NoDatesTests(ClosedWindow, RegistrationBase):

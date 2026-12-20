@@ -5,6 +5,7 @@ import { FlaskConical } from 'lucide-react'
 import { ApiError, devLoginApi } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
 import { homeRouteForRole, safeRedirect } from '@/lib/rbac'
+import { markSignedIn } from '@/components/feedback/page-loading'
 
 type Account = { email: string; roles: string[] }
 
@@ -52,6 +53,7 @@ export function DevLoginPanel({ redirect }: { redirect: string | null }) {
     try {
       const answer = await devLoginApi.login(email, roles.length > 1 && role ? role : undefined)
       const active = answer.active_role ?? answer.role
+      markSignedIn()
       window.location.assign(redirect ? safeRedirect(redirect, active) : homeRouteForRole(active))
     } catch (failure) {
       setBusy(false)

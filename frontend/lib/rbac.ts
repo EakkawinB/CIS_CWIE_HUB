@@ -78,9 +78,7 @@ export function safeRedirect(target: string | null | undefined, role?: string | 
     return home
   }
   if (url.origin !== 'http://redirect.invalid') return home
-  // The register side of the sign-in card is where a student fills in the R3 form.
-  const registerSide = url.pathname === '/login' && url.search === '?mode=register' && normalizeRole(role) === 'student'
-  const allowed = registerSide || COMMON_ROUTES.includes(url.pathname) || canAccessRoute(role, url.pathname)
+  const allowed = COMMON_ROUTES.includes(url.pathname) || canAccessRoute(role, url.pathname)
   return allowed ? `${url.pathname}${url.search}` : home
 }
 

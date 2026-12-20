@@ -1,7 +1,7 @@
-"""R3 and R23 item 23: a student who is not approved yet.
+"""R3 and R25: a student who is not approved yet.
 
-Waiting students cannot sign in; a student who is not approved reaches only the
-registration, profile and sign-out routes, whatever the screen does.
+They cannot sign in; a session they already have reaches only the profile and
+sign-out routes, whatever the screen does.
 """
 
 import json
@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, patch
 from app.main import app as real_app
 from app.models.academic_year import AcademicYear
 from app.models.student import Student
+from app.models.student_registration import StudentRegistration
 from app.models.user import User
 from app.models.user_role import UserRole
 from app.routers import auth as auth_router
@@ -23,7 +24,6 @@ from tests.session_helpers import Base2b
 YEAR = UUID("e0000000-0000-4000-8000-000000000001")
 OPEN_ROUTES = {
     ("GET", "/auth/me"), ("POST", "/auth/logout"), ("POST", "/auth/switch-role"),
-    ("GET", "/me/registration"), ("POST", "/me/registration"),
     ("GET", "/me/profile"), ("PATCH", "/me/profile"),
 }
 
@@ -79,12 +79,12 @@ class EveryRouteTests(GateBase):
                 checked += 1
         self.assertGreater(checked, 40)
 
-    def test_registration_and_profile_stay_open(self):
+    def test_the_profile_stays_open(self):
         real_app.dependency_overrides[get_db] = self.app.dependency_overrides[get_db]
         self.addCleanup(real_app.dependency_overrides.clear)
         client = TestClient(real_app)
         headers = self.headers()
-        for path in ("/me/registration", "/me/profile", "/auth/me"):
+        for path in ("/me/profile", "/auth/me"):
             with self.subTest(path=path):
                 self.assertNotEqual(client.get(path, headers=headers).status_code, 403)
         self.assertEqual(client.get("/auth/me", headers=headers).json()["user"]["eligibility_status"],
@@ -162,6 +162,7 @@ class SsoSignInTests(GateBase):
             response = self.client.get("/auth/sso/callback", params={"code": "c", "state": "s"},
                                        headers={"Cookie": f"{sso_router.STATE_COOKIE_NAME}=b"})
         self.assertIn("error=registration_pending", response.headers["location"])
+        self.assertNotIn("registration_required", response.headers["location"])
         self.assertNotIn("cwie_session=", " ".join(response.headers.get_list("set-cookie")))
 
 
@@ -187,12 +188,32 @@ class SignInTests(GateBase):
         self.assertNotIn("cwie_session", response.cookies)
         self.assertEqual(self.sessions(), 0)
 
-    def test_the_others_still_sign_in(self):
-        # not_registered and rejected must get in: the form is behind the sign-in.
-        for value in ("approved", "not_registered", "rejected"):
+    def waiting_request(self, email="s1@email.kmutnb.ac.th"):
+        db = self.Session()
+        db.add(StudentRegistration(
+            academic_year_id=YEAR, email=email, student_code="6704062600001", first_name="a", last_name="b",
+            gpax=3, earned_credits=90, transcript_path="p", auto_check_passed=True,
+        ))
+        db.commit()
+        db.close()
+
+    def test_an_approved_student_signs_in(self):
+        self.set_status("approved")
+        self.assertEqual(self.sign_in().status_code, 200)
+
+    def test_nobody_else_signs_in(self):
+        for value in ("not_registered", "rejected"):
             with self.subTest(status=value):
                 self.set_status(value)
-                self.assertEqual(self.sign_in().status_code, 200)
+                response = self.sign_in()
+                self.assertEqual((response.status_code, response.json()["detail"]["code"]),
+                                 (403, "registration_required"))
+        self.assertEqual(self.sessions(), 0)
+
+    def test_a_waiting_request_under_the_address_says_so(self):
+        self.set_status("not_registered")
+        self.waiting_request()
+        self.assertEqual(self.sign_in().json()["detail"]["code"], "registration_pending")
 
     def test_dev_login_is_refused_too(self):
         from app.routers import dev_login

@@ -16,7 +16,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.eligibility import refuse_if_waiting
+from app.core.eligibility import refuse_unapproved
 from app.core.rbac import normalize_role
 from app.database import get_db
 from app.models.user import User
@@ -93,7 +93,7 @@ async def dev_login(
                     break
     if role is None or profile_id is None:
         raise HTTPException(status_code=409, detail="This account has no profile for any role yet")
-    refuse_if_waiting(db, user.email, role)
+    refuse_unapproved(db, user.email, role)
 
     issued = await session_service.issue_session(
         db,

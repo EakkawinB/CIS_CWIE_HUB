@@ -251,21 +251,27 @@
   }
 }
 
-/* Brand loader and blocking popup (docs/ui-guide.md, loading) */
-/* Waits under 200ms never show the loader. */
+/* Brand loader and blocking popup (docs/ui-guide.html, loading) */
+/* Waits under 200ms never show the loader. The times below are the guide's 2 s sequence. */
 .brand-loader { animation: brand-loader-in 220ms ease-out 200ms both; }
-.brand-loader-bar { animation: brand-loader-bar 1.6s ease-in-out infinite; transform-origin: left; }
-.brand-loader-case { left: 0; animation: brand-loader-travel 3.2s ease-in-out infinite; }
-.brand-loader-done { animation: brand-loader-done 320ms ease-out both; }
+.cwl-code { animation: cwl-code 386ms steps(17, end) 40ms both; }
+.cwl-cursor-code { animation: cwl-cursor-code 586ms linear both; }
+.cwl-run { animation: cwl-run 190ms linear 606ms; }
+.cwl-output { animation: cwl-output 386ms steps(8, end) 974ms both; }
+.cwl-cursor-output { animation: cwl-appear 1ms linear 826ms both, cwl-blink 1.06s steps(1, end) 1450ms infinite; }
+.cwl-cursor-waiting { animation: cwl-blink 1.06s steps(1, end) infinite; }
 .popup-digit { animation: popup-digit 1.5s ease-in-out infinite; }
 @keyframes brand-loader-in { from { opacity: 0; } }
-@keyframes brand-loader-bar { 0% { transform: scaleX(0); } 60% { transform: scaleX(0.7); } 100% { transform: scaleX(1); opacity: 0; } }
-@keyframes brand-loader-travel { 0%, 100% { left: 0; translate: 0; } 50% { left: 100%; translate: -100%; } }
-@keyframes brand-loader-done { from { opacity: 0; scale: 0.9; } }
+@keyframes cwl-code { from { width: 0; } }
+@keyframes cwl-cursor-code { 0%, 81% { opacity: 1; } 82%, 90% { opacity: 0; } 91%, 99% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cwl-run { 0%, 100% { background-color: var(--primary); color: var(--primary-foreground); } }
+@keyframes cwl-output { from { width: 0; } }
+@keyframes cwl-appear { from { opacity: 0; } }
+@keyframes cwl-blink { 50% { opacity: 0; } }
 @keyframes popup-digit { 0%, 20% { opacity: 0.25; } 40%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .brand-loader-bar, .brand-loader-done, .popup-digit { animation: none; }
-  .brand-loader-case { animation: none; left: 50%; translate: -50%; }
+  .cwl-code, .cwl-run, .cwl-output, .cwl-cursor-output, .cwl-cursor-waiting, .popup-digit { animation: none; }
+  .cwl-cursor-code { animation: none; opacity: 0; }
 }
 
 /* Landing and sign-in only: glass cards over drifting colour (docs/ui-guide.md 1) */

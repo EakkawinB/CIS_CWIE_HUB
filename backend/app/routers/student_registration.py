@@ -1,64 +1,79 @@
-"""R3: the signed-in student's registration form."""
+"""R25: the public registration form. No sign-in; limited per network and per e-mail."""
 
-import logging
-
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
+from starlette.datastructures import UploadFile
 
-from app.core.dependencies import require_role
+from app.config import settings
+from app.core.rate_limit import RateLimitBackendUnavailable, RedisFixedWindowLimiter
 from app.database import get_db
-from app.schemas.student_registration import MyRegistration
-from app.services import session_service, student_registration_service
+from app.schemas.student_registration import RegistrationForm, RegistrationReceipt
+from app.services import student_registration_service as service
 
-logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/public/registration", tags=["Registration"])
 
-router = APIRouter(prefix="/me/registration", tags=["Registration"])
+TEXT_FIELDS = ("email", "student_code", "first_name", "last_name", "gpax", "earned_credits")
+# Room in the request body for the text fields and the multipart boundaries.
+_BODY_SLACK = 64 * 1024
 
-SENT_FIELDS = {"gpax", "earned_credits", "transcript"}
+_IP_LIMITER = RedisFixedWindowLimiter(
+    limit=settings.REGISTRATION_IP_LIMIT,
+    window_seconds=settings.REGISTRATION_IP_WINDOW_SECONDS,
+    prefix="register:ip",
+)
+_EMAIL_LIMITER = RedisFixedWindowLimiter(
+    limit=settings.REGISTRATION_EMAIL_LIMIT,
+    window_seconds=settings.REGISTRATION_EMAIL_WINDOW_SECONDS,
+    prefix="register:email",
+)
 
 
-async def _only_the_form_fields(request: Request) -> None:
-    # The name and student ID belong to the roster. Say so instead of ignoring them.
-    if set((await request.form()).keys()) - SENT_FIELDS:
+async def _limit(limiter: RedisFixedWindowLimiter, key: str) -> None:
+    try:
+        retry_after = await limiter.retry_after(key)
+    except RateLimitBackendUnavailable as exc:
+        # Fail closed: this route writes and uploads for people who are not signed in.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={"code": "unknown_field", "message": "ส่งได้เฉพาะ GPAX หน่วยกิต และไฟล์ transcript"},
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "unavailable", "message": "ระบบไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่ภายหลัง"},
+        ) from exc
+    if retry_after is not None:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={"code": "too_many", "message": "ส่งคำขอบ่อยเกินไป กรุณาลองใหม่ภายหลัง"},
+            headers={"Retry-After": str(retry_after)},
         )
 
 
-@router.get("", response_model=MyRegistration)
-def read_my_registration(
-    current_user: dict = Depends(require_role("student")),
-    db: Session = Depends(get_db),
-):
-    return student_registration_service.get_my_registration(db, current_user)
+@router.get("", response_model=RegistrationForm)
+def read_form(db: Session = Depends(get_db)):
+    return service.get_form(db)
 
 
-@router.post("", response_model=MyRegistration, status_code=status.HTTP_201_CREATED)
-async def submit_my_registration(
-    response: Response,
-    # The role and CSRF checks run before the body is looked at.
-    current_user: dict = Depends(require_role("student")),
-    _: None = Depends(_only_the_form_fields),
-    gpax: str = Form(..., max_length=10),
-    earned_credits: str = Form(..., max_length=10),
-    transcript: UploadFile = File(...),
-    db: Session = Depends(get_db),
-):
-    saved = await run_in_threadpool(
-        student_registration_service.submit_registration,
-        db,
-        current_user,
-        gpax=gpax,
-        earned_credits=earned_credits,
-        transcript=transcript,
-    )
-    # R23 item 23: a waiting student is not signed in. The answer above is all the page needs.
-    try:
-        if current_user.get("jti"):
-            await session_service.revoke_session(db, current_user["jti"])
-    except Exception:  # the request is saved; do not report it as failed
-        logger.exception("Could not revoke the session after a registration was submitted")
-    session_service.clear_session_cookies(response)
-    return saved
+@router.post("", response_model=RegistrationReceipt, status_code=status.HTTP_201_CREATED)
+async def submit_form(request: Request, db: Session = Depends(get_db)):
+    await _limit(_IP_LIMITER, request.client.host if request.client else "unknown")
+    await run_in_threadpool(service.ensure_open, db)
+
+    # Refuse a huge body before reading it: the form is read into temporary files.
+    max_mb = await run_in_threadpool(service.max_upload_mb, db)
+    length = request.headers.get("content-length", "")
+    if not length.isdigit():
+        raise HTTPException(status_code=status.HTTP_411_LENGTH_REQUIRED, detail="Length required")
+    if int(length) > max_mb * 1024 * 1024 + _BODY_SLACK:
+        raise service.too_large(max_mb)
+
+    async with request.form(max_files=1, max_fields=20) as form:
+        if set(form.keys()) - {*TEXT_FIELDS, "transcript"}:
+            raise service.invalid("unknown_field", "มีข้อมูลที่ระบบไม่รับ")
+        values = {name: form.get(name) for name in TEXT_FIELDS}
+        values = {name: value if isinstance(value, str) else "" for name, value in values.items()}
+        transcript = form.get("transcript")
+        if not isinstance(transcript, UploadFile):
+            raise service.invalid("transcript_required", "แนบไฟล์ transcript")
+
+        sent = await run_in_threadpool(service.read_submission, db, transcript=transcript, **values)
+    # Counted only once the request is good, so a typing mistake costs nothing.
+    await _limit(_EMAIL_LIMITER, sent.email)
+    return await run_in_threadpool(service.save_submission, db, sent)

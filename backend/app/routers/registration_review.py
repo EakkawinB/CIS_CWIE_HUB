@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.dependencies import require_role
 from app.database import get_db
 from app.schemas.registration_review import (
+    ApproveRequest,
     Decision,
     Queue,
     RejectRequest,
@@ -35,8 +36,12 @@ def read_transcript_link(
     return TranscriptLink(url=service.transcript_link(db, registration_id))
 
 
-async def _decide(db, current_user, http_request, registration_id, *, approved, reason=None) -> Decision:
-    sent = await service.decide(db, current_user, registration_id, approved=approved, reason=reason)
+async def _decide(
+    db, current_user, http_request, registration_id, *, approved, reason=None, confirmed=False
+) -> Decision:
+    sent, audit = await service.decide(
+        db, current_user, registration_id, approved=approved, reason=reason, confirmed=confirmed
+    )
     record_audit(
         db,
         current_user,
@@ -44,7 +49,7 @@ async def _decide(db, current_user, http_request, registration_id, *, approved, 
         "eligibility.approve" if approved else "eligibility.reject",
         target_type="student_registration",
         target_id=registration_id,
-        details={"email_sent": sent} if approved else {"email_sent": sent, "reason": reason},
+        details={"email_sent": sent, **audit} if approved else {"email_sent": sent, "reason": reason},
     )
     return Decision(status="approved" if approved else "rejected", email_sent=sent)
 
@@ -53,10 +58,12 @@ async def _decide(db, current_user, http_request, registration_id, *, approved, 
 async def approve(
     registration_id: UUID,
     http_request: Request,
+    body: ApproveRequest | None = None,
     current_user: dict = Depends(require_role("staff")),
     db: Session = Depends(get_db),
 ):
-    return await _decide(db, current_user, http_request, registration_id, approved=True)
+    confirmed = body is not None and body.confirm
+    return await _decide(db, current_user, http_request, registration_id, approved=True, confirmed=confirmed)
 
 
 @router.post("/{registration_id}/reject", response_model=Decision)

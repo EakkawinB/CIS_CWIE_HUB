@@ -220,6 +220,7 @@ export const translations = {
         backToLogin: 'Back to sign in',
         errors: {
           registrationPending: 'Your registration request is waiting for approval',
+          registrationRequired: 'Register and wait for approval before you can sign in',
           noAccount:
             'This KMUTNB account is not registered in CIS CWIE Hub yet. Please contact the department staff.',
           accessDenied: 'The sign in was cancelled or ICIT SSO denied the request.',
@@ -252,6 +253,7 @@ export const translations = {
         emailRequired: 'Email address is required',
         otpRequired: 'OTP code is required',
         registrationPending: 'Your registration request is waiting for approval',
+        registrationRequired: 'Register and wait for approval before you can sign in',
         requestTimeout: 'Request timed out. Please try again.',
         ssoNotConfigured:
           'ICIT SSO is not configured yet. Please contact the system administrator.',
@@ -610,6 +612,7 @@ export const translations = {
         backToLogin: 'กลับไปเข้าสู่ระบบ',
         errors: {
           registrationPending: 'คำขอลงทะเบียนของคุณอยู่ระหว่างรออนุมัติ',
+          registrationRequired: 'ต้องลงทะเบียนและได้รับอนุมัติก่อนจึงจะเข้าสู่ระบบได้',
           noAccount:
             'บัญชี KMUTNB นี้ยังไม่ลงทะเบียนใน CIS CWIE Hub กรุณาติดต่อเจ้าหน้าที่ภาควิชา',
           accessDenied: 'การเข้าสู่ระบบถูกยกเลิก หรือ ICIT SSO ไม่อนุมัติคำขอ',
@@ -642,6 +645,7 @@ export const translations = {
         emailRequired: 'จำเป็นต้องระบุที่อยู่อีเมล',
         otpRequired: 'จำเป็นต้องระบุรหัส OTP',
         registrationPending: 'คำขอลงทะเบียนของคุณอยู่ระหว่างรออนุมัติ',
+        registrationRequired: 'ต้องลงทะเบียนและได้รับอนุมัติก่อนจึงจะเข้าสู่ระบบได้',
         requestTimeout: 'หมดเวลาการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง',
         ssoNotConfigured:
           'ยังไม่ได้ตั้งค่า ICIT SSO กรุณาติดต่อผู้ดูแลระบบ',

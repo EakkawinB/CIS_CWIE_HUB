@@ -15,6 +15,10 @@ const ITEM = {
     { rule: 'min_gpax', passed: true, value: 3.42, limit: 2.25 },
   ],
   submitted_at: '2026-09-02T03:00:00Z',
+  email: 's6704062611234@email.kmutnb.ac.th',
+  roster: { first_name: 'ภูมิ', last_name: 'ใจดี', email: 's6704062611234@email.kmutnb.ac.th' },
+  warnings: [],
+  blocked: null,
 }
 const FAILING = {
   ...ITEM,
@@ -25,6 +29,8 @@ const FAILING = {
   gpax: 2.18,
   earned_credits: 74,
   auto_check_passed: false,
+  email: 's6704062611877@email.kmutnb.ac.th',
+  roster: { first_name: 'ก้อง', last_name: 'มีสุข', email: 's6704062611877@email.kmutnb.ac.th' },
   checks: [
     { rule: 'min_earned_credits', passed: false, value: 74, limit: 78 },
     { rule: 'min_gpax', passed: false, value: 2.18, limit: 2.25 },
@@ -183,4 +189,47 @@ test('the staff home page counts the requests waiting', async ({ page }) => {
   await stubApi(page, { ...STAFF_PAGE, '/staffs/student-registrations': queue([ITEM, FAILING]) })
   await page.goto('/staff')
   await expect(page.locator('#staff-dashboard-overview')).toContainText('2 คำขอรอตรวจ')
+})
+
+const MISMATCH = { ...ITEM, first_name: 'ภูมิใจ', warnings: ['name_differs', 'email_not_id'] }
+
+test('differences from the roster are shown, and approving them needs a second click', async ({ page }) => {
+  await openQueue(page, [MISMATCH])
+  const line = row(page, '6704062611234')
+  await expect(line).toContainText('ชื่อไม่ตรงกับรายชื่อ')
+  await expect(line).toContainText('รหัสในอีเมลไม่ตรงกับรหัสที่กรอก')
+  await expect(line).toContainText('ในรายชื่อ: ภูมิ ใจดี')
+  const sent: unknown[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'POST') sent.push(request.postDataJSON())
+  })
+  await answer(page, `/staffs/student-registrations/${ITEM.registration_id}/approve`, () => ({
+    json: { status: 'approved', email_sent: true },
+  }))
+  await line.getByRole('button', { name: 'อนุมัติ', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'ข้อมูลไม่ตรง ยืนยันการอนุมัติ' })
+  await expect(dialog).toContainText('ชื่อไม่ตรงกับรายชื่อ')
+  expect(sent).toEqual([])
+  await dialog.getByRole('button', { name: 'ยืนยันอนุมัติ' }).click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toEqual([{ confirm: true }])
+})
+
+test('an ID that is on no roster is labelled and approved in one click', async ({ page }) => {
+  await openQueue(page, [{ ...ITEM, roster: null, warnings: ['not_on_roster'] }])
+  await expect(row(page, '6704062611234')).toContainText('ไม่อยู่ในรายชื่อ')
+  await answer(page, `/staffs/student-registrations/${ITEM.registration_id}/approve`, () => ({
+    json: { status: 'approved', email_sent: true },
+  }))
+  const request = page.waitForRequest((r) => r.method() === 'POST')
+  await row(page, '6704062611234').getByRole('button', { name: 'อนุมัติ', exact: true }).click()
+  expect((await request).postDataJSON()).toEqual({ confirm: false })
+})
+
+test('a request that cannot be approved can only be rejected', async ({ page }) => {
+  await openQueue(page, [{ ...ITEM, blocked: 'email_in_use' }])
+  const line = row(page, '6704062611234')
+  await expect(line).toContainText('อีเมลนี้เป็นของบัญชีอื่น อนุมัติไม่ได้')
+  await expect(line.getByRole('button', { name: 'อนุมัติ', exact: true })).toBeDisabled()
+  await expect(line.getByRole('button', { name: 'ไม่อนุมัติ' })).toBeEnabled()
 })

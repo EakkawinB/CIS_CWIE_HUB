@@ -29,6 +29,7 @@ import { AdminProfileModule } from './admin/admin-profile-module'
 import { AdminSystemConfigModule } from './admin/admin-system-config-module'
 import { AdminUsersModule } from './admin/admin-users-module'
 import type { AdminAuthUser, AdminTab } from './admin/admin-types'
+import { usePageLoading } from '@/components/feedback/page-loading'
 
 type AdminSummary = {
   users: number
@@ -56,6 +57,7 @@ export function AdminDashboardView() {
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard')
   const [data, setData] = useState<AdminDashboardData | null>(null)
   const [loading, setLoading] = useState(true)
+  usePageLoading(loading)
   const [error, setError] = useState<string | null>(null)
 
   const loadDashboard = useCallback(async () => {

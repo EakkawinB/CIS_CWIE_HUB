@@ -159,7 +159,9 @@ async function request<T>(
       const errorKey =
         reason?.code === 'registration_pending'
           ? 'login.errors.registrationPending'
-          : getErrorKey(response.status, errorDetail)
+          : reason?.code === 'registration_required'
+            ? 'login.errors.registrationRequired'
+            : getErrorKey(response.status, errorDetail)
 
       const retryAfter = Number(response.headers.get('Retry-After')) || undefined
       const attempts =
@@ -368,31 +370,38 @@ export const registrationApi = {
   },
 }
 
-/** The signed-in student's registration (`/me/registration`, R3). */
-export interface MyRegistration {
-  eligibility_status: 'not_registered' | 'pending' | 'approved' | 'rejected'
-  student_code: string
-  first_name: string
-  last_name: string
-  first_name_en: string | null
-  last_name_en: string | null
+/** The public registration form (R25): no sign-in. */
+export interface RegistrationFormInfo {
   window: { is_open: boolean; opens_at: string | null; closes_at: string | null }
   rules: { min_gpax: number | null; min_earned_credits: number | null; max_earned_credits: number | null }
   max_upload_mb: number
-  latest: {
-    status: 'submitted' | 'approved' | 'rejected'
-    submitted_at: string
-    gpax: number
-    earned_credits: number
-    auto_check_passed: boolean
-    checks: { rule: 'min_earned_credits' | 'min_gpax'; passed: boolean; value: number; limit: number }[]
-    review_note: string | null
-  } | null
 }
 
-export const myRegistrationApi = {
-  get: (): Promise<MyRegistration> => request('/me/registration', { method: 'GET' }),
-  submit: (form: FormData): Promise<MyRegistration> => request('/me/registration', { method: 'POST', body: form }),
+export interface RegistrationCheck {
+  rule: 'min_earned_credits' | 'min_gpax'
+  passed: boolean
+  value: number
+  limit: number
+}
+
+/** The same for everyone: it never says who is on the roster. */
+export interface RegistrationReceipt {
+  submitted_at: string
+  gpax: number
+  earned_credits: number
+  checks: RegistrationCheck[]
+  max_upload_mb: number
+}
+
+export const publicRegistrationApi = {
+  info: async (): Promise<RegistrationFormInfo> => {
+    const info = await request<RegistrationFormInfo>('/public/registration', { method: 'GET' })
+    // A proxy or an older API can answer 200 with something else entirely.
+    if (!info?.window || !info.rules) throw new Error('/public/registration answered an unexpected shape')
+    return info
+  },
+  submit: (form: FormData): Promise<RegistrationReceipt> =>
+    request('/public/registration', { method: 'POST', body: form }),
 }
 
 /** Department staff: the R3 review queue and the registration window. */
@@ -404,8 +413,13 @@ export interface ReviewItem {
   gpax: number
   earned_credits: number
   auto_check_passed: boolean
-  checks: { rule: 'min_earned_credits' | 'min_gpax'; passed: boolean; value: number; limit: number }[]
+  checks: RegistrationCheck[]
   submitted_at: string
+  email: string
+  /** What the roster says about the typed student ID; null when it is on none. */
+  roster: { first_name: string; last_name: string; email: string } | null
+  warnings: ('not_on_roster' | 'name_differs' | 'email_differs' | 'email_not_id' | 'duplicate')[]
+  blocked: 'already_approved' | 'email_in_use' | null
 }
 
 export interface ReviewDecision {
@@ -427,8 +441,9 @@ export const registrationReviewApi = {
     request('/staffs/student-registrations', { method: 'GET' }),
   transcript: (id: string): Promise<{ url: string }> =>
     request(`/staffs/student-registrations/${id}/transcript`, { method: 'GET' }),
-  approve: (id: string): Promise<ReviewDecision> =>
-    request(`/staffs/student-registrations/${id}/approve`, { method: 'POST' }),
+  /** `confirm`: staff saw the differences from the roster and approve anyway. */
+  approve: (id: string, confirm = false): Promise<ReviewDecision> =>
+    request(`/staffs/student-registrations/${id}/approve`, { method: 'POST', body: JSON.stringify({ confirm }) }),
   reject: (id: string, reason: string): Promise<ReviewDecision> =>
     request(`/staffs/student-registrations/${id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) }),
   window: (): Promise<RegistrationWindowSetting> => request('/staffs/registration-window', { method: 'GET' }),

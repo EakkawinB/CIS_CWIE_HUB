@@ -67,8 +67,8 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
   const [error, setError] = useState<string | null>(null)
   const [shaking, setShaking] = useState(false)
   const [verifying, setVerifying] = useState(false)
-  // R23 item 23: the code was right, but the registration is still waiting.
-  const [waiting, setWaiting] = useState(false)
+  // R23 item 23, R25: the code was right, but the student is not approved (which message).
+  const [waiting, setWaiting] = useState<'registrationPending' | 'registrationRequired' | null>(null)
   const [resending, setResending] = useState(false)
   const [requests, setRequests] = useState<RequestsLeft | null>(initialRequests)
   const [tries, setTries] = useState<RequestsLeft | null>(null)
@@ -141,8 +141,8 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
     } catch (failure) {
       setVerifying(false)
       const key = failure instanceof ApiError ? failure.message : ''
-      if (key === 'login.errors.registrationPending') {
-        setWaiting(true)
+      if (key === 'login.errors.registrationPending' || key === 'login.errors.registrationRequired') {
+        setWaiting(key === 'login.errors.registrationPending' ? 'registrationPending' : 'registrationRequired')
         return
       }
       if (failure instanceof ApiError && key === 'login.errors.otpLocked') {
@@ -210,7 +210,7 @@ export function OtpDialog({ email, initialRequests = null, onClose, onVerified }
             <span aria-hidden className="grid size-11 place-items-center rounded-full bg-warning-bg text-warning">
               <Clock className="size-5" strokeWidth={1.75} />
             </span>
-            <DialogTitle className="text-base font-semibold">{getTranslation(language).login.errors.registrationPending}</DialogTitle>
+            <DialogTitle className="text-base font-semibold">{getTranslation(language).login.errors[waiting ?? 'registrationPending']}</DialogTitle>
           </div>
         )}
 

@@ -106,6 +106,28 @@ test('a waiting student who signs in sees only that the request is waiting', asy
   await expect(page).toHaveURL(/\/login/)
 })
 
+test('a student who has not registered is told to register first', async ({ page }) => {
+  await stubApi(page, {
+    '/auth/request-otp': { success: true, requests_remaining: 2, request_warning: false },
+  })
+  await page.route('**:8000/auth/verify-otp', (route) =>
+    route.fulfill({
+      status: route.request().method() === 'OPTIONS' ? 204 : 403,
+      headers: corsFor(route),
+      json: { detail: { code: 'registration_required', message: 'x' } },
+    })
+  )
+  await page.goto('/login')
+  await page.getByRole('textbox').first().fill('s@email.kmutnb.ac.th')
+  await page.getByRole('button', { name: 'ส่งรหัส OTP' }).click()
+  const popup = page.getByTestId('otp-dialog')
+  await popup.getByRole('textbox').first().pressSequentially('123456')
+  await popup.getByRole('button', { name: /ยืนยัน/ }).click()
+  await expect(popup.getByRole('heading', { name: 'ต้องลงทะเบียนและได้รับอนุมัติก่อนจึงจะเข้าสู่ระบบได้' })).toBeVisible()
+  await expect(popup.getByRole('textbox')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/login/)
+})
+
 test('the SSO return says the same to a waiting student', async ({ page }) => {
   await stubApi(page)
   await page.goto('/login/sso#error=registration_pending')

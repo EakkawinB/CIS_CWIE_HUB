@@ -315,6 +315,9 @@ class AuthorizationSourceContractTests(unittest.TestCase):
             # dev_login.py is local-only: every route 404s unless
             # DEV_LOGIN_ENABLED and APP_ENV=local (checked next).
             "dev_login.py",
+            # student_registration.py is the public form (R25): no sign-in, rate
+            # limited per network and e-mail, and it writes a request only.
+            "student_registration.py",
         }
         for path, source in self._router_sources():
             if path.name in exempt:

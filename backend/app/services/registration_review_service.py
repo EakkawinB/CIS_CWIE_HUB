@@ -6,19 +6,23 @@ e-mail about it cannot be sent; the caller is told so.
 
 import json
 import logging
+import re
 from datetime import date, datetime, time, timedelta, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
-from sqlalchemy import func
+from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.academic_year import current_academic_year
+from app.core.rbac import normalize_role
 from app.models.cwie_setting import CwieSetting
 from app.models.student import Student
 from app.models.student_registration import StudentRegistration
 from app.models.user import User
-from app.schemas.registration_review import Queue, QueueItem, Window
+from app.models.user_role import UserRole
+from app.schemas.registration_review import Queue, QueueItem, RosterRow, Window
 from app.services.email_service import get_email_service
 from app.services.storage_service import create_signed_download_url
 
@@ -27,6 +31,13 @@ logger = logging.getLogger(__name__)
 BANGKOK = timezone(timedelta(hours=7))
 TRANSCRIPT_LINK_SECONDS = 60
 MAX_REASON = 500
+_ID_IN_EMAIL = re.compile(r"s(\d{13})@", re.ASCII)
+# A request with one of these is approved only after a second confirmation (R25).
+CONFIRM_FIRST = frozenset({"name_differs", "email_differs", "email_not_id", "duplicate"})
+_BLOCKED = {
+    "already_approved": "นักศึกษารหัสนี้ได้รับอนุมัติแล้ว",
+    "email_in_use": "อีเมลนี้เป็นของบัญชีอื่นแล้ว",
+}
 
 
 def _refuse(code: int, name: str, message: str) -> HTTPException:
@@ -57,31 +68,113 @@ def _request_of_this_round(db: Session, registration_id: UUID, *, lock: bool = F
     return row
 
 
+def _words(first: str, last: str) -> str:
+    return " ".join(f"{first} {last}".split()).casefold()
+
+
+def _roster_row(db: Session, request: StudentRegistration, *, lock: bool = False) -> Student | None:
+    """The row with the typed student ID in the request's round (R25)."""
+    query = db.query(Student).filter(
+        Student.student_id == request.student_code,
+        Student.academic_year_id == request.academic_year_id,
+    )
+    if lock:
+        query = query.with_for_update().populate_existing()
+    return query.first()
+
+
+def _account_of(db: Session, roster: Student | None, email: str) -> tuple[User | None, bool]:
+    """The account an approval would write to, and whether the address is someone else's."""
+    holder = db.query(User).filter(func.lower(User.email) == email).first()
+    own = None
+    if roster is not None and roster.user_id is not None:
+        own = db.query(User).filter(User.user_id == roster.user_id).first()
+    if own is not None:
+        return own, holder is not None and holder.user_id != own.user_id
+    if holder is None:
+        return None, False
+    # An existing account may only be linked when it is a student with no other row this round.
+    return holder, normalize_role(holder.role) != "student"
+
+
+def _assess(
+    db: Session, request: StudentRegistration, roster: Student | None
+) -> tuple[list[str], str | None, User | None]:
+    """What staff should look at, what forbids approval, and the account to write to."""
+    email, code = request.email, request.student_code
+    warnings = []
+    if roster is None:
+        warnings.append("not_on_roster")
+    else:
+        if _words(request.first_name, request.last_name) != _words(roster.first_name, roster.last_name):
+            warnings.append("name_differs")
+        if (roster.email or "").strip().lower() != email:
+            warnings.append("email_differs")
+    # A university student address carries the student ID: s<13 digits>@.
+    named = _ID_IN_EMAIL.match(email)
+    if named and named.group(1) != code:
+        warnings.append("email_not_id")
+    duplicate = (
+        db.query(StudentRegistration.registration_id)
+        .filter(
+            StudentRegistration.academic_year_id == request.academic_year_id,
+            StudentRegistration.status == "submitted",
+            StudentRegistration.registration_id != request.registration_id,
+            or_(StudentRegistration.student_code == code, StudentRegistration.email == email),
+        )
+        .first()
+    )
+    if duplicate is not None:
+        warnings.append("duplicate")
+
+    account, taken = _account_of(db, roster, email)
+    other_row = db.query(Student.id).filter(
+        Student.academic_year_id == request.academic_year_id,
+        func.lower(Student.email) == email,
+    )
+    if roster is not None:
+        other_row = other_row.filter(Student.id != roster.id)
+    blocked = None
+    if roster is not None and roster.eligibility_status == "approved":
+        blocked = "already_approved"
+    elif taken or other_row.first() is not None:
+        blocked = "email_in_use"
+    return warnings, blocked, account
+
+
 def list_queue(db: Session) -> Queue:
-    rows = (
-        db.query(StudentRegistration, Student)
-        .join(Student, Student.id == StudentRegistration.student_row_id)
+    requests = (
+        db.query(StudentRegistration)
         .filter(
             StudentRegistration.academic_year_id == _year(db).year_id,
             StudentRegistration.status == "submitted",
         )
-        .order_by(StudentRegistration.submitted_at, Student.student_id)
+        .order_by(StudentRegistration.submitted_at, StudentRegistration.student_code)
         .all()
     )
-    items = [
-        QueueItem(
-            registration_id=request.registration_id,
-            student_code=student.student_id,
-            first_name=student.first_name,
-            last_name=student.last_name,
-            gpax=float(request.gpax),
-            earned_credits=request.earned_credits,
-            auto_check_passed=request.auto_check_passed,
-            checks=json.loads(request.auto_check_notes or "[]"),
-            submitted_at=request.submitted_at,
+    items = []
+    for request in requests:
+        roster = _roster_row(db, request)
+        warnings, blocked, _ = _assess(db, request, roster)
+        items.append(
+            QueueItem(
+                registration_id=request.registration_id,
+                student_code=request.student_code,
+                first_name=request.first_name,
+                last_name=request.last_name,
+                email=request.email,
+                gpax=float(request.gpax),
+                earned_credits=request.earned_credits,
+                auto_check_passed=request.auto_check_passed,
+                checks=json.loads(request.auto_check_notes or "[]"),
+                submitted_at=request.submitted_at,
+                roster=None
+                if roster is None
+                else RosterRow(first_name=roster.first_name, last_name=roster.last_name, email=roster.email),
+                warnings=warnings,
+                blocked=blocked,
+            )
         )
-        for request, student in rows
-    ]
     return Queue(items=items, total=len(items))
 
 
@@ -111,40 +204,98 @@ def _reviewer_id(db: Session, current_user: dict):
     return None if user is None else user.user_id
 
 
+def _write_student(
+    db: Session, request: StudentRegistration, roster: Student | None, account: User | None
+) -> dict:
+    """R25: approval is the only moment typed values reach the student records.
+
+    Returns the values it replaced, for the audit row.
+    """
+    if account is None:
+        account = User(user_id=uuid4(), email=request.email, role="student", is_active=True, status="active")
+        db.add(account)
+        db.flush()
+    if db.query(UserRole).filter(UserRole.user_id == account.user_id).first() is None:
+        db.add(UserRole(user_id=account.user_id, role="student"))
+    changes = {}
+    if account.email.strip().lower() != request.email:
+        changes["login_email"] = {"old": account.email, "new": request.email}
+        account.email = request.email
+
+    if roster is None:
+        roster = Student(
+            student_id=request.student_code, academic_year_id=request.academic_year_id, is_active=True
+        )
+        db.add(roster)
+    else:
+        for field in ("email", "first_name", "last_name"):
+            old, new = getattr(roster, field), getattr(request, field)
+            if old != new:
+                changes[field] = {"old": old, "new": new}
+    roster.user_id = account.user_id
+    roster.email = request.email
+    roster.first_name = request.first_name
+    roster.last_name = request.last_name
+    roster.gpax = float(request.gpax)
+    roster.eligibility_status = "approved"
+    db.flush()
+    request.student_row_id = roster.id
+    return changes
+
+
 async def decide(
-    db: Session, current_user: dict, registration_id: UUID, *, approved: bool, reason: str | None = None
-) -> bool:
-    """Record the decision, then tell the student. Returns whether the e-mail went out."""
+    db: Session,
+    current_user: dict,
+    registration_id: UUID,
+    *,
+    approved: bool,
+    reason: str | None = None,
+    confirmed: bool = False,
+) -> tuple[bool, dict]:
+    """Record the decision, then tell the sender.
+
+    Returns whether the e-mail went out, and what to add to the audit row.
+    """
     request = _request_of_this_round(db, registration_id, lock=True)
     if request.status != "submitted":
         db.rollback()
         raise _refuse(status.HTTP_409_CONFLICT, "already_decided", "คำขอนี้ถูกตัดสินไปแล้ว")
-    student = (
-        db.query(Student)
-        .filter(Student.id == request.student_row_id)
-        .with_for_update()
-        .populate_existing()
-        .one()
-    )
 
-    decision = "approved" if approved else "rejected"
-    request.status = decision
-    request.review_note = reason
-    request.reviewed_by = _reviewer_id(db, current_user)
-    request.reviewed_at = datetime.now(timezone.utc)
-    student.eligibility_status = decision
-    if approved:
-        student.gpax = float(request.gpax)
-    recipient, name = student.email, f"{student.first_name} {student.last_name}"
-    db.commit()
+    audit = {}
+    try:
+        if approved:
+            roster = _roster_row(db, request, lock=True)
+            warnings, blocked, account = _assess(db, request, roster)
+            if blocked:
+                db.rollback()
+                raise _refuse(status.HTTP_409_CONFLICT, blocked, _BLOCKED[blocked])
+            if not confirmed and CONFIRM_FIRST.intersection(warnings):
+                db.rollback()
+                raise _refuse(
+                    status.HTTP_409_CONFLICT, "needs_confirm", "ข้อมูลไม่ตรงกับรายชื่อ กรุณายืนยันอีกครั้ง"
+                )
+            audit = {"warnings": warnings, "changes": _write_student(db, request, roster, account)}
+
+        request.status = "approved" if approved else "rejected"
+        request.review_note = reason
+        request.reviewed_by = _reviewer_id(db, current_user)
+        request.reviewed_at = datetime.now(timezone.utc)
+        recipient, name = request.email, f"{request.first_name} {request.last_name}"
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _refuse(
+            status.HTTP_409_CONFLICT, "conflict", "ข้อมูลขัดกับข้อมูลที่มีอยู่ กรุณาโหลดหน้าใหม่"
+        ) from None
 
     try:
-        return bool(
+        sent = bool(
             await get_email_service().send_registration_decision(recipient, name, approved=approved, reason=reason)
         )
     except Exception:
         logger.exception("The registration decision e-mail could not be sent")
-        return False
+        sent = False
+    return sent, audit
 
 
 def _setting(db: Session, year_id) -> CwieSetting | None:

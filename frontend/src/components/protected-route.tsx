@@ -1,12 +1,13 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useRouter, usePathname } from 'next/navigation'
 import { useAuth } from '../../lib/auth-context'
 import { normalizeRole, type AppRole } from '../../lib/rbac'
 import { useLanguage } from '../../lib/language-context'
 import { getTranslation } from '../../lib/translations'
-import { BrandLoader } from './feedback/brand-loader'
+import { BrandLoader, SignInLoader } from './feedback/brand-loader'
+import { clearSignedIn, PageLoadingContext, useJustSignedIn } from './feedback/page-loading'
 
 interface ProtectedRouteProps {
   children: ReactNode
@@ -27,6 +28,20 @@ function resolveRequiredRoles(
     return null
   }
   return Array.isArray(requiredRole) ? requiredRole : [requiredRole]
+}
+
+/** Guide: nothing under 200 ms (the CSS delay), and a loader that did appear stays about 400 ms. */
+function useHeldLoading(loading: boolean) {
+  const [held, setHeld] = useState(loading)
+  useEffect(() => {
+    if (loading) return
+    // How long it has really been on screen: the age of its CSS animation, less the delay.
+    const started = document.querySelector('.brand-loader')?.getAnimations()[0]?.startTime
+    const shownFor = started == null ? 0 : Number(document.timeline.currentTime) - Number(started) - 200
+    const timer = window.setTimeout(() => setHeld(false), shownFor > 0 ? Math.max(0, 400 - shownFor) : 0)
+    return () => window.clearTimeout(timer)
+  }, [loading])
+  return loading || held
 }
 
 export function ProtectedRoute({
@@ -51,6 +66,21 @@ export function ProtectedRoute({
     // null = on no roster, which the server refuses too; absent = the server did not say.
     allowedRoles !== null && allowed && role === 'student' && user?.eligibility !== undefined && user.eligibility !== 'approved'
 
+  // Right after sign-in the loader lies over the page while the page loads under it.
+  const justSignedIn = useJustSignedIn()
+  const [pending, setPending] = useState(0)
+  const beginLoad = useCallback(() => {
+    setPending((count) => count + 1)
+    return () => setPending((count) => count - 1)
+  }, [])
+  const held = useHeldLoading(isLoading)
+  const refused = !isLoading && (!isAuthenticated || !allowed || mustRegister)
+  const intro = justSignedIn && !refused
+
+  useEffect(() => {
+    if (refused) clearSignedIn()
+  }, [refused])
+
   useEffect(() => {
     if (isLoading) return
 
@@ -66,11 +96,11 @@ export function ProtectedRoute({
     }
   }, [isLoading, isAuthenticated, allowed, mustRegister, router, pathname])
 
-  if (isLoading) {
+  if (!intro && held) {
     return <BrandLoader step={t.authBoundary.loading} />
   }
 
-  if (!isAuthenticated || mustRegister) {
+  if (!intro && (!isAuthenticated || mustRegister)) {
     return (
       <div className="min-h-screen bg-surface text-foreground" role="status" aria-live="polite">
         <div className="flex min-h-screen items-center justify-center px-5 text-center">
@@ -80,7 +110,7 @@ export function ProtectedRoute({
     )
   }
 
-  if (!allowed) {
+  if (!intro && !allowed) {
     return (
       <div className="min-h-screen bg-surface text-foreground" role="status" aria-live="polite">
         <div className="flex min-h-screen items-center justify-center px-5 text-center">
@@ -90,5 +120,13 @@ export function ProtectedRoute({
     )
   }
 
-  return <>{children}</>
+  // One tree with and without the loader, so the page is not mounted a second time.
+  return (
+    <PageLoadingContext.Provider value={beginLoad}>
+      <div className="contents" inert={intro}>
+        {isLoading ? null : children}
+      </div>
+      {intro && <SignInLoader authed={!isLoading} ready={!isLoading && pending === 0} role={role} onDone={clearSignedIn} />}
+    </PageLoadingContext.Provider>
+  )
 }

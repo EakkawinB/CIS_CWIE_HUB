@@ -1,31 +1,18 @@
 // Where an account lands after the e-mail code on the sign-in side (R3, R23 items 23 and 25):
-// an approved account goes to its role's home page, a student who is not approved
-// goes to the registration side, and neither is bounced the other way.
+// an approved account goes to its role's home page. A student who is not approved is refused
+// by the server (session.spec.ts); a session that says otherwise is sent to the registration side.
 import { expect, test, type Page } from '@playwright/test'
 import { corsFor, stubApi } from './helpers'
 
 const EMAIL = 's6704062611234@email.kmutnb.ac.th'
 const POLICY = { expires_seconds: 300, max_attempts: 5, lock_seconds: 600, resend_seconds: 30 }
-const FORM = {
-  eligibility_status: 'not_registered',
-  student_code: '6704062611234',
-  first_name: 'ภูมิ',
-  last_name: 'ใจดี',
-  first_name_en: 'Phum',
-  last_name_en: 'Jaidee',
-  window: { is_open: true, opens_at: '2026-12-01T00:00:00+07:00', closes_at: '2027-01-15T23:59:00+07:00' },
-  rules: { min_gpax: 2.25, min_earned_credits: 78, max_earned_credits: 110 },
-  max_upload_mb: 10,
-  latest: null,
-}
-
 /** The session starts only when the code is verified, as with the real cookie. */
 async function signInWithCode(page: Page, role: string, eligibility?: string) {
   let signedIn = false
   await stubApi(page, {
     '/public/otp-policy': POLICY,
     '/auth/request-otp': { message: 'sent' },
-    '/me/registration': { ...FORM, eligibility_status: eligibility ?? FORM.eligibility_status },
+    '/public/registration': { window: { is_open: true, opens_at: null, closes_at: null }, rules: { min_gpax: 2.25, min_earned_credits: 78, max_earned_credits: 110 }, max_upload_mb: 10 },
     '/system/status': { maintenance_mode: false },
   })
   await page.route(/:8000\/auth\/(me|verify-otp)$/, (route) => {
@@ -69,7 +56,7 @@ for (const [role, home] of [['advisor', '/advisor'], ['mentor', '/mentor'], ['st
   })
 }
 
-// R3: no home page before approval; the registration side is where such a student belongs.
+// R3: no home page before approval; the route guard sends such a session to the registration side.
 for (const status of ['not_registered', 'rejected']) {
   test(`a ${status} student who signs in with the code is taken to the registration side`, async ({ page }) => {
     await signInWithCode(page, 'student', status)

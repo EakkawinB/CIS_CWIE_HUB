@@ -27,6 +27,7 @@ import {
 import { AdvisorProfileModule } from './advisor/advisor-profile-module'
 import { AdvisorStudentsModule } from './advisor/advisor-students-module'
 import type { AdvisorTab } from './advisor/advisor-types'
+import { usePageLoading } from '@/components/feedback/page-loading'
 
 type AdvisorDashboardData = {
   profile: AdvisorProfileResponseDto
@@ -41,6 +42,7 @@ export function AdvisorDashboardView() {
   const [activeTab, setActiveTab] = useState<AdvisorTab>('dashboard')
   const [data, setData] = useState<AdvisorDashboardData | null>(null)
   const [loading, setLoading] = useState(true)
+  usePageLoading(loading)
   const [error, setError] = useState<string | null>(null)
 
   const loadDashboard = useCallback(async () => {

@@ -53,7 +53,6 @@ const th = {
   orMentor: 'สำหรับพี่เลี้ยงเท่านั้น',
   mentorNoteSsoOnly: 'พี่เลี้ยงจากบริษัทเข้าสู่ระบบด้วยอีเมลที่ได้รับคำเชิญ ส่วนนักศึกษาและบุคลากรใช้ SSO',
   // Register side while university OTP is off: a student cannot get a code, so SSO is the way in (Night, 2026-12-16).
-  registerSsoOnly: 'ขณะนี้ระบบปิดรหัส OTP ชั่วคราว ให้เข้าสู่ระบบด้วย ICIT SSO ก่อน แล้วกรอกแบบฟอร์มลงทะเบียนต่อ',
 }
 
 const en: typeof th = {
@@ -108,7 +107,6 @@ const en: typeof th = {
   signInLeadSsoOnly: 'No password. Students and staff sign in with ICIT SSO; company mentors use an email OTP',
   orMentor: 'For company mentors only',
   mentorNoteSsoOnly: 'Company mentors sign in with the email their invitation was sent to; students and staff use SSO',
-  registerSsoOnly: 'Email codes are switched off for now. Sign in with ICIT SSO first, then fill in the registration form',
 }
 
 export const authCopy = { th, en }

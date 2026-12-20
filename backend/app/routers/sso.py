@@ -25,8 +25,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.core.eligibility import student_eligibility
-from app.core.rbac import ROLE_MENTOR, ROLE_STUDENT
+from app.core import eligibility
+from app.core.rbac import ROLE_MENTOR
 from app.core.redis import get_redis
 from app.database import get_db
 from app.models.student import Student
@@ -318,8 +318,9 @@ async def _finish_sign_in(
         # R11: mentors are external and sign in with e-mail OTP only.
         return _redirect_with_error("no_account")
     email = user.email.lower()
-    if role == ROLE_STUDENT and await run_in_threadpool(student_eligibility, db, email) == "pending":
-        return _redirect_with_error("registration_pending")
+    refusal = await run_in_threadpool(eligibility.sign_in_refusal, db, email, role)
+    if refusal is not None:
+        return _redirect_with_error(refusal["code"])
 
     # An account with several roles starts in the one used last (R12).
     role, profile_id, _roles = _login_identity(db, user, role, profile_id)

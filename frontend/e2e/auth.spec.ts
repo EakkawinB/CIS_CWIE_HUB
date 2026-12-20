@@ -176,16 +176,15 @@ test('blocks the screen while a slow verification runs', async ({ page }) => {
   await expect(page.getByText('กำลังยืนยันรหัส OTP…')).toBeVisible()
 })
 
-test('opens the register side from the link, with the whole form and nothing sendable before the code', async ({ page }) => {
+test('opens the register side from the link, with the form and no code to ask for', async ({ page }) => {
   await open(page, '/login?mode=register')
 
   await expect(page.getByRole('radio', { name: 'ลงทะเบียน' })).toBeChecked()
   await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
-  // One page (R24, Night 2026-12-18): every field is there; the file box only picks a file, and the
-  // register button stays off until the code is verified (the server refuses a request without a session).
+  // R25: the form is public; registration.spec.ts covers it.
   await expect(page.locator('input[type="file"]')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'ส่งรหัส OTP' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'ลงทะเบียน', exact: true })).toBeDisabled()
-  await expect(await requestCode(page)).toContainText(EMAIL)
 })
 
 test('moves between sign-in and register with the arrow keys', async ({ page }) => {
@@ -227,6 +226,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await check()
     await page.getByRole('radio', { name: 'ลงทะเบียน' }).check()
     await check()
+    await page.getByRole('radio', { name: 'เข้าสู่ระบบ' }).check()
     await requestCode(page)
     await expect(page.getByTestId('otp-dialog')).toHaveCSS('opacity', '1')
     await check()

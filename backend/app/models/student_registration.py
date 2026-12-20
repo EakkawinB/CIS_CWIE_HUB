@@ -7,7 +7,6 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
-    Index,
     Integer,
     Numeric,
     String,
@@ -31,14 +30,7 @@ class StudentRegistration(Base):
             "status IN ('submitted', 'approved', 'rejected')",
             name="ck_student_registrations_status",
         ),
-        Index(
-            "uq_student_registrations_waiting",
-            "student_row_id",
-            "academic_year_id",
-            unique=True,
-            postgresql_where=text("status = 'submitted'"),
-            sqlite_where=text("status = 'submitted'"),
-        ),
+        # No "one waiting request" rule (R25): anyone could then block a real student.
     )
 
     registration_id = Column(
@@ -48,10 +40,11 @@ class StudentRegistration(Base):
         server_default=text("gen_random_uuid()"),
     )
     # students.id, not students.student_id (that one is the 13-digit code).
+    # NULL when the typed student ID is on no roster of that year.
     student_row_id = Column(
         Integer,
         ForeignKey("students.id", name="student_registrations_student_row_id_fkey", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
     academic_year_id = Column(
@@ -64,6 +57,11 @@ class StudentRegistration(Base):
         nullable=False,
         index=True,
     )
+    # What the sender typed (R25). Written to the student record only on approval.
+    email = Column(String(255), nullable=False, index=True)
+    student_code = Column(String(13), nullable=False)
+    first_name = Column(String(100), nullable=False)
+    last_name = Column(String(100), nullable=False)
     gpax = Column(Numeric(3, 2), nullable=False)
     earned_credits = Column(Integer, nullable=False)
     transcript_path = Column(String(500), nullable=False)

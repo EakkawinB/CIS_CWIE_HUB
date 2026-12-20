@@ -38,6 +38,13 @@ class Settings(BaseSettings):
     OTP_REQUEST_WARN_AT: int = Field(default=1, ge=0, le=20)
     OTP_FAIL_WARN_AT: int = Field(default=2, ge=0, le=20)
 
+    # R25: the public registration form takes an upload from anyone. A whole class
+    # may share one campus address, so the network budget is the wider one.
+    REGISTRATION_IP_LIMIT: int = Field(default=60, ge=1, le=10000)
+    REGISTRATION_IP_WINDOW_SECONDS: int = Field(default=600, ge=60, le=86400)
+    REGISTRATION_EMAIL_LIMIT: int = Field(default=5, ge=1, le=1000)
+    REGISTRATION_EMAIL_WINDOW_SECONDS: int = Field(default=3600, ge=60, le=86400)
+
     # Sessions (R13, R23): an HttpOnly cookie carries a signed token that is
     # tied to a user_sessions row and a Redis idle key. Idle = no request for
     # this long; absolute = the hard limit from the moment of login, which a

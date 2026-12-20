@@ -1,123 +1,91 @@
-// The R3 form on the register side (docs/ui-guide.html #register).
+// The public registration form on the register side (docs/ui-guide.html #register, R25).
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { collectPageErrors, corsFor, fadedIn, reply, signedInAs, stubApi } from './helpers'
+import { collectPageErrors, corsFor, fadedIn, stubApi } from './helpers'
 
 const RULES = { min_gpax: 2.25, min_earned_credits: 78, max_earned_credits: 110 }
 const FORM = {
-  eligibility_status: 'not_registered',
-  student_code: '6704062611234',
-  first_name: 'ภูมิ',
-  last_name: 'ใจดี',
-  first_name_en: 'Phum',
-  last_name_en: 'Jaidee',
   window: { is_open: true, opens_at: '2026-12-01T00:00:00+07:00', closes_at: '2027-01-15T23:59:00+07:00' },
   rules: RULES,
   max_upload_mb: 10,
-  latest: null,
 }
-const LATEST = {
-  status: 'submitted',
-  submitted_at: '2026-12-17T10:00:00+07:00',
+const RECEIPT = {
+  submitted_at: '2026-12-20T10:00:00+07:00',
   gpax: 3.42,
   earned_credits: 96,
-  auto_check_passed: true,
   checks: [
     { rule: 'min_earned_credits', passed: true, value: 96, limit: 78 },
     { rule: 'min_gpax', passed: true, value: 3.42, limit: 2.25 },
   ],
-  review_note: null,
+  max_upload_mb: 10,
 }
-const PENDING = { ...FORM, eligibility_status: 'pending', latest: LATEST }
 const PDF = { name: 'transcript_6704062611234.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\n' + 'x'.repeat(230_000)) }
 
 const card = (page: Page) => page.locator('[data-registration]')
+const box_ = (page: Page, name: string) => card(page).getByRole('textbox', { name, exact: true })
+const email = (page: Page) => card(page).getByLabel('อีเมล')
+const studentId = (page: Page) => card(page).getByLabel('รหัสนักศึกษา')
 const gpax = (page: Page) => card(page).getByLabel('เกรดเฉลี่ยสะสม (GPAX)')
 const credits = (page: Page) => card(page).getByLabel('หน่วยกิตสะสม')
 const file = (page: Page) => card(page).locator('input[type="file"]')
 const send = (page: Page) => card(page).getByRole('button', { name: 'ลงทะเบียน', exact: true })
 
-/** `posted` collects what the page sends; `answer` is the reply to the POST. */
-async function open(page: Page, form: unknown = FORM, answer: { status?: number; json: unknown } = { status: 201, json: PENDING }) {
-  const posted: { body: string; headers: Record<string, string> }[] = []
-  signedInAs(page, 'student')
-  await stubApi(page, { '/me/registration': form })
-  await page.route(/:8000\/me\/registration$/, async (route) => {
+/** Everything typed, without the two numbers or the file. */
+async function who(page: Page) {
+  await email(page).fill('s6704062611234@email.kmutnb.ac.th')
+  await box_(page, 'ชื่อ').fill('ภูมิ')
+  await box_(page, 'นามสกุล').fill('ใจดี')
+  await studentId(page).fill('6704062611234')
+}
+
+async function complete(page: Page, gpaxValue = '3.42') {
+  await who(page)
+  await gpax(page).fill(gpaxValue)
+  await credits(page).fill('96')
+  await file(page).setInputFiles(PDF)
+}
+
+/** Nobody is signed in. `posted` collects what the page sends; `answer` is the reply to the POST. */
+async function open(page: Page, form: unknown = FORM, answer: { status?: number; json: unknown } = { status: 201, json: RECEIPT }) {
+  const posted: { body: string }[] = []
+  await stubApi(page, { '/public/registration': form })
+  await page.route(/:8000\/public\/registration$/, async (route) => {
     if (route.request().method() !== 'POST') return route.fallback()
-    posted.push({ body: route.request().postDataBuffer()?.toString('utf8') ?? '', headers: route.request().headers() })
+    posted.push({ body: route.request().postDataBuffer()?.toString('utf8') ?? '' })
     return route.fulfill({ status: answer.status ?? 200, json: answer.json, headers: corsFor(route) })
   })
-  await page.context().addCookies([{ name: 'cwie_csrf', value: 'csrf-value', domain: 'localhost', path: '/' }])
   await page.goto('/login?mode=register')
+  // The server renders the sign-in side first; wait for the switch before typing.
+  await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
   return posted
 }
 
-test('a signed-in student gets the form, with name and ID from the roster', async ({ page }) => {
+test('anyone gets the whole form, every field typable and no code to enter', async ({ page }) => {
   const errors = collectPageErrors(page)
+  const asked: string[] = []
+  page.on('request', (request) => asked.push(request.url()))
   await open(page)
 
-  await expect(card(page)).toContainText('ยืนยันอีเมลมหาวิทยาลัยด้วย OTP ก่อน แล้วกรอกข้อมูลที่เหลือ')
-  for (const [label, value] of [['ชื่อ', 'ภูมิ'], ['นามสกุล', 'ใจดี'], ['รหัสนักศึกษา', '6704062611234']]) {
-    const input = card(page).getByRole('textbox', { name: label, exact: true })
-    await expect(input).toHaveValue(value)
-    await expect(input).toHaveAttribute('readonly', '')
-  }
-  await expect(card(page)).toContainText('ลากไฟล์มาวาง หรือ')
-  await expect(card(page)).toContainText('PDF ไม่เกิน 10 MB')
-  // The address that was verified stays in the form, locked, with a badge instead of the button.
-  await expect(card(page).getByLabel('อีเมล')).toHaveValue('student@email.kmutnb.ac.th')
-  await expect(card(page).getByLabel('อีเมล')).toHaveAttribute('readonly', '')
-  await expect(card(page)).toContainText('ยืนยันอีเมลแล้ว')
-  await expect(card(page).getByRole('button', { name: 'ส่งรหัส OTP' })).toHaveCount(0)
-  expect(errors).toEqual([])
-})
-
-test('before the code is verified every field is on the page, and nothing can be sent', async ({ page }) => {
-  // Not signed in: /auth/me answers 401 and the roster is never asked.
-  await stubApi(page, { '/public/otp-policy': { expires_seconds: 300, max_attempts: 5, lock_seconds: 600, resend_seconds: 30 } })
-  await page.goto('/login?mode=register')
-  await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
-
-  // E-mail with its button beside it.
-  const email = card(page).getByLabel('อีเมล')
-  await expect(email).toBeEditable()
-  await expect(card(page).getByRole('button', { name: 'ส่งรหัส OTP' })).toBeVisible()
-  // Name and ID are locked and empty until the roster is read.
-  for (const label of ['ชื่อ', 'นามสกุล', 'รหัสนักศึกษา']) {
-    const field = card(page).getByRole('textbox', { name: label, exact: true })
+  await expect(card(page)).toContainText('กรอกข้อมูลให้ครบ แล้วรอเจ้าหน้าที่ภาควิชาอนุมัติ อนุมัติแล้วจึง login ด้วยอีเมลมหาวิทยาลัยได้')
+  await expect(card(page)).toContainText('กรอกชื่อและรหัสให้ตรงกับทะเบียนนักศึกษา')
+  for (const field of [email(page), box_(page, 'ชื่อ'), box_(page, 'นามสกุล'), studentId(page), gpax(page), credits(page)]) {
+    await expect(field).toBeEditable()
     await expect(field).toHaveValue('')
-    await expect(field).toHaveAttribute('readonly', '')
   }
-  // The rest can be filled at once, and the button still waits for the code.
-  await gpax(page).fill('3.42')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
-  await expect(card(page)).toContainText('transcript_6704062611234.pdf')
+  await expect(card(page).getByRole('button', { name: 'ส่งรหัส OTP' })).toHaveCount(0)
   await expect(send(page)).toBeDisabled()
-  await expect(card(page)).toContainText('ยืนยันอีเมลด้วย OTP ก่อน')
-})
-
-test('with university OTP off the form shows SSO in place of the e-mail row', async ({ page }) => {
-  await stubApi(page, { '/public/otp-policy': { expires_seconds: 300, max_attempts: 5, lock_seconds: 600, resend_seconds: 30, internal_otp_enabled: false } })
-  await page.goto('/login?mode=register')
-  await expect(card(page).getByRole('button', { name: /ICIT Account/ })).toBeVisible()
-  await expect(card(page).getByLabel('อีเมล')).toHaveCount(0)
-  await expect(gpax(page)).toBeVisible()
-  await expect(send(page)).toBeDisabled()
-})
-
-test('English shows the English name from the roster', async ({ page }) => {
-  await open(page)
-  await page.getByRole('button', { name: /เปลี่ยนเป็นภาษาอังกฤษ/ }).click()
-  await expect(card(page).getByRole('textbox', { name: 'First name' })).toHaveValue('Phum')
-  await expect(card(page).getByRole('textbox', { name: 'Last name' })).toHaveValue('Jaidee')
+  // R25: nothing is looked up about the person who is typing.
+  expect(asked.filter((url) => url.includes(':8000/me/'))).toEqual([])
+  expect(errors).toEqual([])
 })
 
 test('says what is wrong and sends nothing until it is right', async ({ page }) => {
   const posted = await open(page)
+  await who(page)
 
-  // Night, 2026-12-18: the button waits until the code is verified and everything is filled in.
-  await expect(send(page)).toBeDisabled()
+  await studentId(page).fill('12345')
+  await studentId(page).blur()
+  await expect(card(page)).toContainText('รหัสนักศึกษาต้องเป็นตัวเลข 13 หลัก')
 
   await gpax(page).fill('4.5')
   await credits(page).fill('111')
@@ -137,11 +105,19 @@ test('says what is wrong and sends nothing until it is right', async ({ page }) 
   expect(posted).toEqual([])
 })
 
-test('sends the two numbers and the file, then shows what was checked', async ({ page }) => {
-  const posted = await open(page)
+test('the transcript is required', async ({ page }) => {
+  await open(page)
+  await who(page)
   await gpax(page).fill('3.42')
   await credits(page).fill('96')
+  await expect(send(page)).toBeDisabled()
   await file(page).setInputFiles(PDF)
+  await expect(send(page)).toBeEnabled()
+})
+
+test('sends what was typed and the file, then shows the checks without any roster line', async ({ page }) => {
+  const posted = await open(page)
+  await complete(page)
 
   await expect(card(page)).toContainText(PDF.name)
   await expect(card(page)).toContainText('225 KB')
@@ -152,149 +128,80 @@ test('sends the two numbers and the file, then shows what was checked', async ({
 
   await expect(card(page)).toContainText('ส่งคำขอลงทะเบียนแล้ว')
   await expect(card(page)).toContainText('รอเจ้าหน้าที่ภาควิชาอนุมัติ')
-  await expect(card(page)).toContainText('ชื่อและรหัสตรงกับรายชื่อที่นำเข้า')
   await expect(card(page)).toContainText('ไฟล์ transcript เป็น PDF ไม่เกิน 10 MB')
   await expect(card(page)).toContainText('หน่วยกิตสะสม 96 ไม่ต่ำกว่า 78')
   await expect(card(page)).toContainText('GPAX 3.42 ไม่ต่ำกว่า 2.25')
+  // The sender is not verified: the page must not say whether they are on the roster.
+  await expect(card(page)).not.toContainText('รายชื่อ')
   await expect(file(page)).toHaveCount(0)
 
   expect(posted).toHaveLength(1)
-  const [{ body, headers }] = posted
-  expect(headers['content-type']).toContain('multipart/form-data; boundary=')
-  expect(headers['x-csrf-token']).toBe('csrf-value')
-  expect([...body.matchAll(/; name="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(['earned_credits', 'gpax', 'transcript'])
+  const [{ body }] = posted
+  expect([...body.matchAll(/; name="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual([
+    'earned_credits', 'email', 'first_name', 'gpax', 'last_name', 'student_code', 'transcript',
+  ])
 })
 
 test('the result marks a rule that was not met', async ({ page }) => {
-  const latest = { ...LATEST, gpax: 2, auto_check_passed: false, checks: [LATEST.checks[0], { rule: 'min_gpax', passed: false, value: 2, limit: 2.25 }] }
-  await open(page, FORM, { status: 201, json: { ...PENDING, latest } })
-  await gpax(page).fill('2.00')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
+  const checks = [RECEIPT.checks[0], { rule: 'min_gpax', passed: false, value: 2, limit: 2.25 }]
+  await open(page, FORM, { status: 201, json: { ...RECEIPT, gpax: 2, checks } })
+  await complete(page, '2.00')
   await send(page).click()
   await expect(card(page)).toContainText('GPAX 2.00 ต่ำกว่า 2.25')
   await expect(file(page)).toHaveCount(0)
 })
 
-// R23 item 23: a waiting student is not signed in.
-test('after sending, the result stays, and a reload is signed out', async ({ page }) => {
+test('the result stays when the tabs are switched, and a reload starts an empty form', async ({ page }) => {
   await open(page)
-  let ended = false
-  await page.route(/:8000\/auth\/me$/, (route) =>
-    ended ? route.fulfill({ status: 401, json: { detail: 'Not authenticated' }, headers: corsFor(route) }) : route.fallback(),
-  )
-  const later: string[] = []
-  await gpax(page).fill('3.42')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
+  await complete(page)
   await send(page).click()
   await expect(card(page)).toContainText('ส่งคำขอลงทะเบียนแล้ว')
-  page.on('request', (request) => {
-    if (request.url().includes(':8000/me/')) later.push(request.url())
-  })
-  await expect(page.getByRole('alertdialog')).toHaveCount(0)
-  await page.waitForTimeout(500)
-  expect(later).toEqual([])
-
-  ended = true
+  await page.getByRole('radio', { name: 'เข้าสู่ระบบ' }).check()
+  await page.getByRole('radio', { name: 'ลงทะเบียน' }).check()
+  await expect(card(page)).toContainText('ส่งคำขอลงทะเบียนแล้ว')
   await page.reload()
-  await expect(page.getByRole('button', { name: 'ส่งรหัส OTP' })).toBeVisible()
-  // Signed out: the result card is gone and the form is back, empty, with nothing to send.
+  await expect(studentId(page)).toHaveValue('')
   await expect(card(page)).not.toContainText('ส่งคำขอลงทะเบียนแล้ว')
-  await expect(card(page).getByRole('textbox', { name: 'รหัสนักศึกษา', exact: true })).toHaveValue('')
-  await expect(send(page)).toBeDisabled()
-})
-
-test('someone still signed in while waiting sees only that', async ({ page }) => {
-  await open(page, PENDING)
-  await expect(card(page)).toHaveText('คำขอลงทะเบียนของคุณอยู่ระหว่างรออนุมัติ')
-  await expect(file(page)).toHaveCount(0)
 })
 
 test('outside the window the form cannot be used', async ({ page }) => {
   await open(page, { ...FORM, window: { is_open: false, opens_at: null, closes_at: null } })
   await expect(card(page)).toContainText('ขณะนี้ไม่อยู่ในช่วงเปิดรับลงทะเบียน')
-  await expect(gpax(page)).toBeDisabled()
-  await expect(credits(page)).toBeDisabled()
-  await expect(file(page)).toBeDisabled()
+  for (const field of [email(page), studentId(page), gpax(page), credits(page), file(page)]) await expect(field).toBeDisabled()
   await expect(send(page)).toBeDisabled()
 })
 
-test('a rejected student sees the reason and may send again', async ({ page }) => {
-  await open(page, { ...FORM, eligibility_status: 'rejected', latest: { ...LATEST, status: 'rejected', review_note: 'ไฟล์ไม่ชัด' } })
-  await expect(card(page)).toContainText('คำขอครั้งก่อนไม่ผ่านการอนุมัติ')
-  await expect(card(page)).toContainText('ไฟล์ไม่ชัด')
-  await expect(send(page)).toBeDisabled()
-  await gpax(page).fill('3.42')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
-  await expect(send(page)).toBeEnabled()
-})
-
-test('a refusal from the server is shown in words', async ({ page }) => {
-  await open(page, FORM, { status: 409, json: { detail: { code: 'already_submitted', message: 'คุณส่งคำขอแล้ว รอเจ้าหน้าที่ภาควิชาอนุมัติ' } } })
-  await gpax(page).fill('3.42')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
+test('an address outside the university is refused under the e-mail field', async ({ page }) => {
+  await open(page, FORM, { status: 422, json: { detail: { code: 'email', message: 'x' } } })
+  await complete(page)
+  await email(page).fill('phum@gmail.com')
   await send(page).click()
-  await expect(card(page).getByRole('alert')).toContainText('คุณส่งคำขอแล้ว')
+  await expect(card(page)).toContainText('ใช้อีเมลมหาวิทยาลัยเท่านั้น')
+  await expect(email(page)).toHaveAttribute('aria-invalid', 'true')
 })
 
-test('an account that is not on the roster is told so', async ({ page }) => {
-  await open(page, reply({ detail: { code: 'not_on_roster', message: 'x' } }, 404))
-  await expect(card(page)).toContainText('ไม่พบรายชื่อของคุณในรอบปีการศึกษานี้')
+test('too many requests are said in words', async ({ page }) => {
+  await open(page, FORM, { status: 429, json: { detail: { code: 'too_many', message: 'x' } } })
+  await complete(page)
+  await send(page).click()
+  await expect(card(page).getByRole('alert')).toContainText('ส่งคำขอบ่อยเกินไป')
 })
 
-test('verifying the code on the register side stays on the card', async ({ page }) => {
-  let signedIn = false
+test('an answer of the wrong shape shows the load error, not a broken page', async ({ page }) => {
+  await open(page, {})
+  await expect(card(page).getByRole('alert')).toContainText('โหลดข้อมูลไม่สำเร็จ')
+  await expect(card(page).getByRole('button', { name: 'ลองใหม่' })).toBeVisible()
+  await expect(email(page)).toBeEditable()
+})
+
+test('the form is the same when university OTP is off', async ({ page }) => {
   await stubApi(page, {
-    '/public/otp-policy': { expires_seconds: 300, max_attempts: 5, lock_seconds: 600, resend_seconds: 30 },
-    '/auth/request-otp': { message: 'sent' },
-    '/me/registration': FORM,
-  })
-  await page.route(/:8000\/auth\/(me|verify-otp)$/, (route) => {
-    const verify = route.request().url().endsWith('verify-otp')
-    if (verify) signedIn = true
-    const email = 's6704062611234@email.kmutnb.ac.th'
-    if (verify) return route.fulfill({ json: { role: 'student', active_role: 'student', profile_id: '1' }, headers: corsFor(route) })
-    return route.fulfill(
-      signedIn
-        ? { json: { user: { email, role: 'student', active_role: 'student', roles: ['student'], profile_id: '1' } }, headers: corsFor(route) }
-        : { status: 401, json: { detail: 'Not authenticated' }, headers: corsFor(route) },
-    )
+    '/public/registration': FORM,
+    '/public/otp-policy': { expires_seconds: 300, max_attempts: 5, lock_seconds: 600, resend_seconds: 30, internal_otp_enabled: false },
   })
   await page.goto('/login?mode=register')
-  // The server renders the sign-in side first; wait for the switch before typing.
-  await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
-  // Everything the student can type is typed before the code; only name and ID wait for it.
-  await gpax(page).fill('3.42')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
-  await expect(send(page)).toBeDisabled()
-  await page.getByLabel('อีเมล').fill('s6704062611234@email.kmutnb.ac.th')
-  await page.getByRole('button', { name: 'ส่งรหัส OTP' }).click()
-  const dialog = page.getByTestId('otp-dialog')
-  await dialog.locator('input').first().click()
-  await page.keyboard.type('123456')
-  await dialog.getByRole('button', { name: 'ยืนยัน' }).click()
-
-  await expect(card(page).getByLabel('รหัสนักศึกษา')).toHaveValue('6704062611234')
-  await expect(card(page).getByRole('textbox', { name: 'ชื่อ', exact: true })).toHaveValue('ภูมิ')
-  await expect(gpax(page)).toHaveValue('3.42')
-  await expect(credits(page)).toHaveValue('96')
-  await expect(send(page)).toBeEnabled()
-  expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe('/login?mode=register')
-})
-
-test('the SSO return can land back on the register side', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (window.location.pathname === '/login/sso') sessionStorage.setItem('cwie_after_login', '/login?mode=register')
-  })
-  signedInAs(page, 'student')
-  await stubApi(page, { '/me/registration': FORM })
-  await page.goto('/login/sso#role=student')
-  await page.waitForURL('**/login?mode=register')
-  await expect(card(page).getByLabel('รหัสนักศึกษา')).toBeVisible()
+  await expect(email(page)).toBeEditable()
+  await expect(card(page).getByRole('button', { name: /ICIT Account/ })).toHaveCount(0)
 })
 
 for (const colorScheme of ['light', 'dark'] as const) {
@@ -302,7 +209,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.setViewportSize({ width: 360, height: 800 })
     await page.emulateMedia({ colorScheme })
     await open(page)
-    await file(page).setInputFiles(PDF)
+    await complete(page)
     await expect(card(page)).toContainText(PDF.name)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     await fadedIn(page)
@@ -437,13 +344,11 @@ test('shows a progress bar only while the file is being sent', async ({ page }) 
   await open(page)
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
-  await page.route(/:8000\/me\/registration$/, async (route) => {
+  await page.route(/:8000\/public\/registration$/, async (route) => {
     if (route.request().method() === 'POST') await held
     return route.fallback()
   })
-  await gpax(page).fill('3.42')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
+  await complete(page)
   await expect(card(page).getByRole('progressbar')).toHaveCount(0)
 
   await send(page).click()
@@ -455,9 +360,7 @@ test('shows a progress bar only while the file is being sent', async ({ page }) 
 
 test('a file the server refuses is shown as refused', async ({ page }) => {
   await open(page, FORM, { status: 422, json: { detail: { code: 'transcript_not_pdf', message: 'x' } } })
-  await gpax(page).fill('3.42')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
+  await complete(page)
   await send(page).click()
   await expect(box(page).getByRole('alert')).toContainText('ไฟล์ต้องเป็น PDF เท่านั้น')
   await expect(box(page).getByRole('alert')).toContainText(PDF.name)
@@ -465,9 +368,7 @@ test('a file the server refuses is shown as refused', async ({ page }) => {
 
 test('a GPAX without a leading digit is sent the way the server reads it', async ({ page }) => {
   const posted = await open(page)
-  await gpax(page).fill('03.5')
-  await credits(page).fill('96')
-  await file(page).setInputFiles(PDF)
+  await complete(page, '03.5')
   await send(page).click()
   await expect.poll(() => posted.length).toBe(1)
   expect(posted[0].body).toMatch(/name="gpax"\r\n\r\n3\.50\r\n/)

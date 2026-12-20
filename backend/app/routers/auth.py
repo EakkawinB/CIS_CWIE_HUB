@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.config import settings
-from app.core.eligibility import refuse_if_waiting, student_eligibility
+from app.core.eligibility import refuse_unapproved, student_eligibility
 from app.core.academic_year import order_by_current_academic_year
 from app.database import get_db
 from app.models.student import Student
@@ -474,8 +474,8 @@ async def verify_otp_route(
     )
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
-    # Told only after the code proved who is asking (R23 item 23).
-    refuse_if_waiting(db, email, role)
+    # Told only after the code proved who is asking (R25).
+    refuse_unapproved(db, email, role)
     # The code was checked for the primary role; the session starts in the
     # last-used role when the account holds several (R12).
     role, profile_id, roles = _login_identity(db, user, role, profile_id)

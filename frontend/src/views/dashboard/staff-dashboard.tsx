@@ -38,6 +38,7 @@ import {
 import { StaffProfileModule } from './staff/staff-profile-module'
 import { StaffUserManagementModule } from './staff/staff-user-management-module'
 import { SHOW_LEGACY_REGISTRATION_QUEUE, type StaffTab, type StaffWorkspaceData } from './staff/staff-types'
+import { usePageLoading } from '@/components/feedback/page-loading'
 
 async function capture<T>(
   key: string,
@@ -70,6 +71,7 @@ export function StaffDashboardView() {
   const [activeTab, setActiveTab] = useState<StaffTab>('dashboard')
   const [data, setData] = useState<StaffWorkspaceData | null>(null)
   const [loading, setLoading] = useState(true)
+  usePageLoading(loading)
   const [error, setError] = useState<string | null>(null)
 
   const loadDashboard = useCallback(async () => {

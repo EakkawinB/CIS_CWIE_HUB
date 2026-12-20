@@ -52,9 +52,13 @@ class ReviewBase(Base2b):
         db.add(Student(id=2, student_id="6604062600002", user_id=OTHER_ID, email="s2@email.kmutnb.ac.th",
                        first_name="A", last_name="B", is_active=True, academic_year_id=OLD_YEAR,
                        eligibility_status="pending"))
-        for rid, row, year in ((WAITING, 1, YEAR), (OLD, 2, OLD_YEAR)):
+        for rid, row, year, email, code, first, last in (
+            (WAITING, 1, YEAR, "s1@email.kmutnb.ac.th", "6704062600001", "ภูมิ", "ใจดี"),
+            (OLD, 2, OLD_YEAR, "s2@email.kmutnb.ac.th", "6604062600002", "A", "B"),
+        ):
             db.add(StudentRegistration(
                 registration_id=rid, student_row_id=row, academic_year_id=year, gpax=Decimal("3.42"),
+                email=email, student_code=code, first_name=first, last_name=last,
                 earned_credits=96, transcript_path=f"registrations/{year}/{row}/a.pdf", auto_check_passed=True,
                 auto_check_notes=json.dumps([{"rule": "min_gpax", "passed": True, "value": 3.42, "limit": 2.25}]),
             ))
@@ -84,8 +88,33 @@ class ReviewBase(Base2b):
         finally:
             db.close()
 
-    def approve(self, rid=WAITING):
-        return self.client.post(f"{BASE}/{rid}/approve", headers=self.headers())
+    def approve(self, rid=WAITING, **body):
+        return self.client.post(f"{BASE}/{rid}/approve", json=body or None, headers=self.headers())
+
+    def request(self, *, roster_row=None, **typed):
+        """Another waiting request, as typed into the public form."""
+        rid = uuid4()
+        values = {"email": "new@email.kmutnb.ac.th", "student_code": "6704062699999",
+                  "first_name": "ใหม่", "last_name": "มาก", **typed}
+        db = self.Session()
+        db.add(StudentRegistration(
+            registration_id=rid, student_row_id=roster_row, academic_year_id=YEAR, gpax=Decimal("3.10"),
+            earned_credits=90, transcript_path="p", auto_check_passed=True, **values,
+        ))
+        db.commit()
+        db.close()
+        return rid
+
+    def item(self, rid):
+        body = self.client.get(BASE, headers=self.headers()).json()
+        return next(item for item in body["items"] if item["registration_id"] == str(rid))
+
+    def count(self, model):
+        db = self.Session()
+        try:
+            return db.query(model).count()
+        finally:
+            db.close()
 
     def reject(self, reason, rid=WAITING):
         return self.client.post(f"{BASE}/{rid}/reject", json={"reason": reason}, headers=self.headers())
@@ -121,6 +150,35 @@ class QueueTests(ReviewBase):
         )
         self.assertNotIn("registrations/", self.client.get(BASE, headers=self.headers()).text)
 
+    def test_a_request_that_matches_the_roster_has_no_warning(self):
+        item = self.item(WAITING)
+        self.assertEqual((item["warnings"], item["blocked"]), ([], None))
+        self.assertEqual(item["email"], "s1@email.kmutnb.ac.th")
+        self.assertEqual(item["roster"],
+                         {"first_name": "ภูมิ", "last_name": "ใจดี", "email": "s1@email.kmutnb.ac.th"})
+
+    def test_differences_from_the_roster_are_flagged(self):
+        rid = self.request(student_code="6704062600001", first_name="คนอื่น", last_name="ใจดี",
+                           email="s6799999999999@email.kmutnb.ac.th")
+        self.assertEqual(self.item(rid)["warnings"],
+                         ["name_differs", "email_differs", "email_not_id", "duplicate"])
+        # The first request shares the student ID, so it is a duplicate too.
+        self.assertEqual(self.item(WAITING)["warnings"], ["duplicate"])
+
+    def test_a_student_id_on_no_roster_is_labelled(self):
+        rid = self.request()
+        item = self.item(rid)
+        self.assertEqual((item["warnings"], item["roster"], item["blocked"]), (["not_on_roster"], None, None))
+
+    def test_requests_that_cannot_be_approved_say_why(self):
+        taken = self.request(email="staff@email.kmutnb.ac.th")
+        self.assertEqual(self.item(taken)["blocked"], "email_in_use")
+        db = self.Session()
+        db.query(Student).filter_by(id=1).update({"eligibility_status": "approved"})
+        db.commit()
+        db.close()
+        self.assertEqual(self.item(WAITING)["blocked"], "already_approved")
+
     def test_the_transcript_opens_through_a_short_lived_link(self):
         response = self.client.get(f"{BASE}/{WAITING}/transcript", headers=self.headers())
         self.assertEqual(response.json(), {"url": "https://storage.example/signed"})
@@ -147,7 +205,7 @@ class DecisionTests(ReviewBase):
         self.assertEqual(response.json(), {"status": "rejected", "email_sent": True})
         self.assertEqual(self.row(StudentRegistration, registration_id=WAITING).review_note, "transcript ไม่ชัด")
         student = self.row(Student, id=1)
-        self.assertEqual((student.eligibility_status, student.gpax), ("rejected", None))
+        self.assertEqual((student.eligibility_status, student.gpax), ("pending", None))
         self.mail.send_registration_decision.assert_awaited_once_with(
             "s1@email.kmutnb.ac.th", "ภูมิ ใจดี", approved=False, reason="transcript ไม่ชัด")
 
@@ -173,6 +231,7 @@ class DecisionTests(ReviewBase):
             with self.subTest(failure=failure):
                 db = self.Session()
                 db.query(StudentRegistration).filter_by(registration_id=WAITING).update({"status": "submitted"})
+                db.query(Student).filter_by(id=1).update({"eligibility_status": "not_registered"})
                 db.commit()
                 db.close()
                 send = self.mail.send_registration_decision
@@ -181,6 +240,73 @@ class DecisionTests(ReviewBase):
                 response = self.approve()
                 self.assertEqual(response.json(), {"status": "approved", "email_sent": False})
                 self.assertEqual(self.row(StudentRegistration, registration_id=WAITING).status, "approved")
+
+
+class ApprovalWritesTests(ReviewBase):
+    def test_a_flagged_request_needs_a_second_confirmation(self):
+        rid = self.request(roster_row=1, student_code="6704062600001", first_name="ภูมิใจ", last_name="ใจดี",
+                           email="phum@email.kmutnb.ac.th")
+        response = self.approve(rid)
+        self.assertEqual((response.status_code, response.json()["detail"]["code"]), (409, "needs_confirm"))
+        self.assertEqual(self.row(Student, id=1).first_name, "ภูมิ")
+        self.mail.send_registration_decision.assert_not_awaited()
+
+        response = self.approve(rid, confirm=True)
+        self.assertEqual(response.status_code, 200, response.text)
+        student = self.row(Student, id=1)
+        self.assertEqual((student.first_name, student.email, student.eligibility_status, student.gpax),
+                         ("ภูมิใจ", "phum@email.kmutnb.ac.th", "approved", 3.1))
+        # The login account follows, or the student could not sign in.
+        self.assertEqual(self.row(User, user_id=USER_ID).email, "phum@email.kmutnb.ac.th")
+        self.mail.send_registration_decision.assert_awaited_once_with(
+            "phum@email.kmutnb.ac.th", "ภูมิใจ ใจดี", approved=True, reason=None)
+
+    def test_approving_an_unknown_student_creates_the_account(self):
+        rid = self.request()
+        self.assertEqual(self.approve(rid).status_code, 200)
+        user = self.row(User, email="new@email.kmutnb.ac.th")
+        self.assertEqual((user.role, user.is_active, user.status), ("student", True, "active"))
+        self.assertEqual(self.row(UserRole, user_id=user.user_id).role, "student")
+        student = self.row(Student, student_id="6704062699999")
+        self.assertEqual(
+            (student.user_id, student.email, student.first_name, student.last_name, student.academic_year_id,
+             student.eligibility_status, student.gpax),
+            (user.user_id, "new@email.kmutnb.ac.th", "ใหม่", "มาก", YEAR, "approved", 3.1),
+        )
+        self.assertEqual(self.row(StudentRegistration, registration_id=rid).student_row_id, student.id)
+
+    def test_a_roster_row_without_an_account_gets_one(self):
+        db = self.Session()
+        db.query(Student).filter_by(id=1).update({"user_id": None})
+        db.commit()
+        db.close()
+        self.assertEqual(self.approve().status_code, 200)
+        student = self.row(Student, id=1)
+        self.assertEqual(self.row(User, user_id=student.user_id).email, "s1@email.kmutnb.ac.th")
+
+    def test_rejecting_writes_no_student_data(self):
+        rid = self.request()
+        before = self.count(Student), self.count(User)
+        self.assertEqual(self.reject("ข้อมูลไม่ตรง", rid).status_code, 200)
+        self.assertEqual((self.count(Student), self.count(User)), before)
+        self.assertEqual(self.reject("x").status_code, 200)
+        self.assertEqual(self.row(Student, id=1).eligibility_status, "pending")
+
+    def test_an_address_of_another_account_is_never_taken_over(self):
+        for rid in (self.request(email="staff@email.kmutnb.ac.th"),
+                    self.request(email="s2@email.kmutnb.ac.th", student_code="6704062600001")):
+            with self.subTest(rid=rid):
+                response = self.approve(rid, confirm=True)
+                self.assertEqual((response.status_code, response.json()["detail"]["code"]), (409, "email_in_use"))
+        self.assertEqual(self.row(Student, id=1).email, "s1@email.kmutnb.ac.th")
+        self.assertEqual(self.row(User, user_id=STAFF_ID).role, "staff")
+
+    def test_an_approved_student_cannot_be_overwritten(self):
+        self.assertEqual(self.approve().status_code, 200)
+        rid = self.request(student_code="6704062600001", email="thief@email.kmutnb.ac.th")
+        response = self.approve(rid, confirm=True)
+        self.assertEqual((response.status_code, response.json()["detail"]["code"]), (409, "already_approved"))
+        self.assertEqual(self.row(Student, id=1).email, "s1@email.kmutnb.ac.th")
 
 
 class WindowTests(ReviewBase):

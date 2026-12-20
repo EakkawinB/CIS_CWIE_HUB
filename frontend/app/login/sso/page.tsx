@@ -9,11 +9,13 @@ import { useLanguage } from '@/lib/language-context'
 import { getTranslation } from '@/lib/translations'
 import { AFTER_LOGIN_KEY } from '@/components/auth/auth-card'
 import { safeRedirect } from '@/lib/rbac'
+import { markSignedIn } from '@/components/feedback/page-loading'
 
 /** Maps backend error codes onto the translation keys under login.sso.errors. */
 const ERROR_KEYS: Record<string, string> = {
   no_account: 'noAccount',
   registration_pending: 'registrationPending',
+  registration_required: 'registrationRequired',
   access_denied: 'accessDenied',
   sso_not_configured: 'notConfigured',
   not_configured: 'notConfigured',
@@ -68,6 +70,7 @@ export default function SsoCallbackPage() {
       window.history.replaceState(null, '', window.location.pathname)
       const wanted = sessionStorage.getItem(AFTER_LOGIN_KEY)
       sessionStorage.removeItem(AFTER_LOGIN_KEY)
+      markSignedIn()
       window.location.replace(safeRedirect(wanted, role))
     }
 

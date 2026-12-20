@@ -24,15 +24,6 @@ test.describe('sign-in page', () => {
     await expect(page.getByText('นักศึกษาและบุคลากรเข้าด้วย ICIT SSO')).toBeVisible()
   })
 
-  test('sends a student to SSO on the register side when university OTP is off', async ({ page }) => {
-    await stubApi(page, { '/public/otp-policy': { ...POLICY, internal_otp_enabled: false } })
-    await page.goto('/login?mode=register')
-
-    await expect(page.getByText('ระบบปิดรหัส OTP ชั่วคราว')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'เข้าสู่ระบบด้วย ICIT Account (SSO)' })).toBeVisible()
-    await expect(page.getByLabel('อีเมล')).toHaveCount(0)
-  })
-
   test('shows the usual text when OTP is on, and when the policy cannot be read', async ({ page }) => {
     await stubApi(page, { '/public/otp-policy': reply({ detail: 'down' }, 500) })
     await page.goto('/login')

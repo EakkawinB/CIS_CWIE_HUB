@@ -4,8 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { motion } from 'motion/react'
 import { BlockingPopup } from '@/components/feedback/blocking-popup'
 import { toast } from '@/components/ui/toast'
-import { ssoApi, type MyRegistration } from '@/lib/api'
-import { useAuth } from '@/lib/auth-context'
+import { ssoApi, type RegistrationReceipt } from '@/lib/api'
 import { translateError } from '@/lib/auth-errors'
 import { authCopy } from '@/lib/copy/auth'
 import { useLanguage } from '@/lib/language-context'
@@ -16,6 +15,7 @@ import { DevLoginPanel } from './dev-login-panel'
 import { EmailCodeForm } from './email-code-form'
 import { OtpDialog, type RequestsLeft, type VerifiedLogin } from './otp-dialog'
 import { RegistrationPanel, RegistrationSent } from './registration-panel'
+import { markSignedIn } from '@/components/feedback/page-loading'
 
 type Mode = 'login' | 'register'
 
@@ -49,9 +49,8 @@ function useHeight() {
 export function AuthCard() {
   const { language } = useLanguage()
   const t = authCopy[language]
-  const { user, refresh, clearExpired } = useAuth()
-  // The request just sent: its result stays on the card after the server ends the session.
-  const [sent, setSent] = useState<MyRegistration | null>(null)
+  // The request just sent: its result stays on the card when the tabs are switched.
+  const [sent, setSent] = useState<RegistrationReceipt | null>(null)
   const fromUrl = useSyncExternalStore(subscribeToUrl, modeInUrl, serverMode)
   const [chosen, setChosen] = useState<Mode | null>(null)
   const mode = chosen ?? fromUrl
@@ -79,9 +78,7 @@ export function AuthCard() {
     setGoingToSso(true)
     setSsoError(null)
     try {
-      // From the register side, come back to it: the form is there.
-      const wanted = redirect ?? (mode === 'register' ? '/login?mode=register' : null)
-      if (wanted) sessionStorage.setItem(AFTER_LOGIN_KEY, wanted)
+      if (redirect) sessionStorage.setItem(AFTER_LOGIN_KEY, redirect)
       else sessionStorage.removeItem(AFTER_LOGIN_KEY)
       // The client secret stays on the backend, which builds the URL.
       // Full-page navigation: the ICIT login form cannot run in a frame.
@@ -99,17 +96,9 @@ export function AuthCard() {
   )
 
   // The session is already in the cookies the server just set; only go home.
-  const signIn = async ({ role }: VerifiedLogin) => {
+  const signIn = ({ role }: VerifiedLogin) => {
     toast.success(t.signedIn)
-    setSent(null)
-    // A student who came to register stays on the card, where the form now shows,
-    // unless the registration is already approved: then the home page is the place.
-    if (mode === 'register' && role === 'student' && !redirect) {
-      setCodeFor(null)
-      const me = await refresh()
-      if (me?.eligibility === 'approved') window.location.href = safeRedirect(null, role)
-      return
-    }
+    markSignedIn()
     window.location.href = safeRedirect(redirect, role)
   }
 
@@ -184,30 +173,7 @@ export function AuthCard() {
                   <p className="text-[13px] text-muted-foreground">{t.registerEyebrow}</p>
                   <h1 className="mt-1 text-[22px] font-bold">{t.registerTitle}</h1>
                 </div>
-                {sent ? (
-                  <RegistrationSent data={sent} />
-                ) : (
-                  <RegistrationPanel
-                    email={user?.role === 'student' ? user.email : null}
-                    onCode={(email, requests) => setCodeFor({ email, requests })}
-                    otpOn={internalOtp}
-                    sso={
-                      <>
-                        <p className="text-sm text-muted-foreground">{t.registerSsoOnly}</p>
-                        {ssoButton}
-                        {ssoError && (
-                          <p role="alert" className="text-sm font-medium text-destructive">
-                            {ssoError}
-                          </p>
-                        )}
-                      </>
-                    }
-                    onSent={(result) => {
-                      setSent(result)
-                      clearExpired()
-                    }}
-                  />
-                )}
+                {sent ? <RegistrationSent data={sent} /> : <RegistrationPanel onSent={setSent} />}
                 <p className="text-center text-[13px] text-muted-foreground">
                   {t.haveAccount}{' '}
                   <button type="button" onClick={() => setChosen('login')} className="min-h-11 font-semibold text-primary-text underline underline-offset-4">

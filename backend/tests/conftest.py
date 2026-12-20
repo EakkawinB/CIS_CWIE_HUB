@@ -47,12 +47,15 @@ def _skip_active_account_check(request, monkeypatch):
 def _skip_approval_gate(request, monkeypatch):
     """Older tests use student accounts without a roster row.
 
-    The R3 gate (only approved students get past registration and profile) is
-    off for them; a class that sets ``real_eligibility_check = True`` runs it
+    The R3 gate and the R25 sign-in rule (approved students only) are off for
+    them; a class that sets ``real_eligibility_check = True`` runs it
     (see tests/test_registration_gate.py).
     """
     if getattr(request.cls, "real_eligibility_check", False):
         return
     from app.core import dependencies
 
+    from app.core import eligibility
+
     monkeypatch.setattr(dependencies, "_require_approved_student", lambda db, payload, route: None)
+    monkeypatch.setattr(eligibility, "sign_in_refusal", lambda db, email, role: None)

@@ -37,6 +37,7 @@ import { StudentMatchingModule } from './student/student-matching-module'
 import { StudentProfileModule } from './student/student-profile-module'
 import { StudentTimesheetsModule } from './student/student-timesheets-module'
 import type { StudentTab } from './student/student-types'
+import { usePageLoading } from '@/components/feedback/page-loading'
 
 type StudentDashboardData = {
   profile: StudentProfileResponseDto
@@ -54,6 +55,7 @@ export function StudentDashboardView() {
   const [activeTab, setActiveTab] = useState<StudentTab>('dashboard')
   const [data, setData] = useState<StudentDashboardData | null>(null)
   const [loading, setLoading] = useState(true)
+  usePageLoading(loading)
   const [error, setError] = useState<string | null>(null)
   const [timesheets, setTimesheets] = useState<TimesheetDto[]>([])
   const [timesheetsLoading, setTimesheetsLoading] = useState(true)

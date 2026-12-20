@@ -31,6 +31,7 @@ import {
 } from './mentor/mentor-empty-modules'
 import { MentorProfileModule } from './mentor/mentor-profile-module'
 import type { MentorTab } from './mentor/mentor-types'
+import { usePageLoading } from '@/components/feedback/page-loading'
 
 type MentorDashboardData = {
   profile: MentorProfileResponseDto
@@ -74,6 +75,7 @@ export function MentorDashboardView() {
   const [activeTab, setActiveTab] = useState<MentorTab>('dashboard')
   const [data, setData] = useState<MentorDashboardData | null>(null)
   const [loading, setLoading] = useState(true)
+  usePageLoading(loading)
   const [error, setError] = useState<string | null>(null)
   const [moduleData, setModuleData] = useState<MentorModuleData>(emptyMentorModuleData)
   const [moduleLoading, setModuleLoading] = useState(true)

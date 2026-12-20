@@ -1,4 +1,4 @@
-"""R3: what a student may do before department staff approve the registration.
+"""R3 and R25: what a student may do before department staff approve the registration.
 
 Enforced on the server for every signed-in route; hiding screens is not enough.
 """
@@ -9,11 +9,16 @@ from sqlalchemy.orm import Session
 
 from app.core.academic_year import order_by_current_academic_year
 from app.models.student import Student
+from app.models.student_registration import StudentRegistration
 from app.models.user import User
 
 PENDING_DETAIL = {
     "code": "registration_pending",
     "message": "คำขอลงทะเบียนของคุณอยู่ระหว่างรออนุมัติ",
+}
+REQUIRED_DETAIL = {
+    "code": "registration_required",
+    "message": "ต้องลงทะเบียนและได้รับอนุมัติก่อนจึงจะเข้าสู่ระบบได้",
 }
 NOT_APPROVED_DETAIL = {
     "code": "not_approved",
@@ -23,7 +28,7 @@ NOT_APPROVED_DETAIL = {
 # Everything a student who is not approved may still call (route templates).
 # Notifications join this list when that module is built.
 OPEN_ROUTES = frozenset(
-    {"/auth/me", "/auth/logout", "/auth/switch-role", "/me/registration", "/me/profile"}
+    {"/auth/me", "/auth/logout", "/auth/switch-role", "/me/profile"}
 )
 
 
@@ -44,7 +49,29 @@ def student_eligibility(db: Session, email: str) -> str | None:
     return None if row is None else row.eligibility_status
 
 
-def refuse_if_waiting(db: Session, email: str, role: str) -> None:
-    """R23 item 23: a student whose request is waiting does not get a session."""
-    if role == "student" and student_eligibility(db, email) == "pending":
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=PENDING_DETAIL)
+def sign_in_refusal(db: Session, email: str, role: str) -> dict | None:
+    """R25: only an approved student gets a session. None means go ahead.
+
+    Called after the caller proved the address is theirs, so saying that a
+    request under it is waiting reveals nothing to anyone else.
+    """
+    if role != "student":
+        return None
+    status_now = student_eligibility(db, email)
+    if status_now == "approved":
+        return None
+    waiting = (
+        db.query(StudentRegistration.registration_id)
+        .filter(
+            StudentRegistration.email == str(email or "").strip().lower(),
+            StudentRegistration.status == "submitted",
+        )
+        .first()
+    )
+    return PENDING_DETAIL if status_now == "pending" or waiting else REQUIRED_DETAIL
+
+
+def refuse_unapproved(db: Session, email: str, role: str) -> None:
+    detail = sign_in_refusal(db, email, role)
+    if detail is not None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=detail)
