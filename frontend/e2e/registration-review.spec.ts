@@ -209,6 +209,8 @@ test('differences from the roster are shown, and approving them needs a second c
   await line.getByRole('button', { name: 'อนุมัติ', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'ข้อมูลไม่ตรง ยืนยันการอนุมัติ' })
   await expect(dialog).toContainText('ชื่อไม่ตรงกับรายชื่อ')
+  // The typed address is not used for a student the department already has.
+  await expect(dialog).toContainText('อีเมลที่กรอกจะไม่ถูกใช้')
   expect(sent).toEqual([])
   await dialog.getByRole('button', { name: 'ยืนยันอนุมัติ' }).click()
   await expect(dialog).toBeHidden()

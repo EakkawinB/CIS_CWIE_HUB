@@ -56,6 +56,7 @@ const TEXT = {
     },
     confirmTitle: 'ข้อมูลไม่ตรง ยืนยันการอนุมัติ',
     confirmBody: 'เมื่ออนุมัติ ระบบจะเขียนชื่อ รหัส และอีเมลตามที่กรอกลงข้อมูลนักศึกษา อีเมลนี้จะใช้เข้าสู่ระบบ',
+    confirmBodyRoster: 'เมื่ออนุมัติ ระบบจะเขียนชื่อตามที่กรอกลงข้อมูลนักศึกษา อีเมลเข้าสู่ระบบยังเป็นอีเมลเดิมในรายชื่อ อีเมลที่กรอกจะไม่ถูกใช้',
     confirmApprove: 'ยืนยันอนุมัติ',
   },
   en: {
@@ -104,6 +105,7 @@ const TEXT = {
     },
     confirmTitle: 'The details differ. Confirm the approval',
     confirmBody: 'Approving writes the typed name, ID and email to the student record. This email will be used to sign in',
+    confirmBodyRoster: 'Approving writes the typed name to the student record. Sign-in stays with the email already on the roster. The typed email is not used',
     confirmApprove: 'Confirm approval',
   },
 }
@@ -427,7 +429,7 @@ export function StaffRegistrationQueue() {
         {confirming ? (
           <div className="text-sm">
             <Identity item={confirming} t={t} />
-            <p className="mt-3">{t.confirmBody}</p>
+            <p className="mt-3">{confirming.roster ? t.confirmBodyRoster : t.confirmBody}</p>
           </div>
         ) : null}
       </DashboardDialog>

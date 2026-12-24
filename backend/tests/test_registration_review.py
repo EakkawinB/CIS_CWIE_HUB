@@ -109,6 +109,13 @@ class ReviewBase(Base2b):
         body = self.client.get(BASE, headers=self.headers()).json()
         return next(item for item in body["items"] if item["registration_id"] == str(rid))
 
+    def count_where(self, model, **where):
+        db = self.Session()
+        try:
+            return db.query(model).filter_by(**where).count()
+        finally:
+            db.close()
+
     def count(self, model):
         db = self.Session()
         try:
@@ -255,11 +262,11 @@ class ApprovalWritesTests(ReviewBase):
         self.assertEqual(response.status_code, 200, response.text)
         student = self.row(Student, id=1)
         self.assertEqual((student.first_name, student.email, student.eligibility_status, student.gpax),
-                         ("ภูมิใจ", "phum@email.kmutnb.ac.th", "approved", 3.1))
-        # The login account follows, or the student could not sign in.
-        self.assertEqual(self.row(User, user_id=USER_ID).email, "phum@email.kmutnb.ac.th")
+                         ("ภูมิใจ", "s1@email.kmutnb.ac.th", "approved", 3.1))
+        # The typed address is not proof of who sent the form: the account keeps its own.
+        self.assertEqual(self.row(User, user_id=USER_ID).email, "s1@email.kmutnb.ac.th")
         self.mail.send_registration_decision.assert_awaited_once_with(
-            "phum@email.kmutnb.ac.th", "ภูมิใจ ใจดี", approved=True, reason=None)
+            "s1@email.kmutnb.ac.th", "ภูมิใจ ใจดี", approved=True, reason=None)
 
     def test_approving_an_unknown_student_creates_the_account(self):
         rid = self.request()
@@ -284,6 +291,21 @@ class ApprovalWritesTests(ReviewBase):
         student = self.row(Student, id=1)
         self.assertEqual(self.row(User, user_id=student.user_id).email, "s1@email.kmutnb.ac.th")
 
+    def test_a_roster_row_without_an_account_gets_the_roster_address_not_the_typed_one(self):
+        db = self.Session()
+        db.query(Student).filter_by(id=1).update({"user_id": None, "email": "roster1@email.kmutnb.ac.th"})
+        db.commit()
+        db.close()
+        rid = self.request(student_code="6704062600001", first_name="ภูมิ", last_name="ใจดี",
+                           email="thief@email.kmutnb.ac.th")
+        self.assertEqual(self.approve(rid, confirm=True).status_code, 200)
+        student = self.row(Student, id=1)
+        self.assertEqual((student.email, self.row(User, user_id=student.user_id).email),
+                         ("roster1@email.kmutnb.ac.th", "roster1@email.kmutnb.ac.th"))
+        self.assertEqual(self.count_where(User, email="thief@email.kmutnb.ac.th"), 0)
+        self.mail.send_registration_decision.assert_awaited_once_with(
+            "roster1@email.kmutnb.ac.th", "ภูมิ ใจดี", approved=True, reason=None)
+
     def test_rejecting_writes_no_student_data(self):
         rid = self.request()
         before = self.count(Student), self.count(User)
@@ -293,13 +315,17 @@ class ApprovalWritesTests(ReviewBase):
         self.assertEqual(self.row(Student, id=1).eligibility_status, "pending")
 
     def test_an_address_of_another_account_is_never_taken_over(self):
-        for rid in (self.request(email="staff@email.kmutnb.ac.th"),
-                    self.request(email="s2@email.kmutnb.ac.th", student_code="6704062600001")):
-            with self.subTest(rid=rid):
-                response = self.approve(rid, confirm=True)
-                self.assertEqual((response.status_code, response.json()["detail"]["code"]), (409, "email_in_use"))
-        self.assertEqual(self.row(Student, id=1).email, "s1@email.kmutnb.ac.th")
+        response = self.approve(self.request(email="staff@email.kmutnb.ac.th"), confirm=True)
+        self.assertEqual((response.status_code, response.json()["detail"]["code"]), (409, "email_in_use"))
         self.assertEqual(self.row(User, user_id=STAFF_ID).role, "staff")
+
+    def test_another_persons_address_on_a_rostered_request_is_ignored(self):
+        rid = self.request(student_code="6704062600001", first_name="ภูมิ", last_name="ใจดี",
+                           email="s2@email.kmutnb.ac.th")
+        self.assertEqual(self.approve(rid, confirm=True).status_code, 200)
+        self.assertEqual(self.row(Student, id=1).email, "s1@email.kmutnb.ac.th")
+        self.assertEqual(self.row(User, user_id=USER_ID).email, "s1@email.kmutnb.ac.th")
+        self.assertEqual(self.row(User, user_id=OTHER_ID).email, "s2@email.kmutnb.ac.th")
 
     def test_an_approved_student_cannot_be_overwritten(self):
         self.assertEqual(self.approve().status_code, 200)

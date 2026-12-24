@@ -83,6 +83,21 @@ def _roster_row(db: Session, request: StudentRegistration, *, lock: bool = False
     return query.first()
 
 
+def _login_email(db: Session, roster: Student | None, typed: str) -> str:
+    """The address an approval signs this person in with.
+
+    The typed one proves nothing about who sent the form, so a student the department
+    already has keeps their account's address, or else the roster's.
+    """
+    if roster is None:
+        return typed
+    if roster.user_id is not None:
+        own = db.query(User).filter(User.user_id == roster.user_id).first()
+        if own is not None:
+            return own.email.strip().lower()
+    return (roster.email or "").strip().lower() or typed
+
+
 def _account_of(db: Session, roster: Student | None, email: str) -> tuple[User | None, bool]:
     """The account an approval would write to, and whether the address is someone else's."""
     holder = db.query(User).filter(func.lower(User.email) == email).first()
@@ -127,10 +142,11 @@ def _assess(
     if duplicate is not None:
         warnings.append("duplicate")
 
-    account, taken = _account_of(db, roster, email)
+    login = _login_email(db, roster, email)
+    account, taken = _account_of(db, roster, login)
     other_row = db.query(Student.id).filter(
         Student.academic_year_id == request.academic_year_id,
-        func.lower(Student.email) == email,
+        func.lower(Student.email) == login,
     )
     if roster is not None:
         other_row = other_row.filter(Student.id != roster.id)
@@ -205,22 +221,20 @@ def _reviewer_id(db: Session, current_user: dict):
 
 
 def _write_student(
-    db: Session, request: StudentRegistration, roster: Student | None, account: User | None
+    db: Session, request: StudentRegistration, roster: Student | None, account: User | None, login: str
 ) -> dict:
     """R25: approval is the only moment typed values reach the student records.
 
+    An address already on file is never replaced (see `_login_email`).
     Returns the values it replaced, for the audit row.
     """
     if account is None:
-        account = User(user_id=uuid4(), email=request.email, role="student", is_active=True, status="active")
+        account = User(user_id=uuid4(), email=login, role="student", is_active=True, status="active")
         db.add(account)
         db.flush()
     if db.query(UserRole).filter(UserRole.user_id == account.user_id).first() is None:
         db.add(UserRole(user_id=account.user_id, role="student"))
     changes = {}
-    if account.email.strip().lower() != request.email:
-        changes["login_email"] = {"old": account.email, "new": request.email}
-        account.email = request.email
 
     if roster is None:
         roster = Student(
@@ -228,12 +242,12 @@ def _write_student(
         )
         db.add(roster)
     else:
-        for field in ("email", "first_name", "last_name"):
+        for field in ("first_name", "last_name"):
             old, new = getattr(roster, field), getattr(request, field)
             if old != new:
                 changes[field] = {"old": old, "new": new}
     roster.user_id = account.user_id
-    roster.email = request.email
+    roster.email = roster.email or login
     roster.first_name = request.first_name
     roster.last_name = request.last_name
     roster.gpax = float(request.gpax)
@@ -262,6 +276,7 @@ async def decide(
         raise _refuse(status.HTTP_409_CONFLICT, "already_decided", "คำขอนี้ถูกตัดสินไปแล้ว")
 
     audit = {}
+    recipient = request.email
     try:
         if approved:
             roster = _roster_row(db, request, lock=True)
@@ -274,13 +289,14 @@ async def decide(
                 raise _refuse(
                     status.HTTP_409_CONFLICT, "needs_confirm", "ข้อมูลไม่ตรงกับรายชื่อ กรุณายืนยันอีกครั้ง"
                 )
-            audit = {"warnings": warnings, "changes": _write_student(db, request, roster, account)}
+            recipient = _login_email(db, roster, request.email)
+            audit = {"warnings": warnings, "changes": _write_student(db, request, roster, account, recipient)}
 
         request.status = "approved" if approved else "rejected"
         request.review_note = reason
         request.reviewed_by = _reviewer_id(db, current_user)
         request.reviewed_at = datetime.now(timezone.utc)
-        recipient, name = request.email, f"{request.first_name} {request.last_name}"
+        name = f"{request.first_name} {request.last_name}"
         db.commit()
     except IntegrityError:
         db.rollback()
