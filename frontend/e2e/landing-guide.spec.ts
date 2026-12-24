@@ -80,10 +80,8 @@ test.describe('motion of the guide', () => {
     expect(await words.allTextContents()).toContain('สหกิจ')
   })
 
-  test('the hero card rows rise in turn and role icons are wired to pop', async ({ page }) => {
+  test('role icons are wired to pop', async ({ page }) => {
     await open(page)
-    const rows = page.locator('[data-preview-card] li')
-    expect(await rows.evaluateAll((items) => items.map((item) => getComputedStyle(item).animationName))).toEqual(Array(4).fill('landing-rise'))
     await expect(page.locator('#roles [data-pop-icon]')).toHaveCount(4)
   })
 
@@ -139,7 +137,6 @@ test.describe('motion of the guide', () => {
     await page.mouse.up()
     await expect(page.locator('header [data-nav-ink]')).toBeHidden()
     expect(await style(page.locator('#hero h1 .reveal-word').first(), 'animation-name')).toBe('none')
-    expect(await style(page.locator('[data-preview-card] li').first(), 'animation-name')).toBe('none')
   })
 })
 

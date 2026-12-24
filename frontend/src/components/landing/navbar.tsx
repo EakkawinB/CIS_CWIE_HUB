@@ -39,10 +39,16 @@ export function Navbar() {
 
   const { list, ink } = useSectionInk(t)
 
-  const links = (['roles', 'steps', 'positions', 'eligibility', 'faq'] as const).map((id) => ({
-    href: `#${id}`,
-    label: t.nav[id],
-  }))
+  const links = (
+    [
+      ['what', 'about'],
+      ['roles', 'roles'],
+      ['steps', 'steps'],
+      ['positions', 'positions'],
+      ['eligibility', 'eligibility'],
+      ['faq', 'faq'],
+    ] as const
+  ).map(([id, label]) => ({ href: `#${id}`, label: t.nav[label] }))
 
   return (
     <header

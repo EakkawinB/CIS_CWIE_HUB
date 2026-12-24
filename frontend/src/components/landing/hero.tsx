@@ -85,7 +85,7 @@ export function Hero() {
             <span className="sr-only">{t.hero.wordsSentence}</span>
           </motion.p>
         </div>
-        <Parallax className="hidden lg:block">
+        <Parallax className="hidden min-w-0 lg:block">
           {/* guide hpIn: 600ms after 200ms */}
           <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.2, ease: EASE }}>
             <PreviewCard />

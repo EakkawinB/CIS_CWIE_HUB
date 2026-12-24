@@ -20,26 +20,26 @@ async function open(page: Page, landing: unknown = LANDING) {
   await page.goto('/')
 }
 
-test('shows the eight sections of the guide and no statistics', async ({ page }) => {
+test('shows the nine sections of the guide and no statistics', async ({ page }) => {
   const errors = collectPageErrors(page)
   const requested: string[] = []
   page.on('request', (request) => requested.push(new URL(request.url()).pathname))
 
   await open(page)
 
-  await expect(page.locator('main > section')).toHaveCount(8)
+  await expect(page.locator('main > section')).toHaveCount(9)
   expect(await page.locator('main > section').evaluateAll((nodes) => nodes.map((node) => node.id))).toEqual([
-    'hero', 'roles', 'steps', 'positions', 'companies', 'eligibility', 'faq', 'cta',
+    'hero', 'what', 'roles', 'steps', 'positions', 'companies', 'eligibility', 'faq', 'cta',
   ])
   expect(requested).not.toContain('/statistics/overview')
   expect(errors).toEqual([])
 })
 
-test('navbar has the guide\'s five links, an EN | TH switch and a sign-in button with an icon', async ({ page }) => {
+test('navbar has the guide\'s six links, an EN | TH switch and a sign-in button with an icon', async ({ page }) => {
   await open(page)
   const bar = page.locator('header nav')
   await page.setViewportSize({ width: 1280, height: 800 })
-  expect(await bar.locator('a[href^="#"]').allTextContents()).toEqual(['บทบาท', 'ขั้นตอน', 'ตำแหน่งงาน', 'เช็กคุณสมบัติ', 'FAQ'])
+  expect(await bar.locator('a[href^="#"]').allTextContents()).toEqual(['คืออะไร', 'บทบาท', 'ขั้นตอน', 'ตำแหน่งงาน', 'เช็กคุณสมบัติ', 'FAQ'])
   await expect(bar.getByRole('link', { name: 'เข้าสู่ระบบ' }).locator('svg')).toHaveCount(1)
   await expect(bar.getByRole('button', { name: 'TH' })).toHaveAttribute('aria-pressed', 'true')
   await bar.getByRole('button', { name: 'EN' }).click()
@@ -275,47 +275,6 @@ test.describe('on a desktop', () => {
     await expect(section.getByRole('status')).not.toContainText('ผ่านเกณฑ์')
   })
 
-  test('puts the "What is CWIE Hub?" card beside the title', async ({ page }) => {
-    await open(page)
-    const card = page.locator('#hero [data-preview-card]')
-
-    await expect(card).toBeVisible()
-    const title = await box(page, '#hero h1')
-    const preview = (await card.boundingBox())!
-    expect(title.x + title.width).toBeLessThanOrEqual(preview.x)
-    await expect(card).toContainText('ภาควิชา CIS')
-    await expect(card).toContainText('ดูวันเวลาสอบนำเสนอ')
-    await expect(card).toContainText('เข้าด้วยรหัส OTP ทางอีเมล หรือ SSO ICIT ไม่ต้องตั้งรหัสผ่าน')
-    await expect(card.locator('li')).toHaveCount(4)
-    await expect(card).not.toContainText('จองเวลาสอบ')
-    await expect(page.locator('#hero').getByRole('img', { name: 'CWIE Hub คืออะไร' })).toBeVisible()
-  })
-
-  test('keeps the "What is CWIE Hub?" card readable with text at twice the size', async ({ page }) => {
-    await page.setViewportSize({ width: 1024, height: 800 })
-    await open(page)
-    await page.addStyleTag({ content: 'html { font-size: 200% }' })
-    const card = page.locator('#hero [data-preview-card]')
-    await expect(card).toBeVisible()
-
-    // The sign-in line must sit below every item, and no item may spill out of the card.
-    // All boxes are read in one go: the card floats, so two separate reads can disagree.
-    const boxes = await card.evaluate((node) => {
-      const items = [...node.querySelectorAll('li')].map((item) => item.getBoundingClientRect())
-      const line = [...node.querySelectorAll('*')]
-        .filter((el) => el.textContent?.trim().startsWith('เข้าด้วยรหัส OTP ทางอีเมล'))
-        .pop()!
-      return {
-        frameRight: node.getBoundingClientRect().right,
-        itemRight: Math.max(...items.map((item) => item.right)),
-        lastBottom: Math.max(...items.map((item) => item.bottom)),
-        lineTop: line.getBoundingClientRect().top,
-      }
-    })
-    expect(boxes.itemRight).toBeLessThanOrEqual(boxes.frameRight)
-    expect(boxes.lineTop).toBeGreaterThanOrEqual(boxes.lastBottom)
-  })
-
   test('lays the steps out in one row, and FAQ and the closing banner side by side', async ({ page }) => {
     await open(page)
 
@@ -323,7 +282,7 @@ test.describe('on a desktop', () => {
     await expect(numbers).toHaveCount(6)
     for (const id of ['steps', 'faq', 'cta']) await page.locator(`#${id}`).scrollIntoViewIfNeeded()
     await page.waitForTimeout(1200)
-    const tops = await numbers.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)))
+    const tops = await numbers.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top + node.getBoundingClientRect().height / 2)))
     expect(new Set(tops).size).toBe(1)
 
     const faqTitle = await box(page, '#faq h2')
@@ -377,7 +336,7 @@ for (const width of [320, 390, 768, 1024, 1280]) {
   })
 }
 
-test('keeps the phone layout: no preview card and steps in one column', async ({ page }) => {
+test('keeps the phone layout: no terminal and steps in one column', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)
 

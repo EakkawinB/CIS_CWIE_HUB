@@ -4,6 +4,7 @@
  */
 const th = {
   nav: {
+    about: 'คืออะไร',
     roles: 'บทบาท',
     steps: 'ขั้นตอน',
     positions: 'ตำแหน่งงาน',
@@ -97,17 +98,19 @@ const th = {
     unsetCredits: 'เกณฑ์หน่วยกิตยังไม่ประกาศ',
   },
   about: {
-    label: 'CWIE Hub คืออะไร',
-    title: 'CWIE Hub คืออะไร',
-    term: 'ภาควิชา CIS',
-    sub: 'ระบบจัดการสหกิจศึกษาตั้งแต่ลงทะเบียนจนปิดรอบ ใช้ร่วมกันทั้งนักศึกษา อาจารย์ พี่เลี้ยง และเจ้าหน้าที่',
+    eyebrow: 'รู้จักระบบ',
+    title: 'CIS CWIE Hub คืออะไร',
+    lead: 'ระบบจัดการสหกิจศึกษาของภาควิชา CIS ตั้งแต่ลงทะเบียนจนปิดรอบ ทุกคนที่เกี่ยวข้องทำงานในระบบเดียวกัน',
+    sharedBy: 'ใช้ร่วมกัน',
+    roles: ['นักศึกษา', 'อาจารย์ที่ปรึกษา', 'พี่เลี้ยง', 'เจ้าหน้าที่ภาควิชา'],
+    signIn: 'เข้าด้วยรหัส OTP ทางอีเมล หรือ SSO ICIT ไม่ต้องตั้งรหัสผ่าน',
+    can: 'ทำอะไรได้บ้าง',
     items: [
-      { icon: 'apply' as 'apply' | 'documents' | 'diary' | 'exam', title: 'สมัครตำแหน่งฝึก', body: 'เลือกได้หลายตำแหน่งตามรอบที่เปิด' },
-      { icon: 'documents' as 'apply' | 'documents' | 'diary' | 'exam', title: 'ส่งเอกสารออนไลน์', body: 'หนังสือส่งตัว ใบตอบรับ transcript' },
+      { icon: 'apply' as 'apply' | 'documents' | 'diary' | 'exam', title: 'สมัครตำแหน่งฝึก', body: 'เลือกได้หลายตำแหน่งในแต่ละรอบที่เปิด' },
+      { icon: 'documents' as 'apply' | 'documents' | 'diary' | 'exam', title: 'ส่งเอกสารออนไลน์', body: 'หนังสือส่งตัว ใบตอบรับ และ transcript' },
       { icon: 'diary' as 'apply' | 'documents' | 'diary' | 'exam', title: 'เขียน diary รายสัปดาห์', body: 'อาจารย์ตรวจ พี่เลี้ยงยืนยันชั่วโมง' },
-      { icon: 'exam' as 'apply' | 'documents' | 'diary' | 'exam', title: 'ดูวันเวลาสอบนำเสนอ', body: 'ดูตารางและผลสอบในที่เดียว' },
+      { icon: 'exam' as 'apply' | 'documents' | 'diary' | 'exam', title: 'ดูวันเวลาสอบนำเสนอ', body: 'ตารางสอบและผลสอบในที่เดียว' },
     ],
-    footer: 'เข้าด้วยรหัส OTP ทางอีเมล หรือ SSO ICIT ไม่ต้องตั้งรหัสผ่าน',
   },
   faq: {
     title: 'คำถามที่พบบ่อย',
@@ -133,6 +136,7 @@ const th = {
 
 const en: typeof th = {
   nav: {
+    about: 'About',
     roles: 'Roles',
     steps: 'Steps',
     positions: 'Positions',
@@ -226,17 +230,19 @@ const en: typeof th = {
     unsetCredits: 'The credits rule has not been announced yet',
   },
   about: {
-    label: 'What is CWIE Hub?',
-    title: 'What is CWIE Hub?',
-    term: 'CIS department',
-    sub: 'One system for co-op from registration to term close, shared by students, advisors, mentors and staff',
+    eyebrow: 'About the system',
+    title: 'What is CIS CWIE Hub?',
+    lead: 'The CIS department’s co-op system, from registration to term close, with everyone involved working in one place',
+    sharedBy: 'Shared by',
+    roles: ['Students', 'Advisors', 'Mentors', 'Staff'],
+    signIn: 'Sign in with an email OTP or ICIT SSO, no password to set',
+    can: 'What you can do',
     items: [
-      { icon: 'apply', title: 'Apply for positions', body: 'Pick several in each open round' },
-      { icon: 'documents', title: 'Submit documents online', body: 'Referral letter, acceptance, transcript' },
+      { icon: 'apply', title: 'Apply for positions', body: 'Pick several positions in each open round' },
+      { icon: 'documents', title: 'Submit documents online', body: 'Referral letter, acceptance and transcript' },
       { icon: 'diary', title: 'Weekly diary', body: 'Advisor reviews, mentor confirms hours' },
       { icon: 'exam', title: 'See your exam time', body: 'Schedule and results in one place' },
     ],
-    footer: 'Sign in with an email OTP or ICIT SSO, no password to set',
   },
   faq: {
     title: 'FAQ',

@@ -13,6 +13,7 @@ import { CursorLight } from '@/components/landing/pointer-effects'
 import { Positions } from '@/components/landing/positions'
 import { Roles } from '@/components/landing/roles'
 import { Steps } from '@/components/landing/steps'
+import { What } from '@/components/landing/what'
 
 export function HomeContent() {
   const [landing, retry] = useLanding()
@@ -29,6 +30,7 @@ export function HomeContent() {
         <Navbar />
         <main>
           <Hero />
+          <What />
           <Roles />
           <Steps />
           <Positions landing={landing} retry={retry} />
