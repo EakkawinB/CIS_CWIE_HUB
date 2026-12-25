@@ -130,6 +130,11 @@ export function DashboardShell({
     event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
   }
 
+  const tabList = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    tabList.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [activeItemId])
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the saved sidebar state after mount to avoid a hydration mismatch; revisit in module 2 (role switcher)
     setCollapsed(window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'collapsed')
@@ -331,6 +336,7 @@ export function DashboardShell({
         <main className="mx-auto w-full max-w-[1480px] px-4 pb-24 pt-6 sm:px-6 md:pb-6 lg:px-8 lg:py-8">
           {group?.children ? (
             <div
+              ref={tabList}
               role="tablist"
               aria-label={group.label[language]}
               onKeyDown={moveTab}

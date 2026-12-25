@@ -45,6 +45,8 @@ async function signIn(page: Page, replies: Record<string, unknown>) {
     '/documents/me': [],
     '/documents/resume/me': reply({ detail: 'not found' }, 404),
     '/companies/browse': [],
+    '/me/company-proposals': [],
+    '/me/company-proposals/job-fields': [],
     ...replies,
   })
 }

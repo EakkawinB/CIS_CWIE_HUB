@@ -616,6 +616,54 @@ export async function getJobFields(): Promise<JobFieldDto[]> {
   return response.data;
 }
 
+export interface CompanyProposalDto {
+  proposal_id: string;
+  company_name: string;
+  address: string;
+  province: string;
+  website: string | null;
+  position_name: string;
+  job_field_id: string | null;
+  job_field_name: string | null;
+  job_description: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  start_date: string;
+  end_date: string;
+  has_attachment: boolean;
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled';
+  review_note: string | null;
+  created_at: string;
+}
+
+export type StaffProposalDto = CompanyProposalDto & { student_code: string; student_name: string };
+
+const proposalPath = (id: string) => `/${encodeURIComponent(id)}`;
+
+export const myProposalsApi = {
+  list: async () => (await api.get<CompanyProposalDto[]>('/me/company-proposals')).data,
+  jobFields: async () => (await api.get<JobFieldDto[]>('/me/company-proposals/job-fields')).data,
+  send: async (form: FormData) =>
+    (await api.post<CompanyProposalDto>('/me/company-proposals', form, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })).data,
+  cancel: async (id: string) =>
+    (await api.post<CompanyProposalDto>(`/me/company-proposals${proposalPath(id)}/cancel`)).data,
+  attachment: async (id: string) =>
+    (await api.get<{ url: string }>(`/me/company-proposals${proposalPath(id)}/attachment`)).data,
+};
+
+export const staffProposalsApi = {
+  list: async () => (await api.get<StaffProposalDto[]>('/staffs/company-proposals')).data,
+  approve: async (id: string, body: { company_id: string | null; job_field_id: string | null }) =>
+    (await api.post<StaffProposalDto>(`/staffs/company-proposals${proposalPath(id)}/approve`, body)).data,
+  reject: async (id: string, reason: string) =>
+    (await api.post<StaffProposalDto>(`/staffs/company-proposals${proposalPath(id)}/reject`, { reason })).data,
+  attachment: async (id: string) =>
+    (await api.get<{ url: string }>(`/staffs/company-proposals${proposalPath(id)}/attachment`)).data,
+};
+
 export async function getAllPositions(): Promise<PositionResponseDto[]> {
   const response = await api.get<PositionResponseDto[]>('/positions');
   return response.data;

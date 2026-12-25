@@ -49,11 +49,11 @@ test('the profile page sits inside the sidebar layout with no entry marked', asy
 test('placements is one menu entry with a tab for each screen it holds', async ({ page }) => {
   await open(page, 'staff', '/staff?tab=advisors')
   const tabs = page.getByRole('tablist', { name: 'ที่ฝึกและพี่เลี้ยง' }).getByRole('tab')
-  await expect(tabs).toHaveText(['ใบสมัคร', 'อาจารย์ที่ปรึกษา', 'พี่เลี้ยง', 'บริษัท'])
+  await expect(tabs).toHaveText(['ใบสมัคร', 'อาจารย์ที่ปรึกษา', 'พี่เลี้ยง', 'บริษัท', 'ข้อเสนอบริษัท'])
   await expect(tabs.filter({ hasText: 'อาจารย์ที่ปรึกษา' })).toHaveAttribute('aria-selected', 'true')
   await expect(menu(page).filter({ hasText: 'ที่ฝึกและพี่เลี้ยง' })).toHaveAttribute('aria-current', 'page')
 
-  await tabs.filter({ hasText: 'บริษัท' }).click()
+  await tabs.filter({ hasText: /^บริษัท$/ }).click()
   await expect(page).toHaveURL(/tab=companies/)
 })
 

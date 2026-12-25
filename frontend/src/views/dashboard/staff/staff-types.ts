@@ -14,6 +14,7 @@ export type StaffTab =
   | 'dashboard'
   | 'students'
   | 'companies'
+  | 'proposals'
   | 'mentors'
   | 'advisors'
   | 'documents'

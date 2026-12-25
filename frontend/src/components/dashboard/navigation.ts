@@ -56,6 +56,7 @@ const staff: DashboardNavigationItem[] = [
       { id: 'advisors', label: { en: 'Advisors', th: 'อาจารย์ที่ปรึกษา' } },
       { id: 'mentors', label: { en: 'Mentors', th: 'พี่เลี้ยง' } },
       { id: 'companies', label: { en: 'Companies', th: 'บริษัท' } },
+      { id: 'proposals', label: { en: 'Company proposals', th: 'ข้อเสนอบริษัท' } },
     ],
   },
   exams,

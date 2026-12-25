@@ -27,6 +27,7 @@ import {
   StaffMentorsModule,
   StaffStudentsModule,
 } from './staff/staff-directory-modules'
+import { StaffCompanyProposals } from './staff/staff-company-proposals'
 import { StaffCompaniesModule, type SaveRecord } from './staff/staff-companies-module'
 import { restoreCompany, saveCompany, saveJobField, savePosition } from './staff/staff-companies-save'
 import { StaffDashboardOverview } from './staff/staff-dashboard-overview'
@@ -227,6 +228,15 @@ export function StaffDashboardView() {
               await restoreCompany(id)
               await reloadCatalog()
             }}
+          />
+        )
+        break
+      case 'proposals':
+        content = (
+          <StaffCompanyProposals
+            companies={(data.companies ?? []).filter((item) => item.is_active && (item.status ?? 'active') === 'active')}
+            jobFields={(data.jobFields ?? []).filter((item) => item.is_active)}
+            onCatalogChanged={reloadCatalog}
           />
         )
         break

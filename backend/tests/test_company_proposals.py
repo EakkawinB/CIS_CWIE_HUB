@@ -371,8 +371,8 @@ class ProposalTests(unittest.TestCase):
                        {"is_active": False}):
             company_id = uuid4()
             self.add(Company(company_id=company_id, company_name="Acme", **fields))
-            self.assertRefused(self.approve(proposal_id, company_id=str(company_id)), "company_unavailable")
-        self.assertRefused(self.approve(proposal_id, company_id=str(uuid4())), "company_unavailable")
+            self.assertRefused(self.approve(proposal_id, company_id=str(company_id)), "company_not_active")
+        self.assertRefused(self.approve(proposal_id, company_id=str(uuid4())), "company_not_active")
         self.assertEqual(self.rows(Position), [])
 
     def test_staff_may_set_the_job_field(self):

@@ -84,6 +84,11 @@ const REFUSALS_EN: Record<string, string> = {
   company_unavailable: 'The company is blocked or removed, so no offer can be made',
   no_capacity: 'Enter the number of places for this position first',
   no_dates: 'Enter the start and end dates of this position first',
+  pending_exists: 'A proposal is already waiting',
+  already_decided: 'This proposal has already been decided or cancelled',
+  company_not_active: 'Choose a company that is in business',
+  job_field: 'Choose a job field that is still in use',
+  attachment: 'Attach a PDF, JPG or PNG within the size limit',
 }
 
 export function refusalText(error: unknown, language: Language, fallback: string) {

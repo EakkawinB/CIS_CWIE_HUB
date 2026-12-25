@@ -188,7 +188,7 @@ def approve(db: Session, current_user: dict, request: Request, proposal_id: UUID
     else:
         company = db.get(Company, data.company_id)
         if company is None or not company.is_active or company.status != "active":
-            raise _refuse("company_unavailable", "เลือกบริษัทที่ใช้งานอยู่")
+            raise _refuse("company_not_active", "เลือกบริษัทที่ใช้งานอยู่")
 
     position = Position(
         position_id=uuid4(),
