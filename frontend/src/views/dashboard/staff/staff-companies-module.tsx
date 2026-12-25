@@ -29,6 +29,7 @@ const TEXT = {
     cancel: 'ยกเลิก',
     close: 'ปิดหน้าต่าง',
     saveFailed: 'บันทึกไม่สำเร็จ กรุณาลองใหม่',
+    duplicate: 'มีสายงานชื่อนี้แล้ว',
     actions: 'การดำเนินการ',
     company: 'บริษัท',
     companyName: 'ชื่อบริษัท',
@@ -39,7 +40,6 @@ const TEXT = {
     website: 'เว็บไซต์',
     email: 'อีเมล',
     phone: 'โทรศัพท์',
-    logo: 'โลโก้ (PNG หรือ JPG ไม่เกิน 2 MB)',
     status: 'สถานะ',
     reason: 'เหตุผล',
     landing: 'แสดงบนหน้าแรก',
@@ -82,6 +82,7 @@ const TEXT = {
     cancel: 'Cancel',
     close: 'Close dialog',
     saveFailed: 'Could not save. Please try again',
+    duplicate: 'A job field with this name already exists',
     actions: 'Actions',
     company: 'Company',
     companyName: 'Company name',
@@ -92,7 +93,6 @@ const TEXT = {
     website: 'Website',
     email: 'Email',
     phone: 'Phone',
-    logo: 'Logo (PNG or JPG, up to 2 MB)',
     status: 'Status',
     reason: 'Reason',
     landing: 'Show on the home page',
@@ -240,17 +240,18 @@ function EditDialog({
 }) {
   const formId = useId()
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<string | null>(null)
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setBusy(true)
-    setFailed(false)
+    setFailure(null)
     try {
       await onSave(Object.fromEntries(new FormData(event.currentTarget)))
       onClose()
-    } catch {
-      setFailed(true)
+    } catch (error) {
+      // Only a name already taken answers 409 on these routes.
+      setFailure((error as { response?: { status?: number } }).response?.status === 409 ? t.duplicate : t.saveFailed)
     } finally {
       setBusy(false)
     }
@@ -277,9 +278,9 @@ function EditDialog({
     >
       <form id={formId} onSubmit={(event) => void submit(event)} className="grid gap-3 sm:grid-cols-2">
         {children}
-        {failed ? (
+        {failure ? (
           <p role="alert" className="text-[13px] text-destructive sm:col-span-2">
-            {t.saveFailed}
+            {failure}
           </p>
         ) : null}
       </form>
@@ -324,14 +325,6 @@ function CompanyFields({ company, t }: { company: CompanyResponseDto | null; t: 
       <Labelled label={t.description} wide>
         <textarea className={field} name="description" rows={2} defaultValue={company?.description ?? ''} />
       </Labelled>
-      <Labelled label={t.logo} wide>
-        <input
-          className="mt-1 block w-full rounded-[10px] border border-dashed border-input p-3 text-sm font-normal text-muted-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-muted file:px-3 file:py-1.5 file:font-semibold file:text-foreground"
-          name="logo"
-          type="file"
-          accept="image/png,image/jpeg"
-        />
-      </Labelled>
       <Labelled label={t.status}>
         <select className={field} name="status" value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
           <option value="active">{t.companyStatus.active}</option>
@@ -345,7 +338,7 @@ function CompanyFields({ company, t }: { company: CompanyResponseDto | null; t: 
       </label>
       {status !== 'active' ? (
         <Labelled label={t.reason} wide>
-          <textarea className={field} name="status_reason" rows={2} maxLength={500} defaultValue={company?.status_reason ?? ''} />
+          <textarea className={field} name="status_reason" required rows={2} maxLength={500} defaultValue={company?.status_reason ?? ''} />
         </Labelled>
       ) : null}
     </>
@@ -365,6 +358,7 @@ function PositionFields({
 }) {
   // A field switched off stays selectable on the position that already has it.
   const choices = jobFields.filter((item) => item.is_active || item.job_field_id === position?.job_field_id)
+  const [startDate, setStartDate] = useState(position?.start_date ?? '')
   return (
     <>
       <Labelled label={t.company} wide>
@@ -372,7 +366,7 @@ function PositionFields({
           <option value="" disabled>
             {t.notChosen}
           </option>
-          {companies.map((company) => (
+          {companies.filter((company) => company.is_active || company.company_id === position?.company_id).map((company) => (
             <option key={company.company_id} value={company.company_id}>
               {company.company_name}
             </option>
@@ -414,10 +408,10 @@ function PositionFields({
         <input className={field} name="salary" type="number" min={0} step="0.01" defaultValue={position?.salary ?? ''} />
       </Labelled>
       <Labelled label={t.startDate}>
-        <input className={field} name="start_date" type="date" defaultValue={position?.start_date ?? ''} />
+        <input className={field} name="start_date" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
       </Labelled>
       <Labelled label={t.endDate}>
-        <input className={field} name="end_date" type="date" defaultValue={position?.end_date ?? ''} />
+        <input className={field} name="end_date" type="date" min={startDate || undefined} defaultValue={position?.end_date ?? ''} />
       </Labelled>
       <Labelled label={t.deadline}>
         <input className={field} name="application_deadline" type="date" defaultValue={position?.application_deadline ?? ''} />
@@ -489,11 +483,13 @@ export function StaffCompaniesModule({
     event.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus()
   }
 
-  const editButton = (row: unknown) => (
-    <button type="button" className={outline} onClick={() => setEditing({ row })}>
-      {t.edit}
-    </button>
-  )
+  // A removed company keeps its record but is not edited here (no way back is decided).
+  const editButton = (row: unknown) =>
+    tab === 'companies' && !(row as CompanyResponseDto).is_active ? null : (
+      <button type="button" className={outline} onClick={() => setEditing({ row })}>
+        {t.edit}
+      </button>
+    )
 
   const list = <Row,>(all: Row[] | null, error: string | undefined, found: Row[], columns: Column<Row>[], rowKey: (row: Row) => string) => {
     if (error) return <StaffEndpointError message={error} onRetry={onRetry} />

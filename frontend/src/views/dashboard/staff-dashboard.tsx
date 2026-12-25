@@ -27,7 +27,8 @@ import {
   StaffMentorsModule,
   StaffStudentsModule,
 } from './staff/staff-directory-modules'
-import { StaffCompaniesModule } from './staff/staff-companies-module'
+import { StaffCompaniesModule, type SaveRecord } from './staff/staff-companies-module'
+import { saveCompany, saveJobField, savePosition } from './staff/staff-companies-save'
 import { StaffDashboardOverview } from './staff/staff-dashboard-overview'
 import { StaffDocumentsModule } from './staff/staff-documents-module'
 import {
@@ -65,9 +66,6 @@ async function capture<T>(
     }
   }
 }
-
-// Saving is not wired yet: the screens are shown to Night before the API (R29).
-const notWired = () => Promise.reject(new Error('not wired'))
 
 export function StaffDashboardView() {
   const { language } = useLanguage()
@@ -149,6 +147,29 @@ export function StaffDashboardView() {
     void loadDashboard()
   }, [loadDashboard])
 
+  // After a save only these three lists are read again.
+  const reloadCatalog = useCallback(async () => {
+    const [companies, positions, jobFields] = await Promise.all([
+      capture('companies', getAllCompanies(), language),
+      capture('positions', getAllPositions(), language),
+      capture('job fields', getJobFields(), language),
+    ])
+    setData((current) =>
+      current && {
+        ...current,
+        companies: companies.value,
+        positions: positions.value,
+        jobFields: jobFields.value,
+        errors: { ...current.errors, companies: companies.error, positions: positions.error, jobFields: jobFields.error },
+      }
+    )
+  }, [language])
+
+  const andReload = (save: SaveRecord): SaveRecord => async (id, values) => {
+    await save(id, values)
+    await reloadCatalog()
+  }
+
 
   let content: React.ReactNode
   if (loading && !data) {
@@ -182,9 +203,9 @@ export function StaffDashboardView() {
             jobFields={data.jobFields}
             errors={data.errors}
             onRetry={loadDashboard}
-            onSaveCompany={notWired}
-            onSavePosition={notWired}
-            onSaveJobField={notWired}
+            onSaveCompany={andReload(saveCompany)}
+            onSavePosition={andReload(savePosition)}
+            onSaveJobField={andReload(saveJobField)}
           />
         )
         break

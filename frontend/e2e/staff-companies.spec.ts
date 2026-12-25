@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
-import { signedInAs, stubApi } from './helpers'
+import { corsFor, signedInAs, stubApi } from './helpers'
 
 // The guide draws no company screen: its table, card, badge and dialog patterns are followed (R29).
 const COMPANY = {
@@ -107,13 +107,122 @@ test('the company dialog asks for a reason only when the company is not active',
   await expect(dialog(page).getByLabel('เหตุผล')).toBeVisible()
 })
 
-test('a save that cannot go through keeps the dialog and what was typed', async ({ page }) => {
+// Every write is recorded and answered; reads still come from stubApi.
+async function writes(page: Page, status = 200, json: unknown = {}) {
+  const sent: { method: string; path: string; body: Record<string, unknown> }[] = []
+  await page.route(/\/\/(localhost|127\.0\.0\.1):8000\//, (route) => {
+    const request = route.request()
+    if (!['POST', 'PUT', 'PATCH'].includes(request.method())) return route.fallback()
+    sent.push({ method: request.method(), path: new URL(request.url()).pathname, body: request.postDataJSON() })
+    return route.fulfill({ status, json, headers: corsFor(route) })
+  })
+  return sent
+}
+const save = (page: Page) => dialog(page).getByRole('button', { name: 'บันทึก' }).click()
+
+test('a new company is sent as typed and the list is read again', async ({ page }) => {
   await open(page)
+  const sent = await writes(page)
   await page.getByRole('button', { name: 'เพิ่มบริษัท' }).click()
   await dialog(page).getByLabel('ชื่อบริษัท').fill('บริษัท ใหม่')
-  await dialog(page).getByRole('button', { name: 'บันทึก' }).click()
+  await dialog(page).getByLabel('จังหวัด').fill('นนทบุรี')
+  await dialog(page).getByLabel('แสดงบนหน้าแรก').check()
+  const reread = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith('/companies'))
+  await save(page)
+  await reread
+  await expect(dialog(page)).toHaveCount(0)
+  expect(sent).toEqual([
+    {
+      method: 'POST',
+      path: '/companies',
+      body: {
+        company_name: 'บริษัท ใหม่', industry: null, province: 'นนทบุรี', address: null, email: null, phone: null,
+        website: null, description: null, status: 'active', status_reason: null, show_on_landing: true,
+      },
+    },
+  ])
+})
+
+test('a company cannot be paused without a reason', async ({ page }) => {
+  await open(page)
+  const sent = await writes(page)
+  await row(page, COMPANY.company_name).getByRole('button', { name: 'แก้ไข' }).click()
+  await dialog(page).getByLabel('สถานะ').selectOption('paused')
+  await save(page)
+  await expect(dialog(page).getByLabel('เหตุผล')).toBeFocused()
+  expect(sent).toEqual([])
+  await dialog(page).getByLabel('เหตุผล').fill('เต็มแล้ว')
+  await save(page)
+  await expect(dialog(page)).toHaveCount(0)
+  expect(sent[0]).toMatchObject({
+    method: 'PUT',
+    path: `/companies/${COMPANY.company_id}`,
+    body: { status: 'paused', status_reason: 'เต็มแล้ว', show_on_landing: true },
+  })
+})
+
+test('a position is sent with lines as a list and numbers as numbers', async ({ page }) => {
+  await open(page)
+  const sent = await writes(page)
+  await views(page).getByRole('tab', { name: 'ตำแหน่ง' }).click()
+  await row(page, POSITION.position_name).getByRole('button', { name: 'แก้ไข' }).click()
+  await dialog(page).getByLabel('คุณสมบัติ (ข้อละบรรทัด)').fill('ชั้นปีที่ 3\n\n ขยัน ')
+  await save(page)
+  await expect(dialog(page)).toHaveCount(0)
+  expect(sent).toEqual([
+    {
+      method: 'PATCH',
+      path: `/positions/${POSITION.position_id}`,
+      body: {
+        company_id: COMPANY.company_id, position_name: POSITION.position_name, job_field_id: FIELD.job_field_id,
+        description: null, requirements: ['ชั้นปีที่ 3', 'ขยัน'], required_skills: 'React', project_topic: null,
+        capacity: 2, salary: 300, start_date: '2027-01-04', end_date: '2027-05-28',
+        application_deadline: '2026-12-31', status: 'open',
+      },
+    },
+  ])
+})
+
+test('an end day before the start day is stopped before it is sent', async ({ page }) => {
+  await open(page)
+  const sent = await writes(page)
+  await views(page).getByRole('tab', { name: 'ตำแหน่ง' }).click()
+  await row(page, POSITION.position_name).getByRole('button', { name: 'แก้ไข' }).click()
+  await dialog(page).getByLabel('วันเริ่มฝึก').fill('2027-06-01')
+  await save(page)
+  await expect(dialog(page).getByLabel('วันสิ้นสุดการฝึก')).toBeFocused()
+  expect(sent).toEqual([])
+})
+
+test('a job field name already in use is said so and kept', async ({ page }) => {
+  await open(page)
+  const sent = await writes(page, 409, { detail: 'taken' })
+  await views(page).getByRole('tab', { name: 'สายงาน' }).click()
+  await page.getByRole('button', { name: 'เพิ่มสายงาน' }).click()
+  await dialog(page).getByLabel('ชื่อสายงาน').fill(FIELD.name)
+  await save(page)
+  await expect(dialog(page).getByRole('alert')).toContainText('มีสายงานชื่อนี้แล้ว')
+  await expect(dialog(page).getByLabel('ชื่อสายงาน')).toHaveValue(FIELD.name)
+  expect(sent).toEqual([{ method: 'POST', path: '/job-fields', body: { name: FIELD.name, is_active: true } }])
+})
+
+test('a save the server refuses keeps the dialog and what was typed', async ({ page }) => {
+  await open(page)
+  await writes(page, 500, { detail: 'boom' })
+  await page.getByRole('button', { name: 'เพิ่มบริษัท' }).click()
+  await dialog(page).getByLabel('ชื่อบริษัท').fill('บริษัท ใหม่')
+  await save(page)
   await expect(dialog(page).getByRole('alert')).toContainText('บันทึกไม่สำเร็จ')
   await expect(dialog(page).getByLabel('ชื่อบริษัท')).toHaveValue('บริษัท ใหม่')
+})
+
+test('a removed company cannot be edited and is not offered to a new position', async ({ page }) => {
+  await open(page, { companies: [COMPANY, { ...PAUSED, is_active: false }] })
+  await expect(row(page, PAUSED.company_name)).toContainText('ปิดใช้')
+  await expect(row(page, PAUSED.company_name).getByRole('button', { name: 'แก้ไข' })).toHaveCount(0)
+  await views(page).getByRole('tab', { name: 'ตำแหน่ง' }).click()
+  await page.getByRole('button', { name: 'เพิ่มตำแหน่ง' }).click()
+  await expect(dialog(page).getByLabel('บริษัท').locator('option', { hasText: PAUSED.company_name })).toHaveCount(0)
 })
 
 test('editing a company starts from what it holds', async ({ page }) => {
