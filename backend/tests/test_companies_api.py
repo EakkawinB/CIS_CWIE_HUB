@@ -3,6 +3,7 @@
 import os
 import unittest
 from datetime import datetime, timezone
+from unittest.mock import patch
 from uuid import uuid4
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -157,6 +158,86 @@ class CompanyWriteTests(CatalogueCase):
             rows = db.query(AuditLog).all()
         self.assertEqual([(r.action_code, r.target_id) for r in rows], [("company.status", str(company_id))])
         self.assertEqual(rows[0].details, {"old": "active", "new": "paused", "reason": "Full"})
+
+    def test_a_removed_company_comes_back_with_its_positions_still_closed(self):
+        company_id = self.company(status="paused", status_reason="Full")
+        position_id = self.position(company_id)
+        self.client.delete(f"/companies/{company_id}")
+
+        response = self.client.put(f"/companies/{company_id}", json={"is_active": True})
+
+        self.assertEqual(response.status_code, 200, response.text)
+        company = self.get_row(Company, company_id)
+        self.assertEqual((company.is_active, company.status, company.status_reason), (True, "paused", "Full"))
+        self.assertEqual(self.get_row(Position, position_id).status, "closed")
+        with self.SessionLocal() as db:
+            rows = db.query(AuditLog).all()
+        self.assertEqual([(r.action_code, r.target_id) for r in rows], [("company.restore", str(company_id))])
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 16
+JPEG = b"\xff\xd8\xff" + b"0" * 16
+STORED = "https://files.example.com/logos/x"
+
+
+class CompanyLogoTests(CatalogueCase):
+    def send(self, company_id, name="logo.png", content=PNG, content_type="image/png", url=STORED):
+        with patch.object(company, "upload_logo", return_value=url) as upload:
+            response = self.client.post(f"/companies/{company_id}/logo", files={"file": (name, content, content_type)})
+        return response, upload
+
+    def test_a_png_or_jpeg_is_stored_under_the_company_and_its_address_saved(self):
+        company_id = self.company()
+        for name, content, content_type in (("a.PNG", PNG, "image/png"), ("b.jpeg", JPEG, "image/jpeg")):
+            with self.subTest(name=name):
+                response, upload = self.send(company_id, name, content, content_type)
+                self.assertEqual(response.status_code, 200, response.text)
+                upload.assert_called_once_with(str(company_id), content, content_type)
+                saved = self.get_row(Company, company_id).logo_url
+                # The query string changes on each upload so no cache keeps the old picture.
+                self.assertTrue(saved.startswith(f"{STORED}?v="), saved)
+                self.assertEqual(response.json()["logo_url"], saved)
+
+    def test_anything_else_is_refused_and_not_stored(self):
+        company_id = self.company()
+        cases = {
+            "not a picture inside": ("logo.png", b"%PDF-1.7", "image/png"),
+            "wrong ending": ("logo.gif", PNG, "image/png"),
+            "wrong type": ("logo.png", PNG, "image/svg+xml"),
+            "type and content differ": ("logo.jpg", PNG, "image/jpeg"),
+            "empty": ("logo.png", b"", "image/png"),
+            "over 2 MB": ("logo.png", PNG + b"0" * (2 * 1024 * 1024), "image/png"),
+        }
+        for label, (name, content, content_type) in cases.items():
+            with self.subTest(label):
+                response, upload = self.send(company_id, name, content, content_type)
+                self.assertEqual(response.status_code, 422, response.text)
+                upload.assert_not_called()
+        self.assertIsNone(self.get_row(Company, company_id).logo_url)
+
+    def test_only_staff_and_only_for_a_company_that_exists(self):
+        company_id = self.company()
+        self.assertEqual(self.send(uuid4())[0].status_code, 404)
+        for role in ("student", "advisor", "mentor", "admin"):
+            self.sign_in(role)
+            with self.subTest(role=role):
+                response, upload = self.send(company_id)
+                self.assertEqual(response.status_code, 403)
+                upload.assert_not_called()
+
+    def test_a_storage_failure_keeps_the_old_logo(self):
+        company_id = self.company(logo_url="https://old.example.com/a.png")
+        with patch.object(company, "upload_logo", side_effect=RuntimeError("down")):
+            response = self.client.post(f"/companies/{company_id}/logo", files={"file": ("a.png", PNG, "image/png")})
+        self.assertEqual(response.status_code, 502, response.text)
+        self.assertEqual(self.get_row(Company, company_id).logo_url, "https://old.example.com/a.png")
+
+    def test_the_address_cannot_be_typed_in(self):
+        created = self.client.post("/companies", json={"company_name": "New Co", "logo_url": "https://evil.example/x.png"})
+        self.assertIsNone(created.json()["logo_url"])
+        company_id = self.company(logo_url="https://old.example.com/a.png")
+        self.client.put(f"/companies/{company_id}", json={"logo_url": "https://evil.example/x.png"})
+        self.assertEqual(self.get_row(Company, company_id).logo_url, "https://old.example.com/a.png")
 
 
 class PositionWriteTests(CatalogueCase):

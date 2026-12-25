@@ -85,6 +85,8 @@ class Settings(BaseSettings):
     SUPABASE_URL: str | None = None
     SUPABASE_SECRET_KEY: str | None = None
     SUPABASE_STORAGE_BUCKET: str | None = None
+    # Company logos only, and the one public bucket (R29).
+    SUPABASE_LOGO_BUCKET: str = "logos"
 
     FRONTEND_URL: str | None = None
 

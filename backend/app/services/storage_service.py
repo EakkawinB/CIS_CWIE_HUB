@@ -57,6 +57,13 @@ def upload_file(
 
     return file_path
 
+def upload_logo(path: str, content: bytes, content_type: str) -> str:
+    """Store a company logo, replacing the last one, and return its public address."""
+    bucket = _create_storage_client().storage.from_(settings.SUPABASE_LOGO_BUCKET)
+    bucket.upload(path=path, file=content, file_options={"content-type": content_type, "upsert": "true"})
+    return bucket.get_public_url(path)
+
+
 def delete_file(file_path: str) -> None:
     supabase = _create_storage_client()
 

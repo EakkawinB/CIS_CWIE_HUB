@@ -1,6 +1,8 @@
+import logging
+from pathlib import Path
 from uuid import UUID, uuid4
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query, Request 
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 
@@ -19,6 +21,17 @@ from app.schemas.company import (
 from app.schemas.position import PositionResponse
 from app.services.audit_service import record_audit
 from app.services.public_service import position_open_to, visible_company
+from app.services.storage_service import upload_logo
+
+
+logger = logging.getLogger(__name__)
+
+# R30: PNG or JPG up to 2 MB. Name, declared type and first bytes must agree.
+LOGO_MAX_BYTES = 2 * 1024 * 1024
+LOGO_TYPES = {
+    "image/png": ((".png",), b"\x89PNG\r\n\x1a\n"),
+    "image/jpeg": ((".jpg", ".jpeg"), b"\xff\xd8\xff"),
+}
 
 
 router = APIRouter(
@@ -215,6 +228,7 @@ def update_company(
 
     update_data = company_data.model_dump(exclude_unset=True)
     old_status = company.status
+    was_removed = company.is_active is False
 
     for field, value in update_data.items():
         setattr(company, field, value)
@@ -225,7 +239,50 @@ def update_company(
     db.commit()
     db.refresh(company)
     _audit_status(db, current_user, request, company, old_status)
+    # Its positions stay closed: staff open the ones that are still offered.
+    if was_removed and company.is_active:
+        record_audit(db, current_user, request, "company.restore", "company", company.company_id)
 
+    return company
+
+
+# =========================================================
+# UPLOAD LOGO
+# Staff only; the only way a logo address is set
+# =========================================================
+@router.post(
+    "/{company_id}/logo",
+    response_model=CompanyResponse
+)
+def upload_company_logo(
+    company_id: UUID,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_role("staff")),
+):
+    company = db.query(Company).filter(Company.company_id == company_id).first()
+    if company is None:
+        raise HTTPException(status_code=404, detail="Company not found")
+
+    content = file.file.read(LOGO_MAX_BYTES + 1)
+    extensions, magic = LOGO_TYPES.get(file.content_type, ((), b""))
+    if (
+        Path(file.filename or "").suffix.lower() not in extensions
+        or not content.startswith(magic)
+        or len(content) > LOGO_MAX_BYTES
+    ):
+        raise HTTPException(status_code=422, detail="The logo must be a PNG or JPG file of 2 MB or less")
+
+    try:
+        url = upload_logo(str(company_id), content, file.content_type)
+    except Exception as error:
+        logger.error("Logo upload failed: %s", type(error).__name__)
+        raise HTTPException(status_code=502, detail="Unable to store the logo") from None
+
+    # The address stays the same between uploads; the query keeps caches off the old one.
+    company.logo_url = f"{url}?v={uuid4().hex[:8]}"
+    db.commit()
+    db.refresh(company)
     return company
 
 

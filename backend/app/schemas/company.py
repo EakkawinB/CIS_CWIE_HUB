@@ -18,7 +18,6 @@ class CompanyCreate(BaseModel):
     show_on_landing: bool = False
     industry: str | None = None
     description: str | None = None
-    logo_url: str | None = None
     email: str | None = None
     phone: str | None = None
     address: str | None = None
@@ -33,7 +32,6 @@ class CompanyUpdate(BaseModel):
     show_on_landing: bool | None = None
     industry: str | None = None
     description: str | None = None
-    logo_url: str | None = None
     email: str | None = None
     phone: str | None = None
     address: str | None = None
