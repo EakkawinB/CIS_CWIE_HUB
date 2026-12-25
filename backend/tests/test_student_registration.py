@@ -212,6 +212,11 @@ class OpenWindowTests(RegistrationBase):
 
 
 class LimitTests(RegistrationBase):
+    def test_one_network_gets_thirty_tries_in_ten_minutes_by_default(self):
+        fields = type(router_module.settings).model_fields
+        self.assertEqual(fields["REGISTRATION_IP_LIMIT"].default, 30)
+        self.assertEqual(fields["REGISTRATION_IP_WINDOW_SECONDS"].default, 600)
+
     def test_one_address_cannot_send_without_end(self):
         limit = router_module.settings.REGISTRATION_EMAIL_LIMIT
         for _ in range(limit):

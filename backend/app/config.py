@@ -40,7 +40,7 @@ class Settings(BaseSettings):
 
     # R25: the public registration form takes an upload from anyone. A whole class
     # may share one campus address, so the network budget is the wider one.
-    REGISTRATION_IP_LIMIT: int = Field(default=60, ge=1, le=10000)
+    REGISTRATION_IP_LIMIT: int = Field(default=30, ge=1, le=10000)
     REGISTRATION_IP_WINDOW_SECONDS: int = Field(default=600, ge=60, le=86400)
     REGISTRATION_EMAIL_LIMIT: int = Field(default=5, ge=1, le=1000)
     REGISTRATION_EMAIL_WINDOW_SECONDS: int = Field(default=3600, ge=60, le=86400)
