@@ -2,7 +2,7 @@
 import { cn } from '@/lib/utils'
 
 const small =
-  'inline-flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-lg px-2.5 text-[13px] font-semibold transition-[opacity,background-color] duration-150 disabled:pointer-events-none disabled:opacity-45 pointer-coarse:min-h-11'
+  'inline-flex min-h-8 shrink-0 items-center justify-center gap-1 rounded-[10px] px-2.5 text-[13px] font-semibold transition-[opacity,background-color] duration-150 disabled:pointer-events-none disabled:opacity-45 pointer-coarse:min-h-11'
 export const filled = cn(small, 'bg-primary text-primary-foreground hover:opacity-90')
 export const outline = cn(small, 'border border-border bg-card text-foreground hover:bg-muted')
 

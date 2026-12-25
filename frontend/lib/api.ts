@@ -450,3 +450,14 @@ export const registrationReviewApi = {
   saveWindow: (opens_on: string | null, closes_on: string | null): Promise<RegistrationWindowSetting> =>
     request('/staffs/registration-window', { method: 'PUT', body: JSON.stringify({ opens_on, closes_on }) }),
 }
+
+export interface ApplicationSettings {
+  /** Null means no limit. */
+  max_concurrent_applications: number | null
+}
+
+export const applicationSettingsApi = {
+  get: (): Promise<ApplicationSettings> => request('/staffs/application-settings', { method: 'GET' }),
+  save: (settings: ApplicationSettings): Promise<ApplicationSettings> =>
+    request('/staffs/application-settings', { method: 'PUT', body: JSON.stringify(settings) }),
+}

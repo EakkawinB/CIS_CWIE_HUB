@@ -154,12 +154,81 @@ test('each step is open only where the status allows it', async ({ page }) => {
   for (const name of ['บันทึกและส่งอีเมล', 'ไม่ผ่านสัมภาษณ์', 'ผ่านสัมภาษณ์']) await closed(name)
   for (const name of ['บริษัทไม่รับ', 'เสนอที่ฝึก']) await ready(name)
 
-  // Taking an offer back is not connected until Night has seen it (R32).
-  for (const name of ['มานี รักเรียน', 'ปิติ มีสุข']) {
-    await select(page, name)
-    for (const button of ['บันทึกและส่งอีเมล', 'ไม่ผ่านสัมภาษณ์', 'ผ่านสัมภาษณ์', 'บริษัทไม่รับ', 'เสนอที่ฝึก']) await closed(button)
-  }
-  await expect(detail(page).getByRole('button', { name: /ย้อน|ถอนข้อเสนอ/ })).toHaveCount(0)
+  // An offer can still be taken back; a failed interview offers nothing but the step back.
+  await select(page, 'มานี รักเรียน')
+  for (const name of ['บันทึกและส่งอีเมล', 'ไม่ผ่านสัมภาษณ์', 'ผ่านสัมภาษณ์', 'เสนอที่ฝึก']) await closed(name)
+  await ready('บริษัทไม่รับ')
+  await ready('ถอยสถานะ')
+
+  await select(page, 'ปิติ มีสุข')
+  for (const name of ['บันทึกและส่งอีเมล', 'ไม่ผ่านสัมภาษณ์', 'ผ่านสัมภาษณ์', 'บริษัทไม่รับ', 'เสนอที่ฝึก']) await closed(name)
+  await ready('ถอยสถานะ')
+
+  await select(page, 'ชูใจ สายบุญ')
+  await ready('ถอยสถานะ')
+  await select(page, 'ภูมิ ใจดี')
+  await expect(action(page, 'ถอยสถานะ')).toHaveCount(0)
+})
+
+test('an application closed because the position filled cannot be stepped back', async ({ page }) => {
+  await open(page, { applications: [application(4, 'ปิติ มีสุข', 'interview_rejected', { closed_reason: 'position_full' })] })
+  await select(page, 'ปิติ มีสุข')
+  await expect(detail(page)).toBeVisible()
+  await expect(action(page, 'ถอยสถานะ')).toHaveCount(0)
+})
+
+for (const [title, who, open_, confirm_, step, record] of [
+  ['taking an offer back', 'มานี รักเรียน', 'บริษัทไม่รับ', 'ถอนข้อเสนอ', 'not-chosen', OFFERED],
+  ['stepping a result back', 'ปิติ มีสุข', 'ถอยสถานะ', 'ถอยสถานะ', 'step-back', FAILED],
+] as const) {
+  test(`${title} needs a reason`, async ({ page }) => {
+    await open(page)
+    const sent = await writes(page)
+    await select(page, who)
+    await action(page, open_).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toContainText(who)
+    await dialog.getByRole('button', { name: confirm_, exact: true }).click()
+    await expect(dialog.getByRole('alert')).toContainText('กรอกเหตุผล')
+    expect(sent).toEqual([])
+    await dialog.getByRole('textbox').fill('  บริษัทแจ้งใหม่  ')
+    const again = reread(page)
+    await dialog.getByRole('button', { name: confirm_, exact: true }).click()
+    await again
+    await expect(dialog).toHaveCount(0)
+    expect(sent).toEqual([
+      { method: 'POST', path: `/staffs/applications/${record.application_id}/${step}`, body: { reason: 'บริษัทแจ้งใหม่' } },
+    ])
+  })
+}
+
+test('a refused correction keeps the typed reason', async ({ page }) => {
+  await open(page)
+  await writes(page, 409, { detail: { code: 'cannot_step_back', message: 'ถอยสถานะนี้ไม่ได้' } })
+  await select(page, 'ปิติ มีสุข')
+  await action(page, 'ถอยสถานะ').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').fill('ลงผลผิดคน')
+  await dialog.getByRole('button', { name: 'ถอยสถานะ', exact: true }).click()
+  await expect(module_(page).getByRole('alert')).toContainText('ถอยสถานะนี้ไม่ได้')
+  await action(page, 'ถอยสถานะ').click()
+  await expect(dialog.getByRole('textbox')).toHaveValue('ลงผลผิดคน')
+})
+
+test('a reason typed for one correction does not turn up in the other', async ({ page }) => {
+  await open(page)
+  await select(page, 'มานี รักเรียน')
+  const dialog = page.getByRole('dialog')
+  await action(page, 'บริษัทไม่รับ').click()
+  await dialog.getByRole('textbox').fill('บริษัทถอนตัว')
+  await dialog.getByRole('button', { name: 'ยกเลิก' }).click()
+  await action(page, 'ถอยสถานะ').click()
+  await expect(dialog.getByRole('textbox')).toHaveValue('')
+})
+
+test("the buttons have the guide's 10px corners", async ({ page }) => {
+  await open(page)
+  await expect(action(page, 'เสนอที่ฝึก')).toHaveCSS('border-top-left-radius', '10px')
 })
 
 test('a result, a choice and an offer each go to their own address', async ({ page }) => {

@@ -4,8 +4,14 @@
 import { useCallback, useEffect, useId, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 
+import { DashboardDialog } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
-import { declineApplication, getMyMatching, type ApplicationResponseDto } from '@/src/services/api'
+import {
+  declineApplication,
+  getMyMatching,
+  withdrawApplication,
+  type ApplicationResponseDto,
+} from '@/src/services/api'
 
 import { ApplicationBadge } from '../application-badge'
 import { applicationBadge, interviewTime, isWebLink, OPEN_STATUSES, refusalText } from '../application-status'
@@ -31,6 +37,14 @@ const TEXT = {
     loadFailed: 'โหลดข้อมูลไม่สำเร็จ',
     retry: 'ลองใหม่',
     failed: 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่',
+    withdraw: 'ถอนใบสมัคร',
+    withdrawTitle: (position: string) => `ถอนใบสมัคร ${position}?`,
+    withdrawBody: 'ถ้าตำแหน่งยังเปิดรับ สมัครใหม่ได้',
+    declinePlace: 'ปฏิเสธที่ฝึก',
+    declineTitle: (company: string) => `ปฏิเสธที่ฝึกที่ ${company}?`,
+    declineBody: 'ปฏิเสธแล้วสมัครตำแหน่งนี้อีกไม่ได้',
+    cancel: 'ยกเลิก',
+    close: 'ปิด',
   },
   en: {
     crumb: 'Applications /',
@@ -53,6 +67,14 @@ const TEXT = {
     loadFailed: 'Could not load your data',
     retry: 'Try again',
     failed: 'That did not work. Please try again',
+    withdraw: 'Withdraw',
+    withdrawTitle: (position: string) => `Withdraw from ${position}?`,
+    withdrawBody: 'You can apply again while the position is open',
+    declinePlace: 'Decline placement',
+    declineTitle: (company: string) => `Decline ${company}?`,
+    declineBody: 'You cannot apply to this position again',
+    cancel: 'Cancel',
+    close: 'Close',
   },
 }
 
@@ -65,6 +87,8 @@ export function StudentMatchingModule() {
   const [loadFailed, setLoadFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  // The application waiting for the second click: neither step can be undone here.
+  const [leaving, setLeaving] = useState<ApplicationResponseDto | null>(null)
 
   const load = useCallback(
     () =>
@@ -81,11 +105,15 @@ export function StudentMatchingModule() {
     void load()
   }, [load])
 
-  const decline = async (application: ApplicationResponseDto) => {
+  // Still waiting for an interview means withdraw; after that it is a decline (R12).
+  const withdrawing = leaving?.status === 'pending_review'
+  const leave = async (application: ApplicationResponseDto) => {
+    setLeaving(null)
     setBusy(true)
     setProblem(null)
     try {
-      await declineApplication(application.application_id)
+      const act = application.status === 'pending_review' ? withdrawApplication : declineApplication
+      await act(application.application_id)
     } catch (failure) {
       setProblem(refusalText(failure, language, t.failed))
     }
@@ -139,6 +167,13 @@ export function StudentMatchingModule() {
                   {item.status === 'pending_review' && item.interview_at ? (
                     <Appointment t={t} language={language} application={item} />
                   ) : null}
+                  {item.status === 'pending_review' || item.status === 'interview_passed' ? (
+                    <div className="mt-1.5 flex justify-end">
+                      <button type="button" disabled={busy} onClick={() => setLeaving(item)} className={outline}>
+                        {item.status === 'pending_review' ? t.withdraw : t.declinePlace}
+                      </button>
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>
@@ -149,12 +184,39 @@ export function StudentMatchingModule() {
                 application={offer}
                 others={open - 1}
                 busy={busy}
-                onDecline={() => void decline(offer)}
+                onDecline={() => setLeaving(offer)}
               />
             ))}
           </>
         )}
       </div>
+      <DashboardDialog
+        open={leaving !== null}
+        onOpenChange={(next) => {
+          if (!next) setLeaving(null)
+        }}
+        title={
+          withdrawing
+            ? t.withdrawTitle(leaving?.position_name ?? '')
+            : t.declineTitle(leaving?.company_name ?? '')
+        }
+        description={withdrawing ? t.withdrawBody : t.declineBody}
+        closeLabel={t.close}
+        footer={
+          <>
+            <button type="button" onClick={() => setLeaving(null)} className={outline}>
+              {t.cancel}
+            </button>
+            <button type="button" onClick={() => leaving && void leave(leaving)} className={filled}>
+              {withdrawing ? t.withdraw : t.declinePlace}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {leaving?.position_name} · {leaving?.company_name}
+        </p>
+      </DashboardDialog>
     </div>
   )
 }

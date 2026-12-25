@@ -136,11 +136,20 @@ test.describe('on a phone', () => {
 
 const WINDOW = { year_be: 2569, opens_on: null, closes_on: null, is_open: false, thresholds_set: true }
 
-async function openSettings(page: Page, window_: unknown = WINDOW) {
+async function openSettings(page: Page, window_: unknown = WINDOW, limit: number | null = 3) {
   signedInAs(page, 'staff')
-  await stubApi(page, { ...STAFF_PAGE, '/staffs/registration-window': window_ })
+  await stubApi(page, {
+    ...STAFF_PAGE,
+    '/staffs/registration-window': window_,
+    '/staffs/application-settings': { max_concurrent_applications: limit },
+  })
   await page.goto('/staff?tab=settings')
 }
+
+// The page has two save buttons: one per card.
+const saveDays = (page: Page) =>
+  page.locator('form').filter({ has: page.getByLabel('เปิดลงทะเบียน', { exact: true }) }).getByRole('button', { name: 'บันทึก', exact: true })
+const limitCard = (page: Page) => page.getByRole('region', { name: 'การสมัครตำแหน่ง' })
 
 test('staff set the registration days, shown in Thai with the Buddhist year', async ({ page }) => {
   await openSettings(page)
@@ -154,7 +163,7 @@ test('staff set the registration days, shown in Thai with the Buddhist year', as
   await page.getByLabel('ปิดลงทะเบียน', { exact: true }).fill('2026-09-15')
   await expect(page.getByText('1 ก.ย. 2569')).toBeVisible()
   const request = page.waitForRequest((r) => r.method() === 'PUT')
-  await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
+  await saveDays(page).click()
   expect((await request).postDataJSON()).toEqual({ opens_on: '2026-09-01', closes_on: '2026-09-15' })
   await expect(page.getByText('บันทึกช่วงเปิดรับลงทะเบียนแล้ว')).toBeVisible()
 })
@@ -163,14 +172,42 @@ test('a closing day before the opening day is refused before sending', async ({ 
   await openSettings(page)
   await page.getByLabel('เปิดลงทะเบียน', { exact: true }).fill('2026-09-15')
   await page.getByLabel('ปิดลงทะเบียน', { exact: true }).fill('2026-09-01')
-  await page.getByRole('button', { name: 'บันทึก', exact: true }).click()
+  await saveDays(page).click()
   await expect(page.getByRole('alert').filter({ hasText: 'วันปิดลงทะเบียนต้องไม่ก่อนวันเปิด' })).toBeVisible()
 })
 
 test('registration cannot be opened while a threshold is missing', async ({ page }) => {
   await openSettings(page, { ...WINDOW, thresholds_set: false })
   await expect(page.getByText('ยังไม่ได้ตั้งเกณฑ์ GPAX และหน่วยกิตขั้นต่ำ')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'บันทึก', exact: true })).toBeDisabled()
+  await expect(saveDays(page)).toBeDisabled()
+})
+
+test('staff set or remove the limit on applications open at once', async ({ page }) => {
+  await openSettings(page)
+  const input = limitCard(page).getByLabel('จำนวนใบสมัครพร้อมกันสูงสุด')
+  await expect(input).toHaveValue('3')
+  await expect(limitCard(page)).toContainText('เว้นว่าง = ไม่จำกัด')
+  const sent: unknown[] = []
+  await page.route(/\/staffs\/application-settings$/, (route) => {
+    if (route.request().method() !== 'PUT') return route.fallback()
+    sent.push(route.request().postDataJSON())
+    return route.fulfill({ status: 200, json: route.request().postDataJSON(), headers: corsFor(route) })
+  })
+  const save = limitCard(page).getByRole('button', { name: 'บันทึก', exact: true })
+
+  for (const bad of ['0', '1.5', 'abc', '1001']) {
+    await input.fill(bad)
+    await save.click()
+    await expect(limitCard(page).getByRole('alert')).toContainText('1–1000')
+  }
+  expect(sent).toEqual([])
+
+  await input.fill('5')
+  await save.click()
+  await expect(page.getByText('บันทึกแล้ว', { exact: true })).toBeVisible()
+  await input.fill('')
+  await save.click()
+  await expect.poll(() => sent).toEqual([{ max_concurrent_applications: 5 }, { max_concurrent_applications: null }])
 })
 
 test('a rejection that fails keeps the typed reason', async ({ page }) => {

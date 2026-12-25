@@ -10,6 +10,7 @@ import {
   recordInterviewResult,
   recordNotChosen,
   scheduleApplicationInterview,
+  stepBackApplication,
   type PositionResponseDto,
   type StaffApplicationResponseDto,
 } from '@/src/services/api'
@@ -55,6 +56,15 @@ const TEXT = {
     mailFailed: (name: string) => `บันทึกแล้ว แต่ส่งอีเมลแจ้ง ${name} ไม่สำเร็จ กรุณาแจ้งนักศึกษาโดยตรง`,
     failed: 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่',
     empty: 'ยังไม่มีใบสมัคร',
+    stepBack: 'ถอยสถานะ',
+    stepBackTitle: 'ถอยสถานะใบสมัคร',
+    stepBackBody: (name: string) => `${name} จะกลับไปหนึ่งขั้น (ใช้เมื่อบันทึกผลผิด) และได้อีเมลแจ้ง`,
+    stepBackReason: 'เหตุผลที่แก้',
+    retract: 'ถอนข้อเสนอ',
+    retractTitle: 'ถอนข้อเสนอที่ฝึก',
+    retractBody: (name: string) => `${name} จะเป็น ไม่ผ่าน และได้อีเมลแจ้ง สมัครตำแหน่งนี้อีกไม่ได้`,
+    retractReason: 'เหตุผล (บริษัทถอนตัว หรือนักศึกษาไม่ตอบ)',
+    needReason: 'กรอกเหตุผล',
   },
   en: {
     crumb: 'Placements /',
@@ -91,11 +101,24 @@ const TEXT = {
     mailFailed: (name: string) => `Saved, but the e-mail to ${name} could not be sent. Please tell the student directly`,
     failed: 'That did not work. Please try again',
     empty: 'No applications yet',
+    stepBack: 'Step back',
+    stepBackTitle: 'Step the application back',
+    stepBackBody: (name: string) => `${name} goes back one step (for a result recorded by mistake) and is emailed`,
+    stepBackReason: 'Reason for the correction',
+    retract: 'Withdraw offer',
+    retractTitle: 'Withdraw the offer',
+    retractBody: (name: string) => `${name} becomes "not chosen", is emailed, and cannot apply to this position again`,
+    retractReason: 'Reason (the company withdrew, or no answer from the student)',
+    needReason: 'Enter a reason',
   },
 }
 
 type Text = (typeof TEXT)['th']
-type Act = (application: StaffApplicationResponseDto, run: () => Promise<StaffApplicationResponseDto>) => Promise<void>
+/** True when the server accepted the action. */
+type Act = (application: StaffApplicationResponseDto, run: () => Promise<StaffApplicationResponseDto>) => Promise<boolean>
+
+// The statuses the server can step back one step (R32).
+const CAN_STEP_BACK = ['interview_passed', 'interview_rejected', 'placement_offered', 'placement_rejected']
 
 const nameOf = (application: StaffApplicationResponseDto) =>
   application.student_name || application.student_code || String(application.student_id)
@@ -147,8 +170,10 @@ export function StaffApplications({
     setSelectedId(application.application_id)
     setBusy(true)
     setProblem(null)
+    let done = false
     try {
       const result = await run()
+      done = true
       dashboardToast(t.saved)
       if (result.email_sent === false) setMailFailed((names) => [...names, nameOf(application)])
     } catch (failure) {
@@ -157,6 +182,7 @@ export function StaffApplications({
     // Also after a refusal: it usually means the lists on screen are old.
     await onReload()
     setBusy(false)
+    return done
   }
 
   return (
@@ -300,9 +326,15 @@ function Applicant({
   const [incomplete, setIncomplete] = useState(false)
   // The result waiting for the second click, when no interview was ever set.
   const [unbooked, setUnbooked] = useState<boolean | null>(null)
+  const [correction, setCorrection] = useState<'back' | 'retract' | null>(null)
+  // One text per kind of correction; kept after a refusal, so it does not have to be typed again.
+  const [reasons, setReasons] = useState({ back: '', retract: '' })
+  const [noReason, setNoReason] = useState(false)
 
   const waiting = application.status === 'pending_review'
   const passed = application.status === 'interview_passed'
+  const offered = application.status === 'placement_offered'
+  const canStepBack = CAN_STEP_BACK.includes(application.status) && !application.closed_reason
   const noCapacity = position !== undefined && !position.capacity
   const full = Boolean(position?.capacity) && (position?.taken ?? 0) >= (position?.capacity ?? 0)
 
@@ -318,6 +350,21 @@ function Applicant({
   }
   const record = (result: boolean) => void act(application, () => recordInterviewResult(id, result))
   const decide = (result: boolean) => (application.interview_at ? record(result) : setUnbooked(result))
+  const retracting = correction === 'retract'
+  const kind = retracting ? 'retract' : 'back'
+  const reason = reasons[kind]
+  const setReason = (text: string) => setReasons((all) => ({ ...all, [kind]: text }))
+  const openCorrection = (kind: 'back' | 'retract') => {
+    setNoReason(false)
+    setCorrection(kind)
+  }
+  const correct = async () => {
+    const why = reason.trim()
+    if (!why) return setNoReason(true)
+    setCorrection(null)
+    const send = retracting ? recordNotChosen : stepBackApplication
+    if (await act(application, () => send(id, why))) setReason('')
+  }
 
   const input = (name: string, label: string, type: string, value: string, change: (next: string) => void) => (
     <div>
@@ -391,8 +438,8 @@ function Applicant({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          disabled={!passed || busy}
-          onClick={() => void act(application, () => recordNotChosen(id))}
+          disabled={!(passed || offered) || busy}
+          onClick={() => (offered ? openCorrection('retract') : void act(application, () => recordNotChosen(id)))}
           className={outline}
         >
           {t.notChosen}
@@ -408,6 +455,52 @@ function Applicant({
       </div>
       {passed && noCapacity ? <p className="mt-2 text-[13px] text-warning">{t.noCapacity}</p> : null}
       <p className="mt-2 text-xs text-muted-foreground">{t.choiceNote}</p>
+      {canStepBack ? (
+        <div className="mt-3 flex justify-end">
+          <button type="button" disabled={busy} onClick={() => openCorrection('back')} className={outline}>
+            {t.stepBack}
+          </button>
+        </div>
+      ) : null}
+
+      <DashboardDialog
+        open={correction !== null}
+        onOpenChange={(open) => {
+          if (!open) setCorrection(null)
+        }}
+        title={retracting ? t.retractTitle : t.stepBackTitle}
+        description={(retracting ? t.retractBody : t.stepBackBody)(nameOf(application))}
+        closeLabel={t.close}
+        footer={
+          <>
+            <button type="button" onClick={() => setCorrection(null)} className={outline}>
+              {t.cancel}
+            </button>
+            <button type="button" onClick={() => void correct()} className={filled}>
+              {retracting ? t.retract : t.stepBack}
+            </button>
+          </>
+        }
+      >
+        <label className="block text-sm font-medium">
+          {retracting ? t.retractReason : t.stepBackReason}
+          <textarea
+            rows={3}
+            maxLength={500}
+            value={reason}
+            onChange={(event) => {
+              setReason(event.target.value)
+              setNoReason(false)
+            }}
+            className={field}
+          />
+        </label>
+        {noReason ? (
+          <p role="alert" className="mt-2 text-[13px] text-destructive">
+            {t.needReason}
+          </p>
+        ) : null}
+      </DashboardDialog>
 
       <DashboardDialog
         open={unbooked !== null}

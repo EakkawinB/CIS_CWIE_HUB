@@ -240,6 +240,13 @@ export async function declineApplication(applicationId: string): Promise<Applica
   return response.data;
 }
 
+export async function withdrawApplication(applicationId: string): Promise<ApplicationResponseDto> {
+  const response = await api.post<ApplicationResponseDto>(
+    `/applications/${encodeURIComponent(applicationId)}/withdraw`
+  );
+  return response.data;
+}
+
 export async function getMyMatching(): Promise<MatchingResponseDto> {
   const response = await api.get<MatchingResponseDto>('/matching/me');
   return response.data;
@@ -284,7 +291,12 @@ export const recordInterviewResult = (applicationId: string, passed: boolean) =>
 
 export const offerPlacement = (applicationId: string) => staffAction(applicationId, 'offer');
 
-export const recordNotChosen = (applicationId: string) => staffAction(applicationId, 'not-chosen');
+/** The reason is for taking back an offer, which the server requires. */
+export const recordNotChosen = (applicationId: string, reason?: string) =>
+  staffAction(applicationId, 'not-chosen', reason ? { reason } : undefined);
+
+export const stepBackApplication = (applicationId: string, reason: string) =>
+  staffAction(applicationId, 'step-back', { reason });
 
 export function getApiErrorStatus(error: unknown): number | null {
   return axios.isAxiosError(error) ? error.response?.status ?? null : null;

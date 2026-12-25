@@ -122,25 +122,67 @@ test('an offer says what confirming does; confirming waits for the documents ste
   await expect(offer(page).getByRole('button', { name: 'ปฏิเสธ' })).toBeEnabled()
 })
 
-test('declining sends one request and reads the list again', async ({ page }) => {
+const dialog = (page: Page) => page.getByRole('dialog')
+const press = (within: ReturnType<typeof item>, name: string) => within.getByRole('button', { name, exact: true }).click()
+const readAgain = (page: Page) =>
+  page.waitForRequest((request) => request.url().endsWith('/matching/me') && request.method() === 'GET')
+
+test('declining an offer is confirmed first, then sends one request and reads the list again', async ({ page }) => {
   await open(page)
   const sent = await writes(page)
-  const again = page.waitForRequest((request) => request.url().endsWith('/matching/me') && request.method() === 'GET')
-  await offer(page).getByRole('button', { name: 'ปฏิเสธ' }).click()
+  await press(offer(page), 'ปฏิเสธ')
+  await expect(dialog(page)).toContainText('ปฏิเสธที่ฝึกที่ บริษัท ตัวอย่าง?')
+  await expect(dialog(page)).toContainText('ปฏิเสธแล้วสมัครตำแหน่งนี้อีกไม่ได้')
+  await press(dialog(page), 'ยกเลิก')
+  await expect(dialog(page)).toHaveCount(0)
+  expect(sent).toEqual([])
+  await press(offer(page), 'ปฏิเสธ')
+  const again = readAgain(page)
+  await press(dialog(page), 'ปฏิเสธที่ฝึก')
   await again
+  await expect(dialog(page)).toHaveCount(0)
   expect(sent).toEqual([`/applications/${OFFERED.application_id}/decline`])
+})
+
+test('only an application still waiting can be withdrawn or declined from its row', async ({ page }) => {
+  await open(page, [OFFERED, PASSED, PENDING, FULL, DECLINED])
+  await expect(item(page, 'Data Intern').getByRole('button', { name: 'ถอนใบสมัคร' })).toBeVisible()
+  await expect(item(page, 'UX/UI Intern').getByRole('button', { name: 'ปฏิเสธที่ฝึก' })).toBeVisible()
+  for (const position of ['Frontend Intern', 'Ops Intern', 'Game Intern']) {
+    await expect(item(page, position).getByRole('button')).toHaveCount(0)
+  }
+})
+
+test('withdrawing and declining after the interview each ask first', async ({ page }) => {
+  await open(page)
+  const sent = await writes(page)
+
+  await press(item(page, 'Data Intern'), 'ถอนใบสมัคร')
+  await expect(dialog(page)).toContainText('ถอนใบสมัคร Data Intern?')
+  await expect(dialog(page)).toContainText('ถ้าตำแหน่งยังเปิดรับ สมัครใหม่ได้')
+  expect(sent).toEqual([])
+  let again = readAgain(page)
+  await press(dialog(page), 'ถอนใบสมัคร')
+  await again
+
+  await press(item(page, 'UX/UI Intern'), 'ปฏิเสธที่ฝึก')
+  await expect(dialog(page)).toContainText('ปฏิเสธที่ฝึกที่ สตูดิโอ ตัวอย่าง?')
+  again = readAgain(page)
+  await press(dialog(page), 'ปฏิเสธที่ฝึก')
+  await again
+
+  expect(sent).toEqual([
+    `/applications/${PENDING.application_id}/withdraw`,
+    `/applications/${PASSED.application_id}/decline`,
+  ])
 })
 
 test('a refusal is shown in the words of the server', async ({ page }) => {
   await open(page)
   await writes(page, 409, { detail: { code: 'wrong_status', message: 'สถานะใบสมัครเปลี่ยนไปแล้ว' } })
-  await offer(page).getByRole('button', { name: 'ปฏิเสธ' }).click()
+  await press(offer(page), 'ปฏิเสธ')
+  await press(dialog(page), 'ปฏิเสธที่ฝึก')
   await expect(module_(page).getByRole('alert')).toContainText('สถานะใบสมัครเปลี่ยนไปแล้ว')
-})
-
-test('controls Night has not seen yet are not offered', async ({ page }) => {
-  await open(page, [PASSED, PENDING])
-  await expect(module_(page).getByRole('button', { name: /ถอน|ปฏิเสธ/ })).toHaveCount(0)
 })
 
 test('no applications yet is said so', async ({ page }) => {

@@ -2,10 +2,11 @@
 
 // docs/ui-guide.html page p-round, the two registration dates only. The co-op dates,
 // phases and extensions wait for the R21 columns.
-import { useEffect, useState, type FormEvent } from 'react'
+// The application limit card (R32) is not drawn by the guide.
+import { useEffect, useId, useState, type FormEvent } from 'react'
 
 import { dashboardToast } from '@/components/dashboard/dashboard-primitives'
-import { ApiError, registrationReviewApi, type RegistrationWindowSetting } from '@/lib/api'
+import { ApiError, applicationSettingsApi, registrationReviewApi, type RegistrationWindowSetting } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
 
 const TEXT = {
@@ -40,6 +41,26 @@ const TEXT = {
     failed: 'Could not save. Please try again',
     loading: 'Loading…',
     loadFailed: 'Could not load your data',
+  },
+}
+
+const SAVE_BUTTON =
+  'min-h-10 rounded-[10px] bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90 disabled:pointer-events-none disabled:opacity-45 pointer-coarse:min-h-11'
+
+const LIMIT_TEXT = {
+  th: {
+    heading: 'การสมัครตำแหน่ง',
+    label: 'จำนวนใบสมัครพร้อมกันสูงสุด',
+    note: 'เว้นว่าง = ไม่จำกัด นับเฉพาะใบสมัครที่ยังดำเนินการอยู่ ใบที่ส่งแล้วไม่ถูกยกเลิก',
+    range: 'กรอกจำนวนเต็ม 1–1000 หรือเว้นว่าง',
+    saved: 'บันทึกแล้ว',
+  },
+  en: {
+    heading: 'Applications',
+    label: 'Most applications open at once',
+    note: 'Empty = no limit. Only open applications count; ones already sent are not cancelled',
+    range: 'Enter a whole number from 1 to 1000, or leave it empty',
+    saved: 'Saved',
   },
 }
 
@@ -145,17 +166,97 @@ export function StaffRegistrationWindow() {
               </p>
             ) : null}
             <div className="flex justify-end">
-              <button
-                type="submit"
-                disabled={saving || blocked}
-                className="min-h-10 rounded-[10px] bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90 disabled:pointer-events-none disabled:opacity-45 pointer-coarse:min-h-11"
-              >
+              <button type="submit" disabled={saving || blocked} className={SAVE_BUTTON}>
                 {saving ? t.saving : t.save}
               </button>
             </div>
           </form>
         )}
       </div>
+      <ApplicationLimit />
     </div>
+  )
+}
+
+function ApplicationLimit() {
+  const { language } = useLanguage()
+  const t = LIMIT_TEXT[language]
+  const words = TEXT[language]
+  const headingId = useId()
+  // Null until loaded; empty text means no limit.
+  const [value, setValue] = useState<string | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [problem, setProblem] = useState<'range' | 'failed' | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    applicationSettingsApi
+      .get()
+      .then((loaded) => !cancelled && setValue(String(loaded.max_concurrent_applications ?? '')))
+      .catch(() => !cancelled && setLoadFailed(true))
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    // A text field: a number field reports a typo as empty, which would remove the limit.
+    const typed = (value ?? '').trim()
+    if (typed && !(/^\d+$/.test(typed) && Number(typed) >= 1 && Number(typed) <= 1000)) return setProblem('range')
+    setSaving(true)
+    setProblem(null)
+    try {
+      await applicationSettingsApi.save({ max_concurrent_applications: typed ? Number(typed) : null })
+      dashboardToast(t.saved)
+    } catch {
+      setProblem('failed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section aria-labelledby={headingId}>
+      <h2 id={headingId} className="mt-5 mb-3 text-[22px] font-bold text-foreground">
+        {t.heading}
+      </h2>
+      <div className="rounded-[14px] border border-border bg-card p-4">
+        {loadFailed ? (
+          <p role="alert" className="text-sm text-destructive">
+            {words.loadFailed}
+          </p>
+        ) : value === null ? (
+          <p className="text-sm text-muted-foreground">{words.loading}</p>
+        ) : (
+          <form onSubmit={save} noValidate>
+            <label className="block text-sm font-semibold">
+              {t.label}
+              <input
+                inputMode="numeric"
+                value={value}
+                onChange={(event) => {
+                  setValue(event.target.value)
+                  setProblem(null)
+                }}
+                className="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-card px-3 text-[15px] font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </label>
+            <p className="my-2 text-xs text-muted-foreground">{t.note}</p>
+            {problem ? (
+              <p role="alert" className="mb-2 text-[13px] text-destructive">
+                {problem === 'range' ? t.range : words.failed}
+              </p>
+            ) : null}
+            <div className="flex justify-end">
+              <button type="submit" disabled={saving} className={SAVE_BUTTON}>
+                {saving ? words.saving : words.save}
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
   )
 }
