@@ -14,6 +14,9 @@ from app.schemas.position import (
     PositionUpdate,
     PositionResponse,
 )
+from app.models.internship import Internship
+from app.models.job_field import JobField
+from app.services.position_capacity import occupies_a_place, placed_count
 from app.services.public_service import position_open_to, visible_company
 
 
@@ -34,6 +37,31 @@ def _positions_for(db: Session, current_user: dict):
     return query
 
 
+def _with_taken(db: Session, current_user: dict, positions: list[Position]) -> list[Position]:
+    """Staff see how many places each position has used."""
+    if normalize_role(current_user.get("role")) == "staff":
+        counts = dict(
+            db.query(Internship.position_id, placed_count())
+            .filter(occupies_a_place(), Internship.position_id.in_([p.position_id for p in positions]))
+            .group_by(Internship.position_id)
+            .all()
+        )
+        for position in positions:
+            position.taken = counts.get(position.position_id, 0)
+    return positions
+
+
+def _check_position(db: Session, position: Position, held_job_field: UUID | None) -> None:
+    if position.start_date and position.end_date and position.end_date < position.start_date:
+        raise HTTPException(status_code=422, detail="The end date cannot be before the start date")
+    # A field switched off stays on the position that already has it.
+    if position.job_field_id and position.job_field_id != held_job_field:
+        with db.no_autoflush:
+            job_field = db.get(JobField, position.job_field_id)
+        if job_field is None or not job_field.is_active:
+            raise HTTPException(status_code=422, detail="Choose a job field that is in use")
+
+
 # =========================================================
 # GET ALL POSITIONS
 # ทุก role ที่ login สามารถดูได้
@@ -45,10 +73,10 @@ def _positions_for(db: Session, current_user: dict):
 def get_positions(
     db: Session = Depends(get_db),
     current_user: dict = Depends(
-        require_role("student", "advisor", "mentor", "staff")
+        require_role("student", "staff")
     ),
 ):
-    return _positions_for(db, current_user).all()
+    return _with_taken(db, current_user, _positions_for(db, current_user).all())
 
 
 @router.get(
@@ -59,7 +87,7 @@ def get_position(
     position_id: UUID,
     db: Session = Depends(get_db),
     current_user: dict = Depends(
-        require_role("student", "advisor", "mentor", "staff")
+        require_role("student", "staff")
     ),
 ):
     position = (
@@ -74,7 +102,7 @@ def get_position(
             detail="Position not found",
         )
 
-    return position
+    return _with_taken(db, current_user, [position])[0]
 
 
 @router.post(
@@ -104,6 +132,7 @@ def create_position(
         position_id=uuid4(),
         **data.model_dump(),
     )
+    _check_position(db, position, None)
 
     db.add(position)
     db.commit()
@@ -151,8 +180,12 @@ def update_position(
                 detail="Company not found",
             )
 
+    held_job_field = position.job_field_id
+
     for field, value in update_data.items():
         setattr(position, field, value)
+
+    _check_position(db, position, held_job_field)
 
     db.commit()
     db.refresh(position)

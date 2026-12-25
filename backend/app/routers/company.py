@@ -1,6 +1,6 @@
 from uuid import UUID, uuid4
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query 
+from fastapi import APIRouter, Depends, HTTPException, Query, Request 
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 
@@ -17,6 +17,7 @@ from app.schemas.company import (
     CompanyBrowseResponse,
 )
 from app.schemas.position import PositionResponse
+from app.services.audit_service import record_audit
 from app.services.public_service import position_open_to, visible_company
 
 
@@ -34,6 +35,24 @@ def _companies_for(db: Session, current_user: dict):
     return query
 
 
+def _check_status_reason(company: Company) -> None:
+    """A company that is paused or blocked says why; an active one has no reason (R30)."""
+    if company.status in (None, "active"):
+        company.status_reason = None
+        return
+    company.status_reason = (company.status_reason or "").strip()
+    if not company.status_reason:
+        raise HTTPException(status_code=422, detail="A reason is required to pause or block a company")
+
+
+def _audit_status(db, current_user, request, company: Company, old: str) -> None:
+    if company.status != old:
+        record_audit(
+            db, current_user, request, "company.status", "company", company.company_id,
+            details={"old": old, "new": company.status, "reason": company.status_reason},
+        )
+
+
 # =========================================================
 # GET ALL COMPANIES
 # ทุก role ที่ login สามารถดูได้
@@ -45,7 +64,7 @@ def _companies_for(db: Session, current_user: dict):
 def get_companies(
     db: Session = Depends(get_db),
     current_user: dict = Depends(
-        require_role("student", "advisor", "mentor", "staff")
+        require_role("student", "staff")
     ),
 ):
     return _companies_for(db, current_user).all()
@@ -60,6 +79,7 @@ def get_companies(
     response_model=CompanyResponse
 )
 def create_company(
+    request: Request,
     company_data: CompanyCreate,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
@@ -69,9 +89,11 @@ def create_company(
         **company_data.model_dump()
     )
 
+    _check_status_reason(company)
     db.add(company)
     db.commit()
     db.refresh(company)
+    _audit_status(db, current_user, request, company, "active")
 
     return company
 
@@ -146,7 +168,7 @@ def get_company(
     company_id: UUID,
     db: Session = Depends(get_db),
     current_user: dict = Depends(
-        require_role("student", "advisor", "mentor", "staff")
+        require_role("student", "staff")
     ),
 ):
     company = (
@@ -173,6 +195,7 @@ def get_company(
     response_model=CompanyResponse
 )
 def update_company(
+    request: Request,
     company_id: UUID,
     company_data: CompanyUpdate,
     db: Session = Depends(get_db),
@@ -191,12 +214,17 @@ def update_company(
         )
 
     update_data = company_data.model_dump(exclude_unset=True)
+    old_status = company.status
 
     for field, value in update_data.items():
         setattr(company, field, value)
 
+    if {"status", "status_reason"} & update_data.keys():
+        _check_status_reason(company)
+
     db.commit()
     db.refresh(company)
+    _audit_status(db, current_user, request, company, old_status)
 
     return company
 

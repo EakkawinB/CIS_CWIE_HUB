@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, Date, ForeignKey, Index, Integer, Numeric, String
+from sqlalchemy import CheckConstraint, Column, Date, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
@@ -11,6 +11,7 @@ class Position(Base):
     __table_args__ = (
         Index("ix_positions_status", "status"),
         Index("ix_positions_proposed_by_student_id", "proposed_by_student_id"),
+        CheckConstraint("capacity IS NULL OR capacity >= 1", name="ck_positions_capacity"),
     )
 
     position_id = Column(
@@ -42,6 +43,14 @@ class Position(Base):
     status = Column(String(20), default="open")
 
     application_deadline = Column(Date)
+
+    job_field_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("job_fields.job_field_id", name="positions_job_field_id_fkey", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
+    required_skills = Column(Text)
 
     # Set for a position created from a student's company proposal: only that
     # student may see or apply to it.

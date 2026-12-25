@@ -4,8 +4,8 @@ Revision ID: a6d4f1c8b250
 Revises: f3a9c6d2b815
 Create Date: 2026-12-25 00:00:00.000000
 
-Module 4, step 4a (R7; file approved by Night, 2026-12-25). NOT yet applied to
-CIS_CWIE Hub: running it needs its own approval.
+Module 4, step 4a (R7; file approved by Night, 2026-12-25). Applied to CIS_CWIE
+Hub on 2026-12-25 with Night's approval.
 
 * ``job_fields``: the list Department staff manage. Starts empty.
 * ``positions`` gains ``job_field_id`` and ``required_skills``, both nullable so

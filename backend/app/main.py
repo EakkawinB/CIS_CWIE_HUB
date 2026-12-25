@@ -18,6 +18,7 @@ from app.routers import (
     mentor,
     staff,
     company,
+    job_field,
     position,
     application,
     document,
@@ -132,6 +133,7 @@ app.include_router(mentor.router)
 app.include_router(staff.router)
 app.include_router(company.router)
 app.include_router(position.router)
+app.include_router(job_field.router)
 app.include_router(application.router)
 app.include_router(staff_application.router)
 app.include_router(document.router)

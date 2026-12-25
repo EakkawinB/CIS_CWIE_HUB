@@ -12,6 +12,7 @@ from app.models.company import Company
 from app.models.document import Document
 from app.models.otp import OTPCode
 from app.models.advisor import Advisor
+from app.models.job_field import JobField
 from app.models.position import Position
 from app.models.advisor_student_assignment import AdvisorStudentAssignment
 from app.models.advisor_assignment import AdvisorStudentAssignment
