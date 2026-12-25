@@ -97,7 +97,7 @@ export function StaffDashboardView() {
       capture('active advisors', getActiveAdvisors(), language),
       capture('eligible students', getEligibleAdvisorStudents(), language),
       capture('placed students', getEligibleAdvisorStudents(true), language),
-      capture('applications', getStaffApplications(1, 100), language),
+      capture('applications', getStaffApplications(), language),
       capture(
         'registration requests',
         SHOW_LEGACY_REGISTRATION_QUEUE ? getRegistrationRequests('pending') : Promise.resolve([]),
@@ -161,6 +161,22 @@ export function StaffDashboardView() {
         positions: positions.value,
         jobFields: jobFields.value,
         errors: { ...current.errors, companies: companies.error, positions: positions.error, jobFields: jobFields.error },
+      }
+    )
+  }, [language])
+
+  // An application step changes who holds a place, so both lists are read again.
+  const reloadApplications = useCallback(async () => {
+    const [applications, positions] = await Promise.all([
+      capture('applications', getStaffApplications(), language),
+      capture('positions', getAllPositions(), language),
+    ])
+    setData((current) =>
+      current && {
+        ...current,
+        applications: applications.value,
+        positions: positions.value,
+        errors: { ...current.errors, applications: applications.error, positions: positions.error },
       }
     )
   }, [language])
@@ -239,6 +255,7 @@ export function StaffDashboardView() {
           <StaffUserManagementModule
             data={data}
             onRefresh={loadDashboard}
+            onReloadApplications={reloadApplications}
           />
         )
         break

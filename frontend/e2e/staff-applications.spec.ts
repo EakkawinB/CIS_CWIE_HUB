@@ -1,0 +1,260 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
+import { corsFor, signedInAs, stubApi } from './helpers'
+
+// docs/ui-guide.html page p-appstaff. The browser sits far from Thailand on purpose:
+// every time on this screen is Bangkok time (R8).
+test.use({ timezoneId: 'America/New_York' })
+
+const position = (extra: object = {}) => ({
+  position_id: 'p0000000-0000-4000-8000-000000000001',
+  company_id: 'c0000000-0000-4000-8000-000000000001',
+  position_name: 'Data Intern',
+  capacity: 2,
+  taken: 1,
+  status: 'open',
+  application_deadline: '2026-11-30',
+  ...extra,
+})
+
+const application = (n: number, name: string, status: string, extra: object = {}) => ({
+  application_id: `a0000000-0000-4000-8000-00000000000${n}`,
+  student_id: n,
+  student_name: name,
+  student_code: `670406261123${n}`,
+  position_id: position().position_id,
+  position_name: 'Data Intern',
+  company_name: 'โรงงาน ตัวอย่าง',
+  status,
+  closed_reason: null,
+  interview_at: null,
+  interview_location: null,
+  start_date: null,
+  end_date: null,
+  rejection_reason: null,
+  email_sent: null,
+  applied_at: '2026-12-01T03:00:00Z',
+  created_at: '2026-12-01T03:00:00Z',
+  updated_at: '2026-12-01T03:00:00Z',
+  ...extra,
+})
+
+const APPOINTMENT = { interview_at: '2026-12-17T03:00:00Z', interview_location: 'https://meet.example.com/abc' }
+const OFFERED = application(1, 'มานี รักเรียน', 'placement_offered')
+const PENDING = application(2, 'ภูมิ ใจดี', 'pending_review', APPOINTMENT)
+const PASSED = application(3, 'ชูใจ สายบุญ', 'interview_passed')
+const FAILED = application(4, 'ปิติ มีสุข', 'interview_rejected')
+const UNSET = application(5, 'วีระ กล้าหาญ', 'pending_review')
+
+interface Data {
+  applications?: unknown[]
+  positions?: unknown[]
+}
+
+async function open(page: Page, { applications = [OFFERED, PENDING, PASSED, FAILED], positions = [position()] }: Data = {}) {
+  signedInAs(page, 'staff')
+  await stubApi(page, {
+    '/staffs/applications': { items: applications, total: applications.length, page: 1, page_size: 100 },
+    '/staffs/advisor-assignments': [],
+    '/staffs/advisor-assignments/eligible-students': [],
+    '/staffs/advisor-assignments/active-advisors': [],
+    '/companies': [],
+    '/positions': positions,
+    '/job-fields': [],
+  })
+  await page.goto('/staff?tab=user-management')
+  await expect(page.getByRole('heading', { name: 'ใบสมัครและนัดสัมภาษณ์' })).toBeVisible()
+}
+
+async function writes(page: Page, status = 200, json: unknown = { ...PENDING, email_sent: true }) {
+  const sent: { method: string; path: string; body: unknown }[] = []
+  await page.route(/\/\/(localhost|127\.0\.0\.1):8000\//, (route) => {
+    const request = route.request()
+    if (!['POST', 'PUT', 'PATCH'].includes(request.method())) return route.fallback()
+    sent.push({ method: request.method(), path: new URL(request.url()).pathname, body: request.postDataJSON() })
+    return route.fulfill({ status, json, headers: corsFor(route) })
+  })
+  return sent
+}
+
+/** Both lists are read again after an action, or "Taken" would go stale. */
+const reread = (page: Page) =>
+  Promise.all(
+    ['/staffs/applications', '/positions'].map((path) =>
+      page.waitForRequest((request) => request.method() === 'GET' && new URL(request.url()).pathname === path)
+    )
+  )
+
+const module_ = (page: Page) => page.locator('#staff-applications')
+const card = (page: Page, position = 'Data Intern') => page.getByRole('region', { name: new RegExp(`^${position}`) })
+const detail = (page: Page) => page.getByRole('region', { name: /^ผู้สมัครที่เลือก/ })
+const select = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
+const action = (page: Page, name: string) => detail(page).getByRole('button', { name, exact: true })
+
+test('a position shows what is taken and how each applicant stands', async ({ page }) => {
+  await open(page)
+  await expect(card(page)).toContainText('Data Intern · โรงงาน ตัวอย่าง')
+  await expect(card(page)).toContainText('รับแล้ว 1/2')
+  await expect(card(page)).toContainText('รับ 2 คน · ผู้สมัคร 4 คน · ปิดรับสมัคร 30 พ.ย. 2569')
+  await expect(card(page)).toContainText('รับแล้วนับจากคนที่ได้รับเลือกแต่ยังไม่ยืนยัน')
+  const row = (name: string) => card(page).getByRole('row').filter({ hasText: name })
+  await expect(row('มานี')).toContainText('ได้รับเลือก · รอนักศึกษายืนยัน')
+  await expect(row('ภูมิ')).toContainText('รอผลการสัมภาษณ์')
+  await expect(row('ชูใจ')).toContainText('ผ่านสัมภาษณ์')
+  await expect(row('ปิติ')).toContainText('ไม่ผ่านสัมภาษณ์')
+})
+
+test('the chosen applicant shows the appointment in Bangkok time', async ({ page }) => {
+  await open(page)
+  await select(page, 'ภูมิ ใจดี')
+  await expect(detail(page)).toContainText('ภูมิ ใจดี · 6704062611232')
+  await expect(detail(page).getByLabel('วันที่')).toHaveValue('2026-12-17')
+  await expect(detail(page).getByLabel('เวลา')).toHaveValue('10:00')
+  await expect(detail(page).getByLabel('สถานที่หรือลิงก์ออนไลน์')).toHaveValue('https://meet.example.com/abc')
+})
+
+test('an appointment is sent as Bangkok time and both lists are read again', async ({ page }) => {
+  await open(page, { applications: [UNSET] })
+  const sent = await writes(page)
+  await expect(detail(page)).toContainText('รอนัดสัมภาษณ์')
+  await detail(page).getByLabel('วันที่').fill('2026-12-18')
+  await detail(page).getByLabel('เวลา').fill('13:30')
+  await detail(page).getByLabel('สถานที่หรือลิงก์ออนไลน์').fill('ห้อง 401')
+  const again = reread(page)
+  await action(page, 'บันทึกและส่งอีเมล').click()
+  await again
+  expect(sent).toEqual([
+    {
+      method: 'PATCH',
+      path: `/staffs/applications/${UNSET.application_id}/interview`,
+      body: { interview_at: '2026-12-18T13:30:00+07:00', interview_location: 'ห้อง 401' },
+    },
+  ])
+})
+
+test('an appointment with a missing part is not sent', async ({ page }) => {
+  await open(page, { applications: [UNSET] })
+  const sent = await writes(page)
+  await detail(page).getByLabel('วันที่').fill('2026-12-18')
+  await action(page, 'บันทึกและส่งอีเมล').click()
+  await expect(detail(page)).toContainText('กรอกวันที่ เวลา และสถานที่ให้ครบ')
+  expect(sent).toEqual([])
+})
+
+test('each step is open only where the status allows it', async ({ page }) => {
+  await open(page)
+  const closed = async (name: string) => expect(action(page, name)).toBeDisabled()
+  const ready = async (name: string) => expect(action(page, name)).toBeEnabled()
+
+  await select(page, 'ภูมิ ใจดี')
+  for (const name of ['บันทึกและส่งอีเมล', 'ไม่ผ่านสัมภาษณ์', 'ผ่านสัมภาษณ์']) await ready(name)
+  for (const name of ['บริษัทไม่รับ', 'เสนอที่ฝึก']) await closed(name)
+
+  await select(page, 'ชูใจ สายบุญ')
+  for (const name of ['บันทึกและส่งอีเมล', 'ไม่ผ่านสัมภาษณ์', 'ผ่านสัมภาษณ์']) await closed(name)
+  for (const name of ['บริษัทไม่รับ', 'เสนอที่ฝึก']) await ready(name)
+
+  // Taking an offer back is not connected until Night has seen it (R32).
+  for (const name of ['มานี รักเรียน', 'ปิติ มีสุข']) {
+    await select(page, name)
+    for (const button of ['บันทึกและส่งอีเมล', 'ไม่ผ่านสัมภาษณ์', 'ผ่านสัมภาษณ์', 'บริษัทไม่รับ', 'เสนอที่ฝึก']) await closed(button)
+  }
+  await expect(detail(page).getByRole('button', { name: /ย้อน|ถอนข้อเสนอ/ })).toHaveCount(0)
+})
+
+test('a result, a choice and an offer each go to their own address', async ({ page }) => {
+  await open(page)
+  const sent = await writes(page)
+  const act = async (who: string, name: string) => {
+    await select(page, who)
+    const again = reread(page)
+    await action(page, name).click()
+    await again
+  }
+  await act('ภูมิ ใจดี', 'ผ่านสัมภาษณ์')
+  await act('ชูใจ สายบุญ', 'เสนอที่ฝึก')
+  await act('ชูใจ สายบุญ', 'บริษัทไม่รับ')
+  const at = (id: string, step: string) => `/staffs/applications/${id}/${step}`
+  expect(sent).toEqual([
+    { method: 'POST', path: at(PENDING.application_id, 'interview-result'), body: { passed: true } },
+    { method: 'POST', path: at(PASSED.application_id, 'offer'), body: null },
+    { method: 'POST', path: at(PASSED.application_id, 'not-chosen'), body: null },
+  ])
+})
+
+test('a result without an appointment is confirmed first', async ({ page }) => {
+  await open(page, { applications: [UNSET] })
+  const sent = await writes(page)
+  await action(page, 'ไม่ผ่านสัมภาษณ์').click()
+  const confirm = page.getByRole('dialog')
+  await expect(confirm).toContainText('ยังไม่มีนัดสัมภาษณ์')
+  expect(sent).toEqual([])
+  await confirm.getByRole('button', { name: 'ยกเลิก' }).click()
+  await expect(confirm).toHaveCount(0)
+  await action(page, 'ไม่ผ่านสัมภาษณ์').click()
+  await confirm.getByRole('button', { name: 'บันทึกผล' }).click()
+  await expect(confirm).toHaveCount(0)
+  expect(sent).toEqual([
+    { method: 'POST', path: `/staffs/applications/${UNSET.application_id}/interview-result`, body: { passed: false } },
+  ])
+})
+
+test('no offer can be made once every place is taken, or when a position has no number', async ({ page }) => {
+  await open(page, { positions: [position({ taken: 2 })] })
+  await select(page, 'ชูใจ สายบุญ')
+  await expect(card(page)).toContainText('รับแล้ว 2/2')
+  await expect(action(page, 'เสนอที่ฝึก')).toBeDisabled()
+  await expect(action(page, 'บริษัทไม่รับ')).toBeEnabled()
+
+  await open(page, { positions: [position({ capacity: null, taken: 0 })] })
+  await select(page, 'ชูใจ สายบุญ')
+  await expect(card(page)).not.toContainText('/')
+  await expect(detail(page)).toContainText('ตำแหน่งนี้ยังไม่ได้ระบุจำนวนรับ')
+  await expect(action(page, 'เสนอที่ฝึก')).toBeDisabled()
+})
+
+test('a refusal is shown in the words of the server and the lists are read again', async ({ page }) => {
+  await open(page)
+  await writes(page, 409, { detail: { code: 'no_capacity', message: 'ตำแหน่งนี้ไม่มีที่ว่าง' } })
+  await select(page, 'ชูใจ สายบุญ')
+  const again = reread(page)
+  await action(page, 'เสนอที่ฝึก').click()
+  await again
+  await expect(module_(page).getByRole('alert')).toContainText('ตำแหน่งนี้ไม่มีที่ว่าง')
+})
+
+test('staff are told to reach a student whose e-mail did not go out', async ({ page }) => {
+  await open(page)
+  await writes(page, 200, { ...PENDING, status: 'interview_passed', email_sent: false })
+  await select(page, 'ภูมิ ใจดี')
+  await action(page, 'ผ่านสัมภาษณ์').click()
+  await expect(module_(page).getByRole('alert')).toContainText('ส่งอีเมลแจ้ง ภูมิ ใจดี ไม่สำเร็จ')
+})
+
+test('each position has its own card, and one that is not listed still shows its applicants', async ({ page }) => {
+  const other = application(6, 'สมชาย ดีเด่น', 'pending_review', {
+    position_id: 'p0000000-0000-4000-8000-000000000009',
+    position_name: 'UX Intern',
+  })
+  await open(page, { applications: [PENDING, other] })
+  await expect(card(page)).toContainText('ผู้สมัคร 1 คน')
+  await expect(card(page, 'UX Intern')).toContainText('สมชาย ดีเด่น')
+  await expect(card(page, 'UX Intern')).not.toContainText('รับแล้ว')
+})
+
+test('an empty queue says so', async ({ page }) => {
+  await open(page, { applications: [] })
+  await expect(module_(page)).toContainText('ยังไม่มีใบสมัคร')
+})
+
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the screen passes axe at 360px in ${scheme}`, async ({ page }) => {
+    await page.addInitScript((theme) => localStorage.setItem('cwie_theme', theme), scheme)
+    await page.setViewportSize({ width: 360, height: 800 })
+    await open(page)
+    await select(page, 'ภูมิ ใจดี')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    const result = await new AxeBuilder({ page }).include('#staff-applications').analyze()
+    expect(result.violations).toEqual([])
+  })
+}

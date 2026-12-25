@@ -1,0 +1,96 @@
+// The eight application statuses (R7): wording and badge colours of docs/ui-guide.html
+// pages p-apps and p-appstaff.
+import type { DashboardTone } from '@/components/dashboard/dashboard-primitives'
+import { getApiRefusal, type ApplicationResponseDto, type ApplicationStatus } from '@/src/services/api'
+
+type Language = 'th' | 'en'
+
+const STUDENT: Record<ApplicationStatus, Record<Language, string>> = {
+  pending_review: { th: 'รอผลการสัมภาษณ์', en: 'Waiting for interview result' },
+  interview_passed: { th: 'ผ่านสัมภาษณ์ รอบริษัทเลือก', en: 'Interview passed · waiting for company' },
+  interview_rejected: { th: 'ไม่ผ่านสัมภาษณ์', en: 'Interview not passed' },
+  placement_offered: { th: 'ผ่าน · รอยืนยันที่ฝึก', en: 'Passed · confirm placement' },
+  placement_rejected: { th: 'ไม่ผ่าน', en: 'Not passed' },
+  confirmed: { th: 'ยืนยันที่ฝึกแล้ว', en: 'Confirmed' },
+  declined: { th: 'ปฏิเสธที่ฝึก', en: 'Declined' },
+  withdrawn: { th: 'ถอนแล้ว', en: 'Withdrawn' },
+}
+
+// Where the guide words a status differently on the staff page.
+const STAFF: Partial<Record<ApplicationStatus, Record<Language, string>>> = {
+  interview_passed: { th: 'ผ่านสัมภาษณ์', en: 'Interview passed' },
+  placement_offered: { th: 'ได้รับเลือก · รอนักศึกษายืนยัน', en: 'Offered · awaiting student' },
+}
+
+const NO_APPOINTMENT = { th: 'รอนัดสัมภาษณ์', en: 'Waiting for an interview' }
+
+const TONES: Record<ApplicationStatus, DashboardTone> = {
+  pending_review: 'warning',
+  interview_passed: 'info',
+  interview_rejected: 'destructive',
+  placement_offered: 'success',
+  placement_rejected: 'destructive',
+  confirmed: 'success',
+  declined: 'neutral',
+  withdrawn: 'neutral',
+}
+
+export const OPEN_STATUSES: readonly ApplicationStatus[] = ['pending_review', 'interview_passed', 'placement_offered']
+
+export function applicationBadge(
+  application: Pick<ApplicationResponseDto, 'status' | 'interview_at'>,
+  language: Language,
+  audience: 'student' | 'staff'
+) {
+  const { status } = application
+  const label =
+    status === 'pending_review' && !application.interview_at
+      ? NO_APPOINTMENT[language]
+      : ((audience === 'staff' ? STAFF[status]?.[language] : undefined) ?? STUDENT[status]?.[language] ?? status)
+  return { label, tone: TONES[status] ?? ('neutral' as DashboardTone) }
+}
+
+const THAI_DAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส']
+
+/** "พฤ 17 ธ.ค. 2569 10:00 น." / "Thu 17 Dec 2026 10:00", always in Bangkok time (R8). */
+export function interviewTime(iso: string, language: Language) {
+  const parts = new Intl.DateTimeFormat(language === 'th' ? 'th-TH-u-ca-buddhist' : 'en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+    timeZone: 'Asia/Bangkok',
+  }).formatToParts(new Date(iso))
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+  // The browser's short Thai weekdays are whole words ("จันทร์"); the guide writes "พฤ".
+  const weekday =
+    language === 'th' ? THAI_DAYS[new Date(Date.parse(iso) + 7 * 3600_000).getUTCDay()] : get('weekday')
+  const day = `${weekday} ${get('day')} ${get('month')} ${get('year')}`
+  return `${day} ${get('hour')}:${get('minute')}${language === 'th' ? ' น.' : ''}`
+}
+
+// The server explains a refusal in Thai; these are the same reasons in English.
+const REFUSALS_EN: Record<string, string> = {
+  wrong_status: 'This application has moved to another status',
+  already_open: 'There is already an application in progress for this position',
+  closed: 'This position is no longer taking applications',
+  has_internship: 'A placement has already been confirmed',
+  position_full: 'Every place in this position is taken',
+  applied_before: 'This position cannot be applied to again',
+  limit_reached: 'The number of applications allowed at once has been reached',
+  company_unavailable: 'The company is blocked or removed, so no offer can be made',
+  no_capacity: 'Enter the number of places for this position first',
+  no_dates: 'Enter the start and end dates of this position first',
+}
+
+export function refusalText(error: unknown, language: Language, fallback: string) {
+  const refusal = getApiRefusal(error)
+  if (!refusal) return fallback
+  return language === 'th' ? refusal.message : (REFUSALS_EN[refusal.code] ?? fallback)
+}
+
+/** Only web addresses become links; anything else typed there stays text. */
+export const isWebLink = (value: string) => /^https?:\/\//i.test(value)

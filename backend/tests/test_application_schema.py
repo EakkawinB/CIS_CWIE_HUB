@@ -17,33 +17,20 @@ class ApplicationSchemaTests(unittest.TestCase):
 
     def test_interview_requires_timezone(self):
         with self.assertRaises(ValidationError):
-            InterviewScheduleRequest(
-                interview_at=datetime(2027, 1, 10, 9, 0),
-                interview_channel="phone",
-            )
+            InterviewScheduleRequest(interview_at=datetime(2027, 1, 10, 9, 0), interview_location="Main office")
 
-    def test_online_interview_requires_nonblank_location(self):
-        with self.assertRaises(ValidationError):
-            InterviewScheduleRequest(
-                interview_at=datetime(2027, 1, 10, 9, 0, tzinfo=timezone.utc),
-                interview_channel="online",
-                interview_location="   ",
-            )
+    def test_interview_requires_a_place_or_link(self):
+        for location in ("   ", "x" * 501):
+            with self.subTest(length=len(location)), self.assertRaises(ValidationError):
+                InterviewScheduleRequest(
+                    interview_at=datetime(2027, 1, 10, 9, 0, tzinfo=timezone.utc), interview_location=location
+                )
 
-    def test_onsite_interview_accepts_location(self):
+    def test_interview_place_is_trimmed(self):
         request = InterviewScheduleRequest(
-            interview_at=datetime(2027, 1, 10, 9, 0, tzinfo=timezone.utc),
-            interview_channel="onsite",
-            interview_location="  Main office  ",
+            interview_at=datetime(2027, 1, 10, 9, 0, tzinfo=timezone.utc), interview_location="  Main office  "
         )
         self.assertEqual(request.interview_location, "Main office")
-
-    def test_phone_interview_does_not_require_location(self):
-        request = InterviewScheduleRequest(
-            interview_at=datetime(2027, 1, 10, 9, 0, tzinfo=timezone.utc),
-            interview_channel="phone",
-        )
-        self.assertIsNone(request.interview_location)
 
 
 if __name__ == "__main__":

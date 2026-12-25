@@ -70,7 +70,7 @@ class EligibleStudentsScopeTests(unittest.TestCase):
             self.db.add(
                 StudentApplication(
                     application_id=app_id, student_id=sid,
-                    position_id=position.position_id, status="accepted",
+                    position_id=position.position_id, status="confirmed",
                 )
             )
             self.db.add(

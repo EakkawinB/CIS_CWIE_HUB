@@ -413,7 +413,7 @@ function PositionFields({
         <input className={field} name="project_topic" defaultValue={position?.project_topic ?? ''} />
       </Labelled>
       <Labelled label={t.capacity}>
-        <input className={field} name="capacity" type="number" min={1} step={1} defaultValue={position?.capacity ?? ''} />
+        <input className={field} name="capacity" type="number" min={1} step={1} required defaultValue={position?.capacity ?? ''} />
       </Labelled>
       <Labelled label={t.allowance}>
         <input className={field} name="salary" type="number" min={0} step="0.01" defaultValue={position?.salary ?? ''} />

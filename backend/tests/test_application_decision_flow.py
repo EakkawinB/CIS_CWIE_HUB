@@ -1,19 +1,18 @@
-"""End-to-end tests for application decisions (accept/reject) and capacity.
+"""End-to-end tests for who may decide on applications.
 
 The suite is offline: the FastAPI app is exercised with ``TestClient`` and
 ``get_db`` is overridden with an in-memory SQLite database, so no PostgreSQL,
 Supabase, Redis or network connection is used. The app lifespan is not run.
 
 Covered:
-  * adviser (and legacy ``teacher``) may accept/reject, staff still may;
-  * student / mentor / admin are forbidden (403);
-  * position capacity is enforced on accept (409);
+  * only department staff record results and offers (R13);
+  * the adviser queue lists only confirmed placements of assigned students;
   * ApplicationResponse carries company_name / position_name.
 """
 
 import os
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
 
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -232,7 +231,7 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
                 application_id=application_id,
                 student_id=student_id,
                 position_id=position_id,
-                status="accepted",
+                status="confirmed",
             )
         )
         db.flush()
@@ -257,57 +256,60 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         )
         return {"Authorization": f"Bearer {token}"}
 
-    def _accept(self, application_id, role, subject):
+    def _offer(self, application_id, role, subject):
         return self.client.post(
-            f"/staffs/applications/{application_id}/accept",
+            f"/staffs/applications/{application_id}/offer",
             headers=self._headers(role, subject),
         )
 
-    def _reject(self, application_id, role, subject):
-        return self.client.patch(
-            f"/staffs/applications/{application_id}/reject",
-            json={"rejection_reason": "Not eligible"},
+    def _not_chosen(self, application_id, role, subject):
+        return self.client.post(
+            f"/staffs/applications/{application_id}/not-chosen",
             headers=self._headers(role, subject),
         )
 
     # ------------------------------------------------------------------
-    # R13: only department staff accept or reject
+    # R13: only department staff decide
     # ------------------------------------------------------------------
     def test_advisor_cannot_decide_even_for_an_assigned_student(self):
         ids = self._seed(capacity=2)
         self._assign(1)
-        application_id = self._add_application(1, ids["position_id"])
+        application_id = self._add_application(1, ids["position_id"], status="interview_passed")
 
         for role in ("advisor", "teacher"):
             with self.subTest(role=role):
-                accepted = self._accept(application_id, role, ADVISOR_ID)
-                self.assertEqual(accepted.status_code, 403, accepted.text)
-                rejected = self._reject(application_id, role, ADVISOR_ID)
+                offered = self._offer(application_id, role, ADVISOR_ID)
+                self.assertEqual(offered.status_code, 403, offered.text)
+                rejected = self._not_chosen(application_id, role, ADVISOR_ID)
                 self.assertEqual(rejected.status_code, 403, rejected.text)
 
         db = self.SessionLocal()
         row = db.get(StudentApplication, application_id)
-        self.assertEqual(row.status, "applied")
+        self.assertEqual(row.status, "interview_passed")
         self.assertIsNone(row.outcome_recorded_by_role)
         self.assertEqual(db.query(Internship).count(), 0)
         db.close()
 
-    def test_staff_can_accept_and_actor_is_recorded(self):
+    def test_staff_offer_records_the_actor_and_creates_no_internship(self):
         ids = self._seed(capacity=1)
-        application_id = self._add_application(1, ids["position_id"])
+        db = self.SessionLocal()
+        position = db.get(Position, ids["position_id"])
+        position.start_date, position.end_date = date(2027, 6, 1), date(2027, 10, 1)
+        db.commit()
+        db.close()
+        application_id = self._add_application(1, ids["position_id"], status="interview_passed")
 
-        response = self._accept(application_id, "staff", STAFF_ID)
+        response = self._offer(application_id, "staff", STAFF_ID)
 
         self.assertEqual(response.status_code, 200, response.text)
         db = self.SessionLocal()
         row = db.get(StudentApplication, application_id)
-        self.assertEqual(row.status, "accepted")
+        self.assertEqual(row.status, "placement_offered")
         self.assertEqual(row.outcome_recorded_by, STAFF_ID)
         self.assertEqual(row.outcome_recorded_by_role, "staff")
         self.assertIsNone(row.outcome_recorded_by_advisor_id)
         self.assertIsNotNone(row.outcome_recorded_at)
-        student = db.get(Student, 1)
-        self.assertEqual(student.company_id, ids["company_id"])
+        self.assertEqual(db.query(Internship).count(), 0)
         db.close()
 
     def test_advisor_queue_lists_only_assigned_placed_applications(self):
@@ -315,7 +317,7 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         self._assign(1)
         self._assign(2)
         visible = self._add_application(
-            1, ids["position_id"], status="accepted"
+            1, ids["position_id"], status="confirmed"
         )
         db = self.SessionLocal()
         db.add(
@@ -332,7 +334,7 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         self._add_application(
             2,
             ids["position_id"],
-            status="rejected",
+            status="interview_rejected",
         )
 
         response = self.client.get(
@@ -348,13 +350,13 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         self.assertEqual(body[0]["student_name"], "Test Student")
         self.assertEqual(body[0]["company_name"], COMPANY_NAME)
         self.assertEqual(body[0]["position_name"], POSITION_NAME)
-        self.assertEqual(body[0]["status"], "accepted")
+        self.assertEqual(body[0]["status"], "confirmed")
 
     def test_advisor_queue_is_scoped_to_own_students(self):
         ids = self._seed(capacity=2)
         self._assign(1)
         application_id = self._add_application(
-            1, ids["position_id"], status="accepted"
+            1, ids["position_id"], status="confirmed"
         )
         db = self.SessionLocal()
         db.add(
@@ -394,7 +396,7 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
 
     def test_student_mentor_and_admin_cannot_decide(self):
         ids = self._seed(capacity=2)
-        application_id = self._add_application(1, ids["position_id"])
+        application_id = self._add_application(1, ids["position_id"], status="interview_passed")
 
         for role, subject in (
             ("student", "65010001"),
@@ -402,174 +404,16 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
             ("admin", uuid4()),
         ):
             with self.subTest(role=role):
-                response = self._accept(application_id, role, subject)
+                response = self._offer(application_id, role, subject)
                 self.assertEqual(response.status_code, 403, response.text)
-                rejected = self._reject(application_id, role, subject)
+                rejected = self._not_chosen(application_id, role, subject)
                 self.assertEqual(rejected.status_code, 403, rejected.text)
 
         db = self.SessionLocal()
         row = db.get(StudentApplication, application_id)
-        self.assertEqual(row.status, "applied")
+        self.assertEqual(row.status, "interview_passed")
         self.assertEqual(db.query(Internship).count(), 0)
         db.close()
-
-    # ------------------------------------------------------------------
-    # B2: capacity
-    # ------------------------------------------------------------------
-    def test_accept_reject_write_audit_logs(self):
-        ids = self._seed(capacity=2)
-        accept_id = self._add_application(1, ids["position_id"])
-        reject_id = self._add_application(2, ids["position_id"])
-
-        accepted = self._accept(accept_id, "staff", STAFF_ID)
-        self.assertEqual(accepted.status_code, 200, accepted.text)
-        rejected = self._reject(reject_id, "staff", STAFF_ID)
-        self.assertEqual(rejected.status_code, 200, rejected.text)
-
-        db = self.SessionLocal()
-        accept_logs = (
-            db.query(AuditLog)
-            .filter(AuditLog.action_code == "application.accept")
-            .all()
-        )
-        reject_logs = (
-            db.query(AuditLog)
-            .filter(AuditLog.action_code == "application.reject")
-            .all()
-        )
-        self.assertEqual(len(accept_logs), 1)
-        self.assertEqual(len(reject_logs), 1)
-        self.assertEqual(accept_logs[0].target_id, str(accept_id))
-        self.assertEqual(reject_logs[0].target_id, str(reject_id))
-        self.assertIsNotNone(accept_logs[0].actor_user_id)
-        self.assertNotIn("otp", accept_logs[0].details or {})
-        db.close()
-
-    def test_accept_closed_position_returns_409(self):
-        ids = self._seed(capacity=2)
-        application_id = self._add_application(1, ids["position_id"])
-
-        db = self.SessionLocal()
-        position = db.get(Position, ids["position_id"])
-        position.status = "closed"
-        db.commit()
-        db.close()
-
-        response = self._accept(application_id, "staff", STAFF_ID)
-        self.assertEqual(response.status_code, 409, response.text)
-        self.assertEqual(response.json()["detail"], "Position is not open")
-
-        db = self.SessionLocal()
-        self.assertEqual(db.get(StudentApplication, application_id).status, "applied")
-        self.assertEqual(
-            db.query(Internship)
-            .filter(Internship.student_id == 1)
-            .count(),
-            0,
-        )
-        db.close()
-
-    def test_capacity_one_rejects_the_second_accept(self):
-        ids = self._seed(capacity=1)
-        first = self._add_application(1, ids["position_id"])
-        second = self._add_application(2, ids["position_id"])
-
-        first_response = self._accept(first, "staff", STAFF_ID)
-        self.assertEqual(first_response.status_code, 200, first_response.text)
-
-        second_response = self._accept(second, "staff", STAFF_ID)
-        self.assertEqual(second_response.status_code, 409, second_response.text)
-        self.assertEqual(second_response.json()["detail"], "Position capacity is full")
-
-        db = self.SessionLocal()
-        self.assertEqual(db.get(StudentApplication, second).status, "applied")
-        self.assertEqual(db.query(Internship).count(), 1)
-        db.close()
-
-    def test_closed_internship_does_not_consume_capacity(self):
-        ids = self._seed(capacity=1)
-        self._add_closed_internship(1, ids["position_id"])
-        application_id = self._add_application(2, ids["position_id"])
-
-        response = self._accept(application_id, "staff", STAFF_ID)
-
-        self.assertEqual(response.status_code, 200, response.text)
-        self.assertEqual(response.json()["status"], "placed")
-
-    def test_accept_is_not_limited_when_capacity_is_null(self):
-        ids = self._seed(capacity=None)
-        application_id = self._add_application(1, ids["position_id"])
-
-        response = self._accept(application_id, "staff", STAFF_ID)
-
-        self.assertEqual(response.status_code, 200, response.text)
-
-    # ------------------------------------------------------------------
-    # B3: display names in ApplicationResponse
-    # ------------------------------------------------------------------
-    def test_duplicate_active_application_returns_409(self):
-        ids = self._seed(capacity=2)
-        headers = self._headers("student", "65010001")
-
-        first = self.client.post(
-            "/applications",
-            json={"position_id": str(ids["position_id"])},
-            headers=headers,
-        )
-        self.assertEqual(first.status_code, 201, first.text)
-
-        second = self.client.post(
-            "/applications",
-            json={"position_id": str(ids["position_id"])},
-            headers=headers,
-        )
-        self.assertEqual(second.status_code, 409, second.text)
-        self.assertEqual(
-            second.json()["detail"],
-            "Student already has an active application",
-        )
-
-        db = self.SessionLocal()
-        self.assertEqual(
-            db.query(StudentApplication)
-            .filter(StudentApplication.student_id == 1)
-            .count(),
-            1,
-        )
-        db.close()
-
-    def test_create_application_with_existing_internship_returns_409(self):
-        ids = self._seed(capacity=2)
-        self._add_closed_internship(1, ids["position_id"])
-
-        response = self.client.post(
-            "/applications",
-            json={"position_id": str(ids["position_id"])},
-            headers=self._headers("student", "65010001"),
-        )
-        self.assertEqual(response.status_code, 409, response.text)
-        self.assertEqual(
-            response.json()["detail"],
-            "Student already has an internship",
-        )
-
-    def test_matching_after_accept_returns_placement_and_history(self):
-        ids = self._seed(capacity=2)
-        application_id = self._add_application(1, ids["position_id"])
-
-        accepted = self._accept(application_id, "staff", STAFF_ID)
-        self.assertEqual(accepted.status_code, 200, accepted.text)
-
-        matching = self.client.get(
-            "/matching/me",
-            headers=self._headers("student", "65010001"),
-        )
-        self.assertEqual(matching.status_code, 200, matching.text)
-        body = matching.json()
-        self.assertIsNone(body["active_application"])
-        self.assertIsNotNone(body["internship"])
-        self.assertEqual(body["internship"]["status"], "placed")
-        self.assertEqual(body["application_history"][0]["status"], "accepted")
 
     def test_application_response_contains_company_and_position_names(self):
         ids = self._seed(capacity=2)
@@ -589,20 +433,10 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
             headers=self._headers("student", "65010001"),
         )
         self.assertEqual(matching.status_code, 200, matching.text)
-        matching_body = matching.json()
-        self.assertEqual(
-            matching_body["active_application"]["company_name"], COMPANY_NAME
-        )
-        self.assertEqual(
-            matching_body["active_application"]["position_name"], POSITION_NAME
-        )
-        self.assertEqual(
-            matching_body["application_history"][0]["company_name"], COMPANY_NAME
-        )
-        self.assertEqual(
-            matching_body["application_history"][0]["position_name"],
-            POSITION_NAME,
-        )
+        for key in ("active_applications", "application_history"):
+            row = matching.json()[key][0]
+            self.assertEqual(row["company_name"], COMPANY_NAME)
+            self.assertEqual(row["position_name"], POSITION_NAME)
 
 
 if __name__ == "__main__":

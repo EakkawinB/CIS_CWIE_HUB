@@ -2,10 +2,8 @@
 
 import { useState } from 'react'
 import {
-  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
-  Loader2,
   RefreshCw,
   UserCheck,
   UserPlus,
@@ -16,8 +14,6 @@ import {
   DashboardBadge,
   DashboardButton,
   DashboardDialog,
-  DashboardInput,
-  DashboardSelect,
   DashboardTextarea,
   DataTable,
   dashboardToast,
@@ -25,13 +21,8 @@ import {
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
 import {
-  acceptApplication,
   approveRegistrationRequest,
-  moveApplicationToWaitingResult,
-  rejectApplication,
   rejectRegistrationRequest,
-  scheduleApplicationInterview,
-  type StaffApplicationResponseDto,
   type RegistrationRequestDto,
 } from '@/src/services/api'
 
@@ -41,18 +32,14 @@ import {
   StaffPanel,
   StaffPanelTitle,
 } from './staff-module-primitives'
+import { StaffApplications } from './staff-applications'
 import { SHOW_LEGACY_REGISTRATION_QUEUE, type StaffWorkspaceData } from './staff-types'
 
-const formatApplicationStatus = createEnumFormatter('applicationStatus')
 const formatInternshipStatus = createEnumFormatter('internshipStatus')
 
 type UserManagementSubTab = 'applications' | 'registrations' | 'assignments'
 
 const ACTION_DONE: Record<string, [string, string]> = {
-  schedule: ['นัดสัมภาษณ์แล้ว', 'Interview scheduled.'],
-  waiting: ['ย้ายไปสถานะรอผลแล้ว', 'Moved to waiting for result.'],
-  accept: ['รับเข้าฝึกงานแล้ว', 'Application accepted.'],
-  reject: ['ปฏิเสธใบสมัครแล้ว', 'Application rejected.'],
   approve: ['อนุมัติคำขอสมัครใช้งานแล้ว', 'Registration approved.'],
   'registration-approve': ['อนุมัติคำขอสมัครใช้งานแล้ว', 'Registration approved.'],
   'registration-reject': ['ปฏิเสธคำขอสมัครใช้งานแล้ว', 'Registration rejected.'],
@@ -66,20 +53,17 @@ function actionDoneMessage(action: string, isThai: boolean) {
 export function StaffUserManagementModule({
   data,
   onRefresh,
+  onReloadApplications,
 }: {
   data: StaffWorkspaceData
   onRefresh: () => Promise<void>
+  onReloadApplications: () => Promise<void>
 }) {
   const { language } = useLanguage()
   const isThai = language === 'th'
   const [subTab, setSubTab] = useState<UserManagementSubTab>('applications')
   const [busyKey, setBusyKey] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
-  const [scheduleTarget, setScheduleTarget] = useState<StaffApplicationResponseDto | null>(null)
-  const [interviewAt, setInterviewAt] = useState('')
-  const [interviewChannel, setInterviewChannel] = useState<'online' | 'onsite' | 'phone'>('online')
-  const [rejectTarget, setRejectTarget] = useState<StaffApplicationResponseDto | null>(null)
-  const [rejectionReason, setRejectionReason] = useState('')
   const [registrationRejectTarget, setRegistrationRejectTarget] = useState<RegistrationRequestDto | null>(null)
   const [registrationNote, setRegistrationNote] = useState('')
 
@@ -100,31 +84,6 @@ export function StaffUserManagementModule({
     }
   }
 
-  const submitSchedule = async () => {
-    if (!scheduleTarget || !interviewAt) return
-    const ok = await runAction(`schedule:${scheduleTarget.application_id}`, () =>
-      scheduleApplicationInterview(scheduleTarget.application_id, {
-        interview_at: new Date(interviewAt).toISOString(),
-        interview_channel: interviewChannel,
-      })
-    )
-    if (ok) {
-      setScheduleTarget(null)
-      setInterviewAt('')
-    }
-  }
-
-  const submitRejection = async () => {
-    if (!rejectTarget) return
-    const ok = await runAction(`reject:${rejectTarget.application_id}`, () =>
-      rejectApplication(rejectTarget.application_id, rejectionReason.trim() || null)
-    )
-    if (ok) {
-      setRejectTarget(null)
-      setRejectionReason('')
-    }
-  }
-
   const submitRegistrationRejection = async () => {
     if (!registrationRejectTarget) return
     const ok = await runAction(`registration-reject:${registrationRejectTarget.request_id}`, () =>
@@ -136,45 +95,18 @@ export function StaffUserManagementModule({
     }
   }
 
-  const applications = data.applications?.items ?? []
   const registrations = data.registrations ?? []
   const assignments = data.assignments ?? []
 
-  const applicationActions = (application: StaffApplicationResponseDto) => (
-    <>
-      {application.status === 'applied' ? (
-        <DashboardButton type="button" size="sm" onClick={() => setScheduleTarget(application)}>
-          <CalendarClock className="size-4" />{isThai ? 'นัดสัมภาษณ์' : 'Schedule'}
-        </DashboardButton>
-      ) : null}
-      {application.status === 'interview_scheduled' ? (
-        <>
-          <DashboardButton type="button" variant="outline" size="sm" disabled={busyKey !== null} onClick={() => void runAction(`waiting:${application.application_id}`, () => moveApplicationToWaitingResult(application.application_id))}>
-            {isThai ? 'รอผล' : 'Waiting result'}
-          </DashboardButton>
-        </>
-      ) : null}
-      {application.status === 'waiting_result' ? (
-        <DashboardButton type="button" variant="secondary" size="sm" disabled={busyKey !== null} onClick={() => void runAction(`accept:${application.application_id}`, () => acceptApplication(application.application_id))}>
-          <CheckCircle2 className="size-4" />{isThai ? 'รับเข้าฝึกงาน' : 'Accept'}
-        </DashboardButton>
-      ) : null}
-      {['applied', 'interview_scheduled', 'waiting_result'].includes(application.status) ? (
-        <DashboardButton type="button" variant="ghost" size="sm" onClick={() => setRejectTarget(application)} className="text-destructive">
-          <XCircle className="size-4" />{isThai ? 'ปฏิเสธ' : 'Reject'}
-        </DashboardButton>
-      ) : null}
-      {busyKey?.includes(application.application_id) ? <Loader2 className="size-4 animate-spin text-primary" /> : null}
-    </>
-  )
-
   return (
     <div id="staff-user-management-module" className="space-y-6">
-      <StaffModuleHeader
-        title={isThai ? 'ใบสมัครและนัดสัมภาษณ์' : 'Applications & interviews'}
-        description={isThai ? 'ดูคิวใบสมัคร นัดสัมภาษณ์ และบันทึกผล' : 'The application queue: schedule interviews and record results.'}
-        action={<DashboardButton type="button" variant="outline" size="md" onClick={() => void onRefresh()}><RefreshCw className="size-4" />{isThai ? 'รีเฟรช' : 'Refresh'}</DashboardButton>}
-      />
+      {subTab !== 'applications' ? (
+        <StaffModuleHeader
+          title={isThai ? 'ใบสมัครและนัดสัมภาษณ์' : 'Applications & interviews'}
+          description={isThai ? 'ดูคิวใบสมัคร นัดสัมภาษณ์ และบันทึกผล' : 'The application queue: schedule interviews and record results.'}
+          action={<DashboardButton type="button" variant="outline" size="md" onClick={() => void onRefresh()}><RefreshCw className="size-4" />{isThai ? 'รีเฟรช' : 'Refresh'}</DashboardButton>}
+        />
+      ) : null}
 
       {/* Advisor assignments are listed under the advisors tab; this row only served the old queue. */}
       {SHOW_LEGACY_REGISTRATION_QUEUE ? (
@@ -198,20 +130,12 @@ export function StaffUserManagementModule({
       {actionError ? <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/5 px-4 py-3 text-sm text-destructive">{actionError}</div> : null}
 
       {subTab === 'applications' ? (
-        data.errors.applications ? (
-          <StaffEndpointError message={data.errors.applications} onRetry={() => void onRefresh()} />
-        ) : (
-          <StaffPanel>
-            <StaffPanelTitle title={isThai ? 'คิวใบสมัครและการจับคู่' : 'Application & matching queue'} description={isThai ? 'ดำเนินการตามสถานะของแต่ละคำขอ' : 'Actions follow each request’s current status.'} action={<DashboardBadge tone="neutral" label={String(data.applications?.total ?? 0)} />} />
-            <div className="hidden md:block">
-              <DataTable caption={isThai ? 'คิวใบสมัคร' : 'Application queue'}>
-                <thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'นักศึกษา' : 'Student'}</th><th className="px-4 py-3">{isThai ? 'บริษัท / ตำแหน่ง' : 'Company / position'}</th><th className="px-4 py-3">{isThai ? 'สถานะ' : 'Status'}</th><th className="px-4 py-3 text-right">{isThai ? 'การดำเนินการ' : 'Actions'}</th></tr></thead>
-                <tbody className="divide-y divide-border">{applications.map((application) => <tr key={application.application_id} className="hover:bg-muted/25"><td className="px-4 py-3"><p className="font-semibold text-foreground">{application.student_name || application.student_code || application.student_id}</p><p className="mt-1 font-mono text-xs text-muted-foreground">{isThai ? 'รหัสคำขอ' : 'Request reference'}: {application.application_id.slice(0, 8)}</p></td><td className="px-4 py-3"><p className="font-medium text-foreground">{application.company_name || '—'}</p><p className="mt-1 text-xs text-muted-foreground">{application.position_name || '—'}</p></td><td className="px-4 py-3"><DashboardBadge tone={application.status === 'waiting_result' ? 'warning' : 'neutral'} label={formatApplicationStatus(application.status, language)} /></td><td className="px-4 py-3 text-right"><div className="flex flex-wrap justify-end gap-2">{applicationActions(application)}</div></td></tr>)}</tbody>
-              </DataTable>
-            </div>
-            <div className="grid gap-3 md:hidden">{applications.map((application) => <article key={application.application_id} className="rounded-lg border border-border bg-card p-4"><div className="flex justify-between gap-3"><div><p className="font-semibold text-foreground">{application.student_name || application.student_code || application.student_id}</p><p className="mt-1 text-xs text-muted-foreground">{application.company_name} · {application.position_name}</p></div><DashboardBadge tone="neutral" label={formatApplicationStatus(application.status, language)} /></div><div className="mt-4 flex flex-wrap justify-end gap-2">{applicationActions(application)}</div></article>)}</div>
-          </StaffPanel>
-        )
+        <StaffApplications
+          applications={data.applications?.items ?? []}
+          positions={data.positions ?? []}
+          error={data.errors.applications}
+          onReload={onReloadApplications}
+        />
       ) : subTab === 'registrations' ? (
         data.errors.registrations ? (
           <StaffEndpointError message={data.errors.registrations} onRetry={() => void onRefresh()} />
@@ -236,33 +160,6 @@ export function StaffUserManagementModule({
           <div className="grid gap-3 md:hidden">{assignments.map((assignment) => <article key={assignment.assignment_id} className="rounded-lg border border-border bg-card p-4"><div className="flex justify-between gap-3"><p className="font-semibold text-foreground">{assignment.student_name}</p><DashboardBadge tone="neutral" label={formatInternshipStatus(assignment.internship_status, language)} /></div><p className="mt-2 text-sm text-foreground">{assignment.advisor_name}</p><p className="mt-1 text-xs text-muted-foreground">{assignment.company_name} · {assignment.position_name}</p></article>)}</div>
         </StaffPanel>
       )}
-
-      <DashboardDialog
-        open={Boolean(scheduleTarget)}
-        onOpenChange={(open) => { if (!open) setScheduleTarget(null) }}
-        title={isThai ? 'กำหนดนัดสัมภาษณ์' : 'Schedule interview'}
-        description={scheduleTarget ? `${scheduleTarget.student_name || scheduleTarget.student_code}` : ''}
-        closeLabel={isThai ? 'ปิด' : 'Close'}
-        footer={<><DashboardButton type="button" variant="outline" size="md" onClick={() => setScheduleTarget(null)}>{isThai ? 'ยกเลิก' : 'Cancel'}</DashboardButton><DashboardButton type="button" size="md" disabled={!interviewAt || busyKey !== null} onClick={() => void submitSchedule()}>{isThai ? 'บันทึกนัด' : 'Save schedule'}</DashboardButton></>}
-      >
-        <div className="space-y-4">
-          <DashboardInput label={isThai ? 'วันและเวลา' : 'Date and time'} type="datetime-local" value={interviewAt} onChange={(event) => setInterviewAt(event.target.value)} size="lg" />
-          <DashboardSelect label={isThai ? 'ช่องทาง' : 'Channel'} value={interviewChannel} onChange={(event) => setInterviewChannel(event.target.value as 'online' | 'onsite' | 'phone')} size="lg">
-            <option value="online">{isThai ? 'ออนไลน์' : 'Online'}</option><option value="onsite">{isThai ? 'ที่สถานที่' : 'On-site'}</option><option value="phone">{isThai ? 'โทรศัพท์' : 'Phone'}</option>
-          </DashboardSelect>
-        </div>
-      </DashboardDialog>
-
-      <DashboardDialog
-        open={Boolean(rejectTarget)}
-        onOpenChange={(open) => { if (!open) setRejectTarget(null) }}
-        title={isThai ? 'ยืนยันการปฏิเสธใบสมัคร' : 'Confirm application rejection'}
-        description={rejectTarget ? (isThai ? `ใบสมัครของ ${rejectTarget.student_name || rejectTarget.student_code} จะถูกปฏิเสธและสถานะจะเปลี่ยนทันที` : `${rejectTarget.student_name || rejectTarget.student_code} will be rejected and their application status will change immediately.`) : ''}
-        closeLabel={isThai ? 'ปิด' : 'Close'}
-        footer={<><DashboardButton type="button" variant="outline" size="md" onClick={() => setRejectTarget(null)}>{isThai ? 'ยกเลิก' : 'Cancel'}</DashboardButton><DashboardButton type="button" variant="destructive" size="md" disabled={busyKey !== null} onClick={() => void submitRejection()}>{isThai ? 'ปฏิเสธ' : 'Reject'}</DashboardButton></>}
-      >
-        <DashboardTextarea label={isThai ? 'เหตุผล' : 'Rejection reason'} value={rejectionReason} onChange={(event) => setRejectionReason(event.target.value)} rows={4} />
-      </DashboardDialog>
 
       <DashboardDialog
         open={Boolean(registrationRejectTarget)}

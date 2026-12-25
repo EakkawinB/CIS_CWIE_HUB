@@ -36,6 +36,7 @@
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
   --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -87,6 +88,7 @@
   --success: #166534;
   --success-bg: #dcfce7;
   --info: #1d4ed8;
+  --info-bg: #dbeafe;
   --border: #e5d9de;
   --input: #d8c8ce;
   --ring: #7b1c3e;
@@ -133,6 +135,7 @@
   --success: #4ade80;
   --success-bg: #14341f;
   --info: #93c5fd;
+  --info-bg: #172554;
   --border: #3a2a31;
   --input: #4d3942;
   --ring: #f0a3bd;

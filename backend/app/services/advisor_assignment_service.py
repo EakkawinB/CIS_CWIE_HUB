@@ -122,7 +122,7 @@ def list_eligible_students(
         _internship_query(db)
         .join(Internship.application)
         .filter(
-            StudentApplication.status == "accepted",
+            StudentApplication.status == "confirmed",
             Internship.status == "placed",
         )
     )
@@ -208,7 +208,7 @@ def create_assignment(
         db.rollback()
         raise HTTPException(status_code=404, detail="Internship not found")
     if (
-        internship.application.status != "accepted"
+        internship.application.status != "confirmed"
         or internship.status != "placed"
     ):
         db.rollback()

@@ -232,7 +232,7 @@ class MentorScopeTests(unittest.TestCase):
                 application_id=uuid4(),
                 student_id=student_id,
                 position_id=position_id,
-                status="accepted",
+                status="confirmed",
             )
             db.add(application)
             db.flush()

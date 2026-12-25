@@ -46,6 +46,11 @@ class ApplicationSourceContractTests(unittest.TestCase):
         self.assertIn("uq_internships_student_id", migration)
         self.assertIn("fk_internships_matching_application", migration)
 
+    def test_confirming_is_not_offered_yet(self):
+        # Step 4d adds it; staff never create the internship by hand (R7).
+        staff_router = (BACKEND_ROOT / "app/routers/staff_application.py").read_text(encoding="utf-8")
+        self.assertNotIn("/accept", staff_router)
+
     def test_no_unapproved_interview_confirmed_status(self):
         files = [
             BACKEND_ROOT / "app/models/application.py",
@@ -70,9 +75,10 @@ class ApplicationSourceContractTests(unittest.TestCase):
         for suffix in [
             '"/applications"',
             '"/applications/{application_id}/interview"',
-            '"/applications/{application_id}/waiting-result"',
-            '"/applications/{application_id}/reject"',
-            '"/applications/{application_id}/accept"',
+            '"/applications/{application_id}/interview-result"',
+            '"/applications/{application_id}/offer"',
+            '"/applications/{application_id}/not-chosen"',
+            '"/applications/{application_id}/step-back"',
         ]:
             self.assertIn(suffix, staff_router)
         # The interview-attendance flag was dropped (CLAUDE.md R7).

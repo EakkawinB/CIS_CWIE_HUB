@@ -496,6 +496,16 @@ class EmailService:
         )
         return await self._deliver(recipient_email, subject, html_body, text_body)
 
+    async def send_notice(self, recipient_email: str, subject: str, lines: list[str]) -> bool:
+        """One short plain message, such as an interview appointment or a result (R11)."""
+        # Names and places are typed text: never markup.
+        html_body = (
+            '<html><head><meta charset="UTF-8"></head><body>'
+            + "".join(f"<p>{html.escape(line)}</p>" for line in lines)
+            + "</body></html>"
+        )
+        return await self._deliver(recipient_email, subject, html_body, "\n\n".join(lines))
+
     async def send_lockout_email(
         self, recipient_email: str, role: str
     ) -> bool:

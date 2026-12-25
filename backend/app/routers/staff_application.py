@@ -1,4 +1,3 @@
-from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -8,19 +7,26 @@ from app.core.dependencies import require_permission, require_role
 from app.core.rbac import PERM_APPLICATION_DECIDE
 from app.database import get_db
 from app.schemas.application import (
-    ApplicationResponse,
+    ApplicationSettings,
+    ApplicationStatus,
+    InterviewResultRequest,
     InterviewScheduleRequest,
-    InternshipResponse,
-    RejectionRequest,
+    NotChosenRequest,
     StaffApplicationListResponse,
+    StaffApplicationResponse,
+    StepBackRequest,
 )
 from app.services.audit_service import record_audit
+from app.services.email_service import get_email_service
 from app.services.application_service import (
-    accept_application,
+    get_application_settings,
     list_applications,
-    mark_waiting_result,
-    reject_application,
+    offer_placement,
+    record_interview_result,
+    record_not_chosen,
     schedule_interview,
+    set_application_settings,
+    step_back_application,
 )
 
 
@@ -31,13 +37,7 @@ router = APIRouter(prefix="/staffs", tags=["Staff Applications"])
 def get_applications(
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    application_status: Literal[
-        "applied",
-        "interview_scheduled",
-        "waiting_result",
-        "accepted",
-        "rejected",
-    ] | None = Query(default=None, alias="status"),
+    application_status: ApplicationStatus | None = Query(default=None, alias="status"),
     student_id: int | None = Query(default=None),
     position_id: UUID | None = Query(default=None),
     db: Session = Depends(get_db),
@@ -53,99 +53,121 @@ def get_applications(
     )
 
 
+async def _finish(db, current_user, http_request, result, notice, action: str, **details):
+    """Mail the student after the change is saved, then write the audit row."""
+    if notice is not None:
+        result.email_sent = await get_email_service().send_notice(*notice)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        action,
+        target_type="student_application",
+        target_id=result.application_id,
+        details={**details, "status": result.status, "email_sent": result.email_sent},
+    )
+    return result
+
+
 @router.patch(
     "/applications/{application_id}/interview",
-    response_model=ApplicationResponse,
+    response_model=StaffApplicationResponse,
 )
-def set_interview(
+async def set_interview(
     application_id: UUID,
     data: InterviewScheduleRequest,
     http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
 ):
-    result = schedule_interview(db, current_user, application_id, data)
-    record_audit(
-        db,
-        current_user,
-        http_request,
-        "application.interview",
-        target_type="student_application",
-        target_id=application_id,
-        details={"status": result.status},
-    )
-    return result
+    result, notice = schedule_interview(db, current_user, application_id, data)
+    return await _finish(db, current_user, http_request, result, notice, "application.interview")
 
 
-@router.patch(
-    "/applications/{application_id}/waiting-result",
-    response_model=ApplicationResponse,
+@router.post(
+    "/applications/{application_id}/interview-result",
+    response_model=StaffApplicationResponse,
 )
-def set_waiting_result(
+async def set_interview_result(
     application_id: UUID,
+    data: InterviewResultRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
+):
+    result, notice = record_interview_result(db, current_user, application_id, data.passed)
+    return await _finish(db, current_user, http_request, result, notice, "application.interview_result")
+
+
+@router.post(
+    "/applications/{application_id}/offer",
+    response_model=StaffApplicationResponse,
+)
+async def set_offered(
+    application_id: UUID,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
+):
+    result, notice = offer_placement(db, current_user, application_id)
+    return await _finish(db, current_user, http_request, result, notice, "application.offer")
+
+
+@router.post(
+    "/applications/{application_id}/not-chosen",
+    response_model=StaffApplicationResponse,
+)
+async def set_not_chosen(
+    application_id: UUID,
+    http_request: Request,
+    data: NotChosenRequest | None = None,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
+):
+    reason = data.reason if data else None
+    result, notice = record_not_chosen(db, current_user, application_id, reason)
+    return await _finish(
+        db, current_user, http_request, result, notice, "application.not_chosen", reason=result.rejection_reason
+    )
+
+
+@router.post(
+    "/applications/{application_id}/step-back",
+    response_model=StaffApplicationResponse,
+)
+async def set_step_back(
+    application_id: UUID,
+    data: StepBackRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
+):
+    result, notice, previous = step_back_application(db, current_user, application_id)
+    return await _finish(
+        db, current_user, http_request, result, notice, "application.step_back",
+        **{"from": previous, "reason": data.reason},
+    )
+
+
+@router.get("/application-settings", response_model=ApplicationSettings)
+def read_settings(db: Session = Depends(get_db), current_user: dict = Depends(require_role("staff"))):
+    return get_application_settings(db)
+
+
+@router.put("/application-settings", response_model=ApplicationSettings)
+def write_settings(
+    data: ApplicationSettings,
     http_request: Request,
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("staff")),
 ):
-    result = mark_waiting_result(db, current_user, application_id)
+    result, changes = set_application_settings(db, current_user, data)
     record_audit(
         db,
         current_user,
         http_request,
-        "application.waiting_result",
-        target_type="student_application",
-        target_id=application_id,
-        details={"status": result.status},
-    )
-    return result
-
-
-@router.patch(
-    "/applications/{application_id}/reject",
-    response_model=ApplicationResponse,
-)
-def set_rejected(
-    application_id: UUID,
-    data: RejectionRequest,
-    http_request: Request,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
-):
-    result = reject_application(db, current_user, application_id, data)
-    record_audit(
-        db,
-        current_user,
-        http_request,
-        "application.reject",
-        target_type="student_application",
-        target_id=application_id,
-        details={"status": result.status},
-    )
-    return result
-
-
-@router.post(
-    "/applications/{application_id}/accept",
-    response_model=InternshipResponse,
-)
-def set_accepted(
-    application_id: UUID,
-    http_request: Request,
-    db: Session = Depends(get_db),
-    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
-):
-    result = accept_application(db, current_user, application_id)
-    record_audit(
-        db,
-        current_user,
-        http_request,
-        "application.accept",
-        target_type="student_application",
-        target_id=application_id,
-        details={
-            "status": "accepted",
-            "internship_id": str(result.internship_id),
-            "student_id": result.student_id,
-        },
+        "cwie_settings.max_concurrent_applications",
+        target_type="cwie_settings",
+        details=changes,
     )
     return result

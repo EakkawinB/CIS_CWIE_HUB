@@ -159,31 +159,28 @@ export async function getStudentResumeDownloadForStaff(
 }
 
 export type ApplicationStatus =
-  | 'applied'
-  | 'interview_scheduled'
-  | 'waiting_result'
-  | 'accepted'
-  | 'rejected';
-
-export type InterviewChannel = 'online' | 'onsite' | 'phone';
+  | 'pending_review'
+  | 'interview_passed'
+  | 'interview_rejected'
+  | 'placement_offered'
+  | 'placement_rejected'
+  | 'confirmed'
+  | 'declined'
+  | 'withdrawn';
 
 export interface ApplicationResponseDto {
   application_id: string;
   student_id: number;
   position_id: string;
-  // Optional: added by the backend so the UI can show names instead of raw UUIDs.
-  // Absent on older responses, so every reader must tolerate undefined.
   company_name?: string | null;
   position_name?: string | null;
   status: ApplicationStatus;
+  /** 'position_full' when the system closed it. */
+  closed_reason: string | null;
   interview_at: string | null;
-  interview_channel: InterviewChannel | null;
   interview_location: string | null;
-  interview_details: string | null;
-  interview_completed_at: string | null;
-  rejection_reason: string | null;
-  outcome_recorded_by: string | null;
-  outcome_recorded_at: string | null;
+  start_date: string | null;
+  end_date: string | null;
   applied_at: string;
   created_at: string;
   updated_at: string;
@@ -205,7 +202,7 @@ export interface InternshipResponseDto {
 }
 
 export interface MatchingResponseDto {
-  active_application: ApplicationResponseDto | null;
+  active_applications: ApplicationResponseDto[];
   internship: InternshipResponseDto | null;
   application_history: ApplicationResponseDto[];
 }
@@ -222,13 +219,9 @@ export interface StaffApplicationResponseDto extends ApplicationResponseDto {
   student_code: string | null;
   company_name: string | null;
   position_name: string | null;
-}
-
-export interface InterviewScheduleRequestDto {
-  interview_at: string;
-  interview_channel: InterviewChannel;
-  interview_location?: string | null;
-  interview_details?: string | null;
+  rejection_reason: string | null;
+  /** After an action: false when the student could not be e-mailed. */
+  email_sent: boolean | null;
 }
 
 export async function submitApplication(
@@ -240,61 +233,58 @@ export async function submitApplication(
   return response.data;
 }
 
+export async function declineApplication(applicationId: string): Promise<ApplicationResponseDto> {
+  const response = await api.post<ApplicationResponseDto>(
+    `/applications/${encodeURIComponent(applicationId)}/decline`
+  );
+  return response.data;
+}
+
 export async function getMyMatching(): Promise<MatchingResponseDto> {
   const response = await api.get<MatchingResponseDto>('/matching/me');
   return response.data;
 }
 
-export async function getStaffApplications(
-  page = 1,
-  pageSize = 100
-): Promise<StaffApplicationListResponseDto> {
-  const response = await api.get<StaffApplicationListResponseDto>(
-    '/staffs/applications',
-    { params: { page, page_size: pageSize } }
+/** Every application: the staff screen groups them by position, so no page may be missing. */
+export async function getStaffApplications(): Promise<StaffApplicationListResponseDto> {
+  const items: StaffApplicationResponseDto[] = [];
+  let page = 0;
+  let data: StaffApplicationListResponseDto;
+  do {
+    page += 1;
+    ({ data } = await api.get<StaffApplicationListResponseDto>('/staffs/applications', {
+      params: { page, page_size: 100 },
+    }));
+    items.push(...(data.items ?? []));
+  } while (data.items?.length && items.length < data.total);
+  return { ...data, items };
+}
+
+const staffAction = async (applicationId: string, action: string, body?: object) => {
+  const response = await api.post<StaffApplicationResponseDto>(
+    `/staffs/applications/${encodeURIComponent(applicationId)}/${action}`,
+    body
   );
   return response.data;
-}
+};
 
 export async function scheduleApplicationInterview(
   applicationId: string,
-  data: InterviewScheduleRequestDto
-): Promise<ApplicationResponseDto> {
-  const response = await api.patch<ApplicationResponseDto>(
+  data: { interview_at: string; interview_location: string }
+): Promise<StaffApplicationResponseDto> {
+  const response = await api.patch<StaffApplicationResponseDto>(
     `/staffs/applications/${encodeURIComponent(applicationId)}/interview`,
     data
   );
   return response.data;
 }
 
-export async function moveApplicationToWaitingResult(
-  applicationId: string
-): Promise<ApplicationResponseDto> {
-  const response = await api.patch<ApplicationResponseDto>(
-    `/staffs/applications/${encodeURIComponent(applicationId)}/waiting-result`
-  );
-  return response.data;
-}
+export const recordInterviewResult = (applicationId: string, passed: boolean) =>
+  staffAction(applicationId, 'interview-result', { passed });
 
-export async function acceptApplication(
-  applicationId: string
-): Promise<InternshipResponseDto> {
-  const response = await api.post<InternshipResponseDto>(
-    `/staffs/applications/${encodeURIComponent(applicationId)}/accept`
-  );
-  return response.data;
-}
+export const offerPlacement = (applicationId: string) => staffAction(applicationId, 'offer');
 
-export async function rejectApplication(
-  applicationId: string,
-  rejectionReason: string | null
-): Promise<ApplicationResponseDto> {
-  const response = await api.patch<ApplicationResponseDto>(
-    `/staffs/applications/${encodeURIComponent(applicationId)}/reject`,
-    { rejection_reason: rejectionReason }
-  );
-  return response.data;
-}
+export const recordNotChosen = (applicationId: string) => staffAction(applicationId, 'not-chosen');
 
 export function getApiErrorStatus(error: unknown): number | null {
   return axios.isAxiosError(error) ? error.response?.status ?? null : null;
@@ -436,6 +426,15 @@ export async function getMyPermissions(): Promise<string[] | null> {
   const response = await api.get<AuthMeResponseDto>('/auth/me');
   const permissions = response.data?.user?.permissions ?? response.data?.permissions;
   return Array.isArray(permissions) ? permissions : null;
+}
+
+/** A refusal the backend explains: `{ code, message }`, the message in Thai. */
+export function getApiRefusal(error: unknown): { code: string; message: string } | null {
+  if (!axios.isAxiosError(error)) return null;
+  const detail = (error.response?.data as { detail?: unknown } | undefined)?.detail;
+  if (!detail || typeof detail !== 'object') return null;
+  const { code, message } = detail as { code?: unknown; message?: unknown };
+  return typeof code === 'string' && typeof message === 'string' ? { code, message } : null;
 }
 
 /** Backend `detail` string for an error, when there is one. */

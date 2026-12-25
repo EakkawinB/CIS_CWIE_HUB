@@ -14,9 +14,8 @@ from app.schemas.position import (
     PositionUpdate,
     PositionResponse,
 )
-from app.models.internship import Internship
 from app.models.job_field import JobField
-from app.services.position_capacity import occupies_a_place, placed_count
+from app.services.position_capacity import places_taken
 from app.services.public_service import position_open_to, visible_company
 
 
@@ -40,12 +39,7 @@ def _positions_for(db: Session, current_user: dict):
 def _with_taken(db: Session, current_user: dict, positions: list[Position]) -> list[Position]:
     """Staff see how many places each position has used."""
     if normalize_role(current_user.get("role")) == "staff":
-        counts = dict(
-            db.query(Internship.position_id, placed_count())
-            .filter(occupies_a_place(), Internship.position_id.in_([p.position_id for p in positions]))
-            .group_by(Internship.position_id)
-            .all()
-        )
+        counts = places_taken(db, [p.position_id for p in positions])
         for position in positions:
             position.taken = counts.get(position.position_id, 0)
     return positions

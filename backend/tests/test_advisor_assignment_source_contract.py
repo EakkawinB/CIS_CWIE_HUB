@@ -65,7 +65,7 @@ class AdvisorAssignmentSourceContractTests(unittest.TestCase):
         source = (
             BACKEND_ROOT / "app/services/advisor_assignment_service.py"
         ).read_text(encoding="utf-8")
-        self.assertIn('StudentApplication.status == "accepted"', source)
+        self.assertIn('StudentApplication.status == "confirmed"', source)
         self.assertIn("Internship.student_id == student_id", source)
         self.assertIn("Student is not eligible for advisor assignment", source)
 
@@ -105,7 +105,7 @@ class AdvisorAssignmentSourceContractTests(unittest.TestCase):
             source,
         )
         self.assertIn('Internship.status == "placed"', source)
-        self.assertIn('StudentApplication.status == "accepted"', source)
+        self.assertIn('StudentApplication.status == "confirmed"', source)
 
     def test_duplicate_race_is_translated_to_conflict(self):
         source = (

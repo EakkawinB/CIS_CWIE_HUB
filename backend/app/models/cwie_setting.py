@@ -33,6 +33,10 @@ class CwieSetting(Base):
             name="ck_cwie_settings_max_earned_credits",
         ),
         CheckConstraint(
+            "max_concurrent_applications >= 1",
+            name="ck_cwie_settings_max_concurrent_applications",
+        ),
+        CheckConstraint(
             "registration_opens_at < registration_closes_at",
             name="ck_cwie_settings_registration_window",
         ),
@@ -60,6 +64,8 @@ class CwieSetting(Base):
     min_gpax = Column(Numeric(3, 2), nullable=True)
     min_earned_credits = Column(Integer, nullable=True)
     max_earned_credits = Column(Integer, nullable=True)
+    # Open applications a student may hold at once (R7); NULL means no limit.
+    max_concurrent_applications = Column(Integer, nullable=True)
     # NULL means registration is closed (R3).
     registration_opens_at = Column(DateTime(timezone=True), nullable=True)
     registration_closes_at = Column(DateTime(timezone=True), nullable=True)

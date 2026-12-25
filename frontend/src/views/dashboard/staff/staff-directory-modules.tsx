@@ -24,8 +24,8 @@ import type { StaffWorkspaceData } from './staff-types'
 const formatInternshipStatus = createEnumFormatter('internshipStatus')
 
 function statusTone(status: string) {
-  if (status === 'placed' || status === 'accepted') return 'success' as const
-  if (status === 'closed' || status === 'rejected') return 'destructive' as const
+  if (status === 'placed') return 'success' as const
+  if (status === 'closed') return 'destructive' as const
   return 'warning' as const
 }
 

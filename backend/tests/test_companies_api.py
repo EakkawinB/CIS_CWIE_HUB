@@ -247,11 +247,22 @@ class PositionWriteTests(CatalogueCase):
 
     def create(self, **body):
         return self.client.post(
-            "/positions", json={"company_id": str(self.company_id), "position_name": "Developer", **body}
+            "/positions",
+            json={"company_id": str(self.company_id), "position_name": "Developer", "capacity": 1, **body},
         )
 
     def patch(self, position_id, **body):
         return self.client.patch(f"/positions/{position_id}", json=body)
+
+    def test_the_number_of_places_is_required_and_cannot_be_emptied(self):
+        missing = self.client.post(
+            "/positions", json={"company_id": str(self.company_id), "position_name": "Developer"}
+        )
+        self.assertEqual(missing.status_code, 422, missing.text)
+        position_id = self.create().json()["position_id"]
+        for value in (None, 0):
+            with self.subTest(capacity=value):
+                self.assertEqual(self.patch(position_id, capacity=value).status_code, 422)
 
     def test_job_field_skills_and_closing_day_are_saved_and_returned(self):
         field_id = self.field()

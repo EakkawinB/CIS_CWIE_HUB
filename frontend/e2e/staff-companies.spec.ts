@@ -183,6 +183,16 @@ test('a position is sent with lines as a list and numbers as numbers', async ({ 
   ])
 })
 
+test('a position cannot be saved without its number of places', async ({ page }) => {
+  await open(page)
+  const sent = await writes(page)
+  await views(page).getByRole('tab', { name: 'ตำแหน่ง' }).click()
+  await row(page, UNDATED.position_name).getByRole('button', { name: 'แก้ไข' }).click()
+  await save(page)
+  await expect(dialog(page).getByLabel('จำนวนรับ')).toBeFocused()
+  expect(sent).toEqual([])
+})
+
 test('an end day before the start day is stopped before it is sent', async ({ page }) => {
   await open(page)
   const sent = await writes(page)

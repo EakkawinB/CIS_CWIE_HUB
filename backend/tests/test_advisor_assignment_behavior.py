@@ -86,7 +86,7 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
             position_name="Software Intern",
             company=self.company,
         )
-        self.application = SimpleNamespace(status="accepted")
+        self.application = SimpleNamespace(status="confirmed")
         self.internship = SimpleNamespace(
             internship_id=uuid4(),
             student=self.student,
@@ -224,7 +224,7 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
         db.commit.assert_not_called()
 
     def test_non_accepted_application_returns_409(self):
-        self.application.status = "waiting_result"
+        self.application.status = "placement_offered"
         db = self._creation_db()
         with self.assertRaises(HTTPException) as raised:
             self._create(db)

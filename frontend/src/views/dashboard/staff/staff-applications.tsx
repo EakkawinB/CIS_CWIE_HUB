@@ -1,0 +1,445 @@
+'use client'
+
+// docs/ui-guide.html page p-appstaff: one card per position, then the chosen applicant.
+import { Fragment, useId, useState, type FormEvent } from 'react'
+
+import { DashboardDialog, dashboardToast } from '@/components/dashboard/dashboard-primitives'
+import { useLanguage } from '@/lib/language-context'
+import {
+  offerPlacement,
+  recordInterviewResult,
+  recordNotChosen,
+  scheduleApplicationInterview,
+  type PositionResponseDto,
+  type StaffApplicationResponseDto,
+} from '@/src/services/api'
+
+import { ApplicationBadge } from '../application-badge'
+import { applicationBadge, OPEN_STATUSES, refusalText } from '../application-status'
+import { field, filled, outline, table } from './guide-styles'
+import { StaffEndpointError } from './staff-module-primitives'
+
+const TEXT = {
+  th: {
+    crumb: 'ที่ฝึกและพี่เลี้ยง /',
+    title: 'ใบสมัครและนัดสัมภาษณ์',
+    taken: (taken: number, capacity: number) => `รับแล้ว ${taken}/${capacity}`,
+    places: (n: number) => `รับ ${n} คน`,
+    applicants: (n: number) => `ผู้สมัคร ${n} คน`,
+    deadline: (day: string) => `ปิดรับสมัคร ${day}`,
+    applicant: 'ผู้สมัคร',
+    status: 'สถานะ',
+    takenNote: 'รับแล้วนับจากคนที่ได้รับเลือกแต่ยังไม่ยืนยัน รวมกับคนที่ยืนยันที่ฝึกแล้ว ระบบนับใหม่ทุกครั้ง',
+    chosen: 'ผู้สมัครที่เลือก',
+    interview: 'นัดสัมภาษณ์',
+    date: 'วันที่',
+    time: 'เวลา',
+    place: 'สถานที่หรือลิงก์ออนไลน์',
+    save: 'บันทึกและส่งอีเมล',
+    saveNote: 'บันทึกหรือแก้นัดแล้วระบบส่งอีเมลให้นักศึกษาทันที (แก้นัดส่งอีเมลเลื่อนนัด) บริษัทยังไม่มีบัญชีในขั้นนี้ เจ้าหน้าที่ลงให้',
+    incomplete: 'กรอกวันที่ เวลา และสถานที่ให้ครบ',
+    result: '1. ผลสัมภาษณ์',
+    notPassed: 'ไม่ผ่านสัมภาษณ์',
+    passed: 'ผ่านสัมภาษณ์',
+    choice: '2. ผลที่บริษัทเลือก (หลังผ่านสัมภาษณ์)',
+    notChosen: 'บริษัทไม่รับ',
+    offer: 'เสนอที่ฝึก',
+    choiceNote: 'เจ้าหน้าที่ลงตามที่บริษัทแจ้ง เสนอที่ฝึกได้ไม่เกินจำนวนที่รับ แต่ละขั้นส่งอีเมลให้นักศึกษา',
+    noCapacity: 'ตำแหน่งนี้ยังไม่ได้ระบุจำนวนรับ แก้ที่แท็บบริษัทก่อนจึงเสนอที่ฝึกได้',
+    confirmTitle: 'บันทึกผลสัมภาษณ์?',
+    confirmBody: 'ยังไม่มีนัดสัมภาษณ์ในระบบ ต้องการบันทึกผลเลยใช่ไหม',
+    confirm: 'บันทึกผล',
+    cancel: 'ยกเลิก',
+    close: 'ปิด',
+    saved: 'บันทึกแล้ว',
+    mailFailed: (name: string) => `บันทึกแล้ว แต่ส่งอีเมลแจ้ง ${name} ไม่สำเร็จ กรุณาแจ้งนักศึกษาโดยตรง`,
+    failed: 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่',
+    empty: 'ยังไม่มีใบสมัคร',
+  },
+  en: {
+    crumb: 'Placements /',
+    title: 'Application and interview',
+    taken: (taken: number, capacity: number) => `Taken ${taken}/${capacity}`,
+    places: (n: number) => `${n} places`,
+    applicants: (n: number) => `${n} applicants`,
+    deadline: (day: string) => `applications close ${day}`,
+    applicant: 'Applicant',
+    status: 'Status',
+    takenNote: 'Taken counts offers not yet confirmed plus confirmed placements, recounted every time',
+    chosen: 'Selected applicant',
+    interview: 'Interview',
+    date: 'Date',
+    time: 'Time',
+    place: 'Place or online link',
+    save: 'Save and email student',
+    saveNote: 'Saving or changing it emails the student at once (a change sends a reschedule email). Companies have no account yet, so staff enter it',
+    incomplete: 'Fill in the date, the time and the place',
+    result: '1. Interview result',
+    notPassed: 'Not passed',
+    passed: 'Passed',
+    choice: "2. The company's choice (after the interview)",
+    notChosen: 'Not chosen',
+    offer: 'Offer placement',
+    choiceNote: "Staff record what the company tells them. Offers can't exceed the places. Each step emails the student",
+    noCapacity: 'This position has no number of places. Set it in the companies tab before offering',
+    confirmTitle: 'Record the interview result?',
+    confirmBody: 'No interview is set in the system. Record the result anyway?',
+    confirm: 'Record result',
+    cancel: 'Cancel',
+    close: 'Close',
+    saved: 'Saved',
+    mailFailed: (name: string) => `Saved, but the e-mail to ${name} could not be sent. Please tell the student directly`,
+    failed: 'That did not work. Please try again',
+    empty: 'No applications yet',
+  },
+}
+
+type Text = (typeof TEXT)['th']
+type Act = (application: StaffApplicationResponseDto, run: () => Promise<StaffApplicationResponseDto>) => Promise<void>
+
+const nameOf = (application: StaffApplicationResponseDto) =>
+  application.student_name || application.student_code || String(application.student_id)
+
+// Thailand keeps one offset all year (R8), so the clock reads are plain arithmetic.
+const bangkok = (iso: string | null) => {
+  if (!iso) return ['', '']
+  const shifted = new Date(Date.parse(iso) + 7 * 3600_000).toISOString()
+  return [shifted.slice(0, 10), shifted.slice(11, 16)]
+}
+
+const readableDay = (day: string, language: 'th' | 'en') =>
+  day
+    ? new Intl.DateTimeFormat(language === 'th' ? 'th-TH-u-ca-buddhist' : 'en-GB', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${day.slice(0, 10)}T00:00:00Z`))
+    : ''
+
+export function StaffApplications({
+  applications,
+  positions,
+  error,
+  onReload,
+}: {
+  applications: StaffApplicationResponseDto[]
+  positions: PositionResponseDto[]
+  error?: string
+  onReload: () => Promise<void>
+}) {
+  const { language } = useLanguage()
+  const t = TEXT[language]
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const [mailFailed, setMailFailed] = useState<string[]>([])
+
+  const selected =
+    applications.find((item) => item.application_id === selectedId) ??
+    applications.find((item) => item.status === 'pending_review') ??
+    applications.find((item) => OPEN_STATUSES.includes(item.status))
+
+  const groups = new Map<string, StaffApplicationResponseDto[]>()
+  for (const item of applications) groups.set(item.position_id, [...(groups.get(item.position_id) ?? []), item])
+
+  const act: Act = async (application, run) => {
+    setSelectedId(application.application_id)
+    setBusy(true)
+    setProblem(null)
+    try {
+      const result = await run()
+      dashboardToast(t.saved)
+      if (result.email_sent === false) setMailFailed((names) => [...names, nameOf(application)])
+    } catch (failure) {
+      setProblem(refusalText(failure, language, t.failed))
+    }
+    // Also after a refusal: it usually means the lists on screen are old.
+    await onReload()
+    setBusy(false)
+  }
+
+  return (
+    <div id="staff-applications">
+      <p className="text-xs text-muted-foreground">{t.crumb}</p>
+      <h2 className="mb-3 text-[22px] font-bold text-foreground">{t.title}</h2>
+      {error ? (
+        <StaffEndpointError message={error} onRetry={() => void onReload()} />
+      ) : (
+        <div className="max-w-[860px] rounded-[14px] border border-border bg-card p-4">
+          {mailFailed.map((name, index) => (
+            <p key={index} role="alert" className="mb-3 rounded-lg bg-warning-bg px-3 py-2 text-sm text-warning">
+              {t.mailFailed(name)}
+            </p>
+          ))}
+          {problem ? (
+            <p role="alert" className="mb-3 rounded-lg bg-destructive-bg px-3 py-2 text-sm text-destructive">
+              {problem}
+            </p>
+          ) : null}
+          {applications.length === 0 ? <p className="text-sm text-muted-foreground">{t.empty}</p> : null}
+          {[...groups].map(([positionId, items]) => {
+            const position = positions.find((item) => item.position_id === positionId)
+            return (
+              <Fragment key={positionId}>
+                <PositionCard
+                  t={t}
+                  language={language}
+                  position={position}
+                  items={items}
+                  selectedId={selected?.application_id}
+                  onSelect={setSelectedId}
+                />
+                {selected && selected.position_id === positionId ? (
+                  <Applicant
+                    // A new appointment from the server starts the form again.
+                    key={`${selected.application_id}|${selected.interview_at}|${selected.interview_location}`}
+                    t={t}
+                    language={language}
+                    application={selected}
+                    position={position}
+                    busy={busy}
+                    act={act}
+                  />
+                ) : null}
+              </Fragment>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PositionCard({
+  t,
+  language,
+  position,
+  items,
+  selectedId,
+  onSelect,
+}: {
+  t: Text
+  language: 'th' | 'en'
+  position?: PositionResponseDto
+  items: StaffApplicationResponseDto[]
+  selectedId?: string
+  onSelect: (id: string) => void
+}) {
+  const headingId = useId()
+  const capacity = position?.capacity
+  const facts = [
+    capacity ? t.places(capacity) : null,
+    t.applicants(items.length),
+    position?.application_deadline ? t.deadline(readableDay(position.application_deadline, language)) : null,
+  ].filter(Boolean)
+
+  return (
+    <section aria-labelledby={headingId} className="mb-3.5 rounded-[14px] border border-border bg-muted p-3">
+      <div className="flex flex-wrap items-center justify-between gap-1.5">
+        <h3 id={headingId} className="text-sm font-semibold text-foreground">
+          {items[0].position_name} · {items[0].company_name}
+        </h3>
+        {capacity ? <ApplicationBadge tone="info" label={t.taken(position.taken ?? 0, capacity)} /> : null}
+      </div>
+      <p className="mt-1 mb-2 text-xs text-muted-foreground">{facts.join(' · ')}</p>
+      <div className="overflow-x-auto rounded-lg bg-card">
+        <table className={table}>
+          <thead>
+            <tr>
+              <th scope="col">{t.applicant}</th>
+              <th scope="col">{t.status}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.application_id}>
+                <td>
+                  <button
+                    type="button"
+                    aria-pressed={item.application_id === selectedId}
+                    onClick={() => onSelect(item.application_id)}
+                    className="min-h-6 rounded text-left underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring aria-pressed:font-semibold aria-pressed:text-primary-text pointer-coarse:min-h-11"
+                  >
+                    {nameOf(item)}
+                  </button>
+                </td>
+                <td>
+                  <ApplicationBadge {...applicationBadge(item, language, 'staff')} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {capacity ? <p className="mt-1.5 text-xs text-muted-foreground">{t.takenNote}</p> : null}
+    </section>
+  )
+}
+
+function Applicant({
+  t,
+  language,
+  application,
+  position,
+  busy,
+  act,
+}: {
+  t: Text
+  language: 'th' | 'en'
+  application: StaffApplicationResponseDto
+  position?: PositionResponseDto
+  busy: boolean
+  act: Act
+}) {
+  const id = application.application_id
+  const [savedDay, savedTime] = bangkok(application.interview_at)
+  const [day, setDay] = useState(savedDay)
+  const [time, setTime] = useState(savedTime)
+  const [place, setPlace] = useState(application.interview_location ?? '')
+  const [incomplete, setIncomplete] = useState(false)
+  // The result waiting for the second click, when no interview was ever set.
+  const [unbooked, setUnbooked] = useState<boolean | null>(null)
+
+  const waiting = application.status === 'pending_review'
+  const passed = application.status === 'interview_passed'
+  const noCapacity = position !== undefined && !position.capacity
+  const full = Boolean(position?.capacity) && (position?.taken ?? 0) >= (position?.capacity ?? 0)
+
+  const save = (event: FormEvent) => {
+    event.preventDefault()
+    if (!day || !time || !place.trim()) return setIncomplete(true)
+    void act(application, () =>
+      scheduleApplicationInterview(id, {
+        interview_at: `${day}T${time}:00+07:00`,
+        interview_location: place.trim(),
+      })
+    )
+  }
+  const record = (result: boolean) => void act(application, () => recordInterviewResult(id, result))
+  const decide = (result: boolean) => (application.interview_at ? record(result) : setUnbooked(result))
+
+  const input = (name: string, label: string, type: string, value: string, change: (next: string) => void) => (
+    <div>
+      <label htmlFor={`${id}-${name}`} className="mt-3 block text-sm font-medium">
+        {label}
+      </label>
+      <input
+        id={`${id}-${name}`}
+        type={type}
+        value={value}
+        maxLength={type === 'text' ? 500 : undefined}
+        disabled={!waiting}
+        onChange={(event) => {
+          change(event.target.value)
+          setIncomplete(false)
+        }}
+        className={field}
+      />
+    </div>
+  )
+  const heading = 'mb-1.5 text-sm font-semibold'
+
+  return (
+    <section aria-label={`${t.chosen} ${nameOf(application)}`} className="mb-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-semibold text-foreground">
+            {nameOf(application)} · {application.student_code}
+          </p>
+          <p className="text-[13px] text-muted-foreground">
+            {application.position_name} · {application.company_name}
+          </p>
+        </div>
+        <ApplicationBadge {...applicationBadge(application, language, 'staff')} icon />
+      </div>
+
+      <form onSubmit={save} noValidate>
+        <p className={`mt-3.5 ${heading}`}>{t.interview}</p>
+        <div className="grid gap-x-2 sm:grid-cols-2">
+          <div>
+            {input('day', t.date, 'date', day, setDay)}
+            <p className="mt-1 text-[13px] text-muted-foreground">{readableDay(day, language)}</p>
+          </div>
+          {input('time', t.time, 'time', time, setTime)}
+        </div>
+        {input('place', t.place, 'text', place, setPlace)}
+        {incomplete ? (
+          <p role="alert" className="mt-2 text-[13px] text-destructive">
+            {t.incomplete}
+          </p>
+        ) : null}
+        <div className="mt-3 flex justify-end">
+          <button type="submit" disabled={!waiting || busy} className={filled}>
+            {t.save}
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">{t.saveNote}</p>
+      </form>
+
+      <hr className="my-4 border-border" />
+      <p className={heading}>{t.result}</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" disabled={!waiting || busy} onClick={() => decide(false)} className={outline}>
+          {t.notPassed}
+        </button>
+        <button type="button" disabled={!waiting || busy} onClick={() => decide(true)} className={filled}>
+          {t.passed}
+        </button>
+      </div>
+      <p className={`mt-3.5 ${heading}`}>{t.choice}</p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={!passed || busy}
+          onClick={() => void act(application, () => recordNotChosen(id))}
+          className={outline}
+        >
+          {t.notChosen}
+        </button>
+        <button
+          type="button"
+          disabled={!passed || busy || full || noCapacity}
+          onClick={() => void act(application, () => offerPlacement(id))}
+          className={filled}
+        >
+          {t.offer}
+        </button>
+      </div>
+      {passed && noCapacity ? <p className="mt-2 text-[13px] text-warning">{t.noCapacity}</p> : null}
+      <p className="mt-2 text-xs text-muted-foreground">{t.choiceNote}</p>
+
+      <DashboardDialog
+        open={unbooked !== null}
+        onOpenChange={(open) => {
+          if (!open) setUnbooked(null)
+        }}
+        title={t.confirmTitle}
+        description={t.confirmBody}
+        closeLabel={t.close}
+        footer={
+          <>
+            <button type="button" onClick={() => setUnbooked(null)} className={outline}>
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const result = unbooked === true
+                setUnbooked(null)
+                record(result)
+              }}
+              className={filled}
+            >
+              {t.confirm}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {nameOf(application)} · {unbooked ? t.passed : t.notPassed}
+        </p>
+      </DashboardDialog>
+    </section>
+  )
+}

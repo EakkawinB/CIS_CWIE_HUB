@@ -12,6 +12,9 @@ it needs its own approval, together with the code that uses the new statuses.
   interview_rejected.
 * ``closed_reason`` says the system closed an application (position_full).
 * A student may hold several open applications, but one per position.
+* ``start_date`` / ``end_date``: one student's dates, copied from the position
+  when the place is offered.
+* ``cwie_settings.max_concurrent_applications``: NULL means no limit.
 * The interview columns R7 does not use are dropped. The upgrade stops if any of
   them holds a value.
 
@@ -36,6 +39,9 @@ depends_on: Union[str, Sequence[str], None] = None
 TABLE = "student_applications"
 STATUS_CHECK = "ck_student_applications_status"
 CLOSED_REASON_CHECK = "ck_student_applications_closed_reason"
+DATES_CHECK = "ck_student_applications_date_range"
+SETTINGS = "cwie_settings"
+LIMIT_CHECK = "ck_cwie_settings_max_concurrent_applications"
 OLD_INDEX = "uq_student_applications_one_active_per_student"
 NEW_INDEX = "uq_student_applications_one_open_per_position"
 
@@ -75,6 +81,12 @@ def upgrade() -> None:
     op.add_column(TABLE, sa.Column("closed_reason", sa.String(length=30), nullable=True))
     op.create_check_constraint(CLOSED_REASON_CHECK, TABLE, "closed_reason IN ('position_full')")
 
+    op.add_column(TABLE, sa.Column("start_date", sa.Date(), nullable=True))
+    op.add_column(TABLE, sa.Column("end_date", sa.Date(), nullable=True))
+    op.create_check_constraint(DATES_CHECK, TABLE, "end_date >= start_date")
+    op.add_column(SETTINGS, sa.Column("max_concurrent_applications", sa.Integer(), nullable=True))
+    op.create_check_constraint(LIMIT_CHECK, SETTINGS, "max_concurrent_applications >= 1")
+
     op.create_index(
         NEW_INDEX,
         TABLE,
@@ -103,6 +115,11 @@ def downgrade() -> None:
     op.add_column(TABLE, sa.Column("interview_completed_at", sa.DateTime(timezone=True), nullable=True))
 
     op.drop_index(NEW_INDEX, table_name=TABLE)
+    op.drop_constraint(LIMIT_CHECK, SETTINGS, type_="check")
+    op.drop_column(SETTINGS, "max_concurrent_applications")
+    op.drop_constraint(DATES_CHECK, TABLE, type_="check")
+    op.drop_column(TABLE, "end_date")
+    op.drop_column(TABLE, "start_date")
     op.drop_constraint(CLOSED_REASON_CHECK, TABLE, type_="check")
     op.drop_column(TABLE, "closed_reason")
 

@@ -16,7 +16,7 @@ class PositionCreate(BaseModel):
     requirements: list[str] | None = None
     salary: Decimal | None = Field(default=None, ge=0)
     project_topic: str | None = None
-    capacity: int | None = Field(default=None, ge=1)
+    capacity: int = Field(ge=1)
     start_date: date | None = None
     end_date: date | None = None
     status: PositionStatus = "open"
@@ -40,7 +40,7 @@ class PositionUpdate(BaseModel):
     required_skills: str | None = None
     application_deadline: date | None = None
 
-    @field_validator("company_id", "position_name", "status", mode="before")
+    @field_validator("company_id", "position_name", "status", "capacity", mode="before")
     @classmethod
     def not_null(cls, value):
         if value is None:

@@ -1,6 +1,7 @@
 from sqlalchemy import (
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -17,24 +18,39 @@ from sqlalchemy.orm import relationship
 from app.database import Base
 
 
-ACTIVE_APPLICATION_STATUSES = (
-    "applied",
-    "interview_scheduled",
-    "waiting_result",
+# R7: the statuses that still hold one of the student's open applications.
+OPEN_APPLICATION_STATUSES = (
+    "pending_review",
+    "interview_passed",
+    "placement_offered",
 )
-APPLICATION_STATUSES = ACTIVE_APPLICATION_STATUSES + (
-    "accepted",
-    "rejected",
+APPLICATION_STATUSES = OPEN_APPLICATION_STATUSES + (
+    "interview_rejected",
+    "placement_rejected",
+    "confirmed",
+    "declined",
+    "withdrawn",
 )
+
+
+def _one_of(values: tuple[str, ...]) -> str:
+    return ", ".join(f"'{value}'" for value in values)
 
 
 class StudentApplication(Base):
     __tablename__ = "student_applications"
     __table_args__ = (
         CheckConstraint(
-            "status IN ('applied', 'interview_scheduled', "
-            "'waiting_result', 'accepted', 'rejected')",
+            f"status IN ({_one_of(APPLICATION_STATUSES)})",
             name="ck_student_applications_status",
+        ),
+        CheckConstraint(
+            "closed_reason IN ('position_full')",
+            name="ck_student_applications_closed_reason",
+        ),
+        CheckConstraint(
+            "end_date >= start_date",
+            name="ck_student_applications_date_range",
         ),
         CheckConstraint(
             "outcome_recorded_by_role IN ('advisor', 'staff')",
@@ -47,12 +63,13 @@ class StudentApplication(Base):
             name="uq_student_applications_identity",
         ),
         Index(
-            "uq_student_applications_one_active_per_student",
+            "uq_student_applications_one_open_per_position",
             "student_id",
+            "position_id",
             unique=True,
-            postgresql_where=text(
-                "status IN ('applied', 'interview_scheduled', 'waiting_result')"
-            ),
+            postgresql_where=text(f"status IN ({_one_of(OPEN_APPLICATION_STATUSES)})"),
+            # Tests run on SQLite, which would otherwise make the pair unique outright.
+            sqlite_where=text(f"status IN ({_one_of(OPEN_APPLICATION_STATUSES)})"),
         ),
         Index("ix_student_applications_student_id", "student_id"),
         Index("ix_student_applications_position_id", "position_id"),
@@ -77,15 +94,17 @@ class StudentApplication(Base):
     status = Column(
         String(30),
         nullable=False,
-        default="applied",
-        server_default="applied",
+        default="pending_review",
+        server_default="pending_review",
     )
+    # Set when the system, not a person, closed the application.
+    closed_reason = Column(String(30), nullable=True)
 
     interview_at = Column(DateTime(timezone=True), nullable=True)
-    interview_channel = Column(String(20), nullable=True)
     interview_location = Column(String, nullable=True)
-    interview_details = Column(Text, nullable=True)
-    interview_completed_at = Column(DateTime(timezone=True), nullable=True)
+    # This student's dates, copied from the position when the place is offered.
+    start_date = Column(Date, nullable=True)
+    end_date = Column(Date, nullable=True)
 
     rejection_reason = Column(Text, nullable=True)
     outcome_recorded_by = Column(

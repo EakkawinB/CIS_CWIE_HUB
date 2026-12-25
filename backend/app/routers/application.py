@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, status
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_role
@@ -8,7 +10,13 @@ from app.schemas.application import (
     ApplicationResponse,
     MatchingResponse,
 )
-from app.services.application_service import create_application, get_my_matching
+from app.services.application_service import (
+    create_application,
+    decline_application,
+    get_my_matching,
+    withdraw_application,
+)
+from app.services.audit_service import record_audit
 
 
 router = APIRouter(tags=["Applications"])
@@ -33,3 +41,37 @@ def get_matching_status(
     current_user: dict = Depends(require_role("student")),
 ):
     return get_my_matching(db, current_user)
+
+
+def _own_action(action, name: str, db: Session, current_user: dict, http_request: Request, application_id: UUID):
+    result = action(db, current_user, application_id)
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        name,
+        target_type="student_application",
+        target_id=application_id,
+        details={"status": result.status},
+    )
+    return result
+
+
+@router.post("/applications/{application_id}/withdraw", response_model=ApplicationResponse)
+def withdraw(
+    application_id: UUID,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_role("student")),
+):
+    return _own_action(withdraw_application, "application.withdraw", db, current_user, http_request, application_id)
+
+
+@router.post("/applications/{application_id}/decline", response_model=ApplicationResponse)
+def decline(
+    application_id: UUID,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_role("student")),
+):
+    return _own_action(decline_application, "application.decline", db, current_user, http_request, application_id)
