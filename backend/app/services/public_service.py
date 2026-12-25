@@ -32,7 +32,12 @@ DEFAULT_OTP_POLICY = OtpPolicy(
 )
 
 
-def _visible_company():
+def position_open_to(student_row_id: int):
+    """A position proposed by a student is that student's alone (R12)."""
+    return or_(Position.proposed_by_student_id.is_(None), Position.proposed_by_student_id == student_row_id)
+
+
+def visible_company():
     return (Company.is_active.is_(True), Company.status == "active")
 
 
@@ -48,7 +53,7 @@ def _positions(db: Session, today: date) -> list[PublicPosition]:
         .join(Company, Position.company_id == Company.company_id)
         .outerjoin(placed, placed.c.position_id == Position.position_id)
         .filter(
-            *_visible_company(),
+            *visible_company(),
             Position.status == "open",
             Position.proposed_by_student_id.is_(None),
             or_(
@@ -87,7 +92,7 @@ def _https_only(url: str | None) -> str | None:
 def _companies(db: Session) -> list[PublicCompany]:
     rows = (
         db.query(Company)
-        .filter(*_visible_company(), Company.show_on_landing.is_(True))
+        .filter(*visible_company(), Company.show_on_landing.is_(True))
         .order_by(Company.company_name)
         .all()
     )

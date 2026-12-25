@@ -7,12 +7,14 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.core.academic_year import current_academic_year
 from app.models.advisor_assignment import AdvisorStudentAssignment
+from app.models.company import Company
 from app.models.application import ACTIVE_APPLICATION_STATUSES, StudentApplication
 from app.models.internship import Internship
 from app.models.position import Position
 from app.models.staff import Staff
 from app.models.student import Student
 from app.services.position_capacity import occupies_a_place, placed_count
+from app.services.public_service import position_open_to, visible_company
 from app.core.identity import (
     get_advisor_for_user as resolve_advisor_for_user,
     get_staff_for_user as resolve_staff_for_user,
@@ -125,8 +127,13 @@ def create_application(
     student = _get_student_for_user(db, current_user)
     db.query(Student).filter(Student.id == student.id).with_for_update().one()
 
-    position = db.query(Position).filter(
-        Position.position_id == data.position_id
+    # A position the student is not shown cannot be applied to by its ID either.
+    position = db.query(Position).join(
+        Company, Position.company_id == Company.company_id
+    ).filter(
+        Position.position_id == data.position_id,
+        *visible_company(),
+        position_open_to(student.id),
     ).first()
     if position is None:
         raise HTTPException(status_code=404, detail="Position not found")

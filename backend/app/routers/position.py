@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.core.dependencies import require_role
+from app.core.identity import get_student_for_user
+from app.core.rbac import normalize_role
 from app.models.company import Company
 from app.models.position import Position
 from app.schemas.position import (
@@ -12,12 +14,24 @@ from app.schemas.position import (
     PositionUpdate,
     PositionResponse,
 )
+from app.services.public_service import position_open_to, visible_company
 
 
 router = APIRouter(
     prefix="/positions",
     tags=["Positions"],
 )
+
+
+def _positions_for(db: Session, current_user: dict):
+    """A student sees what they may apply to; other roles are unfiltered."""
+    query = db.query(Position)
+    if normalize_role(current_user.get("role")) == "student":
+        student = get_student_for_user(db, current_user)
+        query = query.join(Company, Position.company_id == Company.company_id).filter(
+            *visible_company(), position_open_to(student.id)
+        )
+    return query
 
 
 # =========================================================
@@ -34,7 +48,7 @@ def get_positions(
         require_role("student", "advisor", "mentor", "staff")
     ),
 ):
-    return db.query(Position).all()
+    return _positions_for(db, current_user).all()
 
 
 @router.get(
@@ -49,7 +63,7 @@ def get_position(
     ),
 ):
     position = (
-        db.query(Position)
+        _positions_for(db, current_user)
         .filter(Position.position_id == position_id)
         .first()
     )

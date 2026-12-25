@@ -2,11 +2,13 @@ from uuid import UUID, uuid4
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query 
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import and_, or_
 
 from app.models.position import Position
 from app.database import get_db
 from app.core.dependencies import require_role
+from app.core.identity import get_student_for_user
+from app.core.rbac import normalize_role
 from app.models.company import Company
 from app.schemas.company import (
     CompanyResponse,
@@ -14,12 +16,22 @@ from app.schemas.company import (
     CompanyUpdate,
     CompanyBrowseResponse,
 )
+from app.schemas.position import PositionResponse
+from app.services.public_service import position_open_to, visible_company
 
 
 router = APIRouter(
     prefix="/companies",
     tags=["Companies"]
 )
+
+
+def _companies_for(db: Session, current_user: dict):
+    """A student sees only companies in business; other roles are unfiltered."""
+    query = db.query(Company)
+    if normalize_role(current_user.get("role")) == "student":
+        query = query.filter(*visible_company())
+    return query
 
 
 # =========================================================
@@ -36,8 +48,7 @@ def get_companies(
         require_role("student", "advisor", "mentor", "staff")
     ),
 ):
-    companies = db.query(Company).all()
-    return companies
+    return _companies_for(db, current_user).all()
 
 
 # =========================================================
@@ -80,16 +91,18 @@ def browse_companies(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_role("student")),
 ):
-    query = db.query(Company).filter(
-        Company.is_active == True
-    )
+    student = get_student_for_user(db, current_user)
+    query = _companies_for(db, current_user)
 
     # ค้นหาจากชื่อบริษัทหรือตำแหน่งงาน
     if search:
 
         query = (
             query
-            .outerjoin(Position, Position.company_id == Company.company_id)
+            .outerjoin(
+                Position,
+                and_(Position.company_id == Company.company_id, position_open_to(student.id)),
+            )
             .filter(
                 or_(
                     Company.company_name.ilike(f"%{search}%"),
@@ -105,40 +118,19 @@ def browse_companies(
             Company.province.ilike(f"%{province}%")
         )
 
-    companies = query.all()
-
-    # ถ้าไม่ได้เลือก status คืนทั้ง open และ closed ตามปกติ
-    if position_status is None:
-        return companies
-
-    # ถ้าเลือก status ให้กรอง positions ใน response
     result = []
-
-    for company in companies:
-        filtered_positions = [
-            position
+    for company in query.all():
+        positions = [
+            PositionResponse.model_validate(position)
             for position in company.positions
-            if position.status == position_status
+            if position.proposed_by_student_id in (None, student.id)
+            and (position_status is None or position.status == position_status)
         ]
-
-        if not filtered_positions:
-            continue
-   
-
-        result.append({
-            "company_id": company.company_id,
-            "company_name": company.company_name,
-            "industry": company.industry,
-            "description": company.description,
-            "logo_url": company.logo_url,
-            "email": company.email,
-            "phone": company.phone,
-            "address": company.address,
-            "province": company.province,
-            "website": company.website,
-            "positions": filtered_positions,
-        })
-
+        # A status filter drops companies with nothing left to show.
+        if positions or position_status is None:
+            result.append(
+                CompanyBrowseResponse.model_validate(company).model_copy(update={"positions": positions})
+            )
     return result
 
 
@@ -158,7 +150,7 @@ def get_company(
     ),
 ):
     company = (
-        db.query(Company)
+        _companies_for(db, current_user)
         .filter(Company.company_id == company_id)
         .first()
     )
