@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from app.config import settings
+from app.core.body_limit import MaxBodySizeMiddleware
+from app.core.cors import allowed_origins
 from app.core.redis import connect_redis, disconnect_redis
 
 from app import models
@@ -61,18 +63,12 @@ app = FastAPI(
 )
 
 
-cors_origins = [
-    "http://localhost:3000",
-    "http://localhost:3001",
-    "http://127.0.0.1:3000",
-    "http://127.0.0.1:3001",
-]
-if settings.FRONTEND_URL and settings.FRONTEND_URL not in cors_origins:
-    cors_origins.append(settings.FRONTEND_URL)
+# Added before CORS so that CORS wraps it and the 413 still carries its headers.
+app.add_middleware(MaxBodySizeMiddleware, max_bytes=settings.MAX_REQUEST_BODY_MB * 1024 * 1024)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=cors_origins,
+    allow_origins=allowed_origins(settings),
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allow_headers=["*"],
@@ -140,7 +136,9 @@ app.include_router(application.router)
 app.include_router(staff_application.router)
 app.include_router(document.router)
 app.include_router(advisor_assignment.router)
-app.include_router(registration.router)
+# The old public upload is off (module 3 replaced it): not mounted, so nothing reads its form.
+if settings.PUBLIC_REGISTRATION_ENABLED:
+    app.include_router(registration.router)
 app.include_router(staff_registration.router)
 app.include_router(student_registration.router)
 app.include_router(registration_review.router)

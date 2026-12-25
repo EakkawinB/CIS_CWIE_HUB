@@ -216,6 +216,19 @@ class DecisionTests(ReviewBase):
         self.mail.send_registration_decision.assert_awaited_once_with(
             "s1@email.kmutnb.ac.th", "ภูมิ ใจดี", approved=False, reason="transcript ไม่ชัด")
 
+    def test_a_rejection_of_a_rostered_id_goes_to_the_address_on_file(self):
+        rid = self.request(student_code="6704062600001", first_name="ภูมิ", last_name="ใจดี",
+                           email="thief@email.kmutnb.ac.th")
+        self.assertEqual(self.reject("ข้อมูลไม่ตรง", rid).status_code, 200)
+        self.mail.send_registration_decision.assert_awaited_once_with(
+            "s1@email.kmutnb.ac.th", "ภูมิ ใจดี", approved=False, reason="ข้อมูลไม่ตรง")
+
+    def test_a_rejection_of_an_id_on_no_roster_goes_to_the_typed_address(self):
+        rid = self.request()
+        self.assertEqual(self.reject("ข้อมูลไม่ตรง", rid).status_code, 200)
+        self.mail.send_registration_decision.assert_awaited_once_with(
+            "new@email.kmutnb.ac.th", "ใหม่ มาก", approved=False, reason="ข้อมูลไม่ตรง")
+
     def test_a_reason_is_required_and_capped(self):
         for reason in ("", "   ", "x" * 501):
             with self.subTest(reason=len(reason)):

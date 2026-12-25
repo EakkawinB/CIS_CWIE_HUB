@@ -44,7 +44,7 @@ class OtpLockoutScopeTests(unittest.TestCase):
         return locked
 
     def _issue(self, otp="123456"):
-        _run(self.redis.setex(otp_service._key(EMAIL, "student"), 180, otp))
+        _run(self.redis.setex(otp_service._key(EMAIL, "student"), 180, otp_service.hash_otp(otp)))
 
     def test_attacker_ip_is_locked_but_owner_ip_is_not(self):
         self.assertTrue(self._wrong("203.0.113.9", 5))

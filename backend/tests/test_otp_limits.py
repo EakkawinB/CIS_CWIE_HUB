@@ -4,7 +4,7 @@ told how many requests / tries are left, and when to warn.
 """
 import asyncio
 import unittest
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -109,7 +109,7 @@ class RouterBase(unittest.TestCase):
         self.app.include_router(auth_router.router)
 
         def override_get_db():
-            yield None
+            yield MagicMock()
 
         self.app.dependency_overrides[get_db] = override_get_db
         self.client = TestClient(self.app)

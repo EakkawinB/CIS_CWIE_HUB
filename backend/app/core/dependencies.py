@@ -13,6 +13,7 @@ from app.core.rbac import normalize_role, role_has_permission
 from app.core.security import verify_token
 from app.database import get_db
 from app.models.user import User
+from app.models.user_session import UserSession
 from app.services import role_service, session_service
 
 # Make security optional - don't require auth header
@@ -20,13 +21,20 @@ security = HTTPBearer(auto_error=False)
 
 
 def _require_active_account(db: Session, payload: Dict[str, Any]) -> None:
-    """Reject tokens whose account is missing or suspended (checked in DB)."""
+    """Reject tokens whose account is missing or suspended (checked in DB).
+
+    A session belongs to the account it was issued to: it is found through
+    the session row, and ends if that account no longer has the token's
+    address. Only a legacy token, with no session, is matched by address.
+    """
     email = str(payload.get("email") or "").strip().lower()
-    user = (
-        db.query(User).filter(func.lower(User.email) == email).first()
-        if email
-        else None
-    )
+    query = db.query(User).filter(func.lower(User.email) == email)
+    jti = payload.get("jti")
+    if jti:
+        query = query.join(UserSession, UserSession.user_id == User.user_id).filter(
+            UserSession.token_id == jti
+        )
+    user = query.first() if email else None
     if user is None or not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

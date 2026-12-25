@@ -88,6 +88,10 @@ class Settings(BaseSettings):
 
     FRONTEND_URL: str | None = None
 
+    # Largest request body of any route. 26 MB leaves room for the 25 MB exam
+    # documents (R12); raise it if Admin raises the upload limit past that.
+    MAX_REQUEST_BODY_MB: int = Field(default=26, ge=1, le=1100)
+
     # POST /registrations takes an upload from anyone. It stays off until the
     # signed-in registration form of module 3 replaces it.
     PUBLIC_REGISTRATION_ENABLED: bool = False

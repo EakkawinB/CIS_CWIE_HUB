@@ -220,9 +220,7 @@ async def record_failed_attempt(
         raise RedisUnavailableError(str(exc)) from exc
 
 
-async def create_otp(
-    email: str, role: str, db: Session, background: BackgroundTasks | None = None
-) -> str:
+async def create_otp(email: str, role: str, db: Session) -> str:
     """
     สร้าง OTP
     - เก็บใน Redis (primary) TTL 3 นาที
@@ -237,7 +235,7 @@ async def create_otp(
 
     # เก็บใน Redis (ไม่แตะ fail counter — ดู docstring)
     try:
-        await redis.setex(_key(email, role), OTP_TTL, otp)
+        await redis.setex(_key(email, role), OTP_TTL, hash_otp(otp))
     except (RedisError, OSError) as exc:
         raise RedisUnavailableError(str(exc)) from exc
 
@@ -256,12 +254,6 @@ async def create_otp(
     )
     db.add(record)
     db.commit()
-
-    if background is not None:
-        # Send after the answer has gone out, so a slow or failed send looks
-        # the same to the caller as an address with no account.
-        background.add_task(deliver_otp, email, role, otp)
-        return otp
 
     if not await deliver_otp(email, role, otp):
         raise EmailDeliveryError(
@@ -284,14 +276,18 @@ async def deliver_otp(email: str, role: str, otp: str) -> bool:
         logger.error("OTP e-mail was not delivered to %s; the code is withdrawn", email)
         try:
             redis = await _redis_or_raise()
-            await redis.eval(_VERIFY_SCRIPT, 1, _key(email, role), otp)
+            await redis.eval(_VERIFY_SCRIPT, 1, _key(email, role), hash_otp(otp))
         except (RedisUnavailableError, RedisError, OSError):
             logger.warning("Undelivered OTP for %s could not be withdrawn", email)
     return sent
 
 
 async def verify_otp(
-    email: str, role: str, otp: str, client_ip: str | None = None
+    email: str,
+    role: str,
+    otp: str,
+    client_ip: str | None = None,
+    background: BackgroundTasks | None = None,
 ) -> bool:
     """
     ตรวจสอบ OTP จาก Redis
@@ -309,7 +305,7 @@ async def verify_otp(
             raise OTPLockedError(lock_ttl)
 
         matched = await redis.eval(
-            _VERIFY_SCRIPT, 1, _key(email, role), otp
+            _VERIFY_SCRIPT, 1, _key(email, role), hash_otp(otp)
         )
         if matched:
             scope = _scope(email, client_ip)
@@ -323,7 +319,12 @@ async def verify_otp(
             # R18: the lockout also cancels the code, so it cannot be used
             # once the lock has ended.
             await redis.delete(_key(email, role))
-            await _send_lockout_notice_once(redis, email, role)
+            if background is not None:
+                # Only a real account gets this mail, so sending it before
+                # the answer would tell the caller the address exists.
+                background.add_task(_send_lockout_notice_once, redis, email, role)
+            else:
+                await _send_lockout_notice_once(redis, email, role)
     except OTPLockedError:
         raise
     except (RedisError, OSError) as exc:

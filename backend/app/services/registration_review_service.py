@@ -276,10 +276,12 @@ async def decide(
         raise _refuse(status.HTTP_409_CONFLICT, "already_decided", "คำขอนี้ถูกตัดสินไปแล้ว")
 
     audit = {}
-    recipient = request.email
     try:
+        # A student already on the roster hears the result at the address on file,
+        # approved or not: the typed one proves nothing about who sent the form.
+        roster = _roster_row(db, request, lock=approved)
+        recipient = _login_email(db, roster, request.email)
         if approved:
-            roster = _roster_row(db, request, lock=True)
             warnings, blocked, account = _assess(db, request, roster)
             if blocked:
                 db.rollback()
@@ -289,7 +291,6 @@ async def decide(
                 raise _refuse(
                     status.HTTP_409_CONFLICT, "needs_confirm", "ข้อมูลไม่ตรงกับรายชื่อ กรุณายืนยันอีกครั้ง"
                 )
-            recipient = _login_email(db, roster, request.email)
             audit = {"warnings": warnings, "changes": _write_student(db, request, roster, account, recipient)}
 
         request.status = "approved" if approved else "rejected"

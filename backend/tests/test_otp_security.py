@@ -12,7 +12,7 @@ import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -131,7 +131,7 @@ class OtpAuditTests(unittest.TestCase):
     def test_successful_verify_resets_failure_counter(self):
         _run(
             self.fake_redis.setex(
-                "otp:student:a@example.com", 180, "123456"
+                "otp:student:a@example.com", 180, otp_service.hash_otp("123456")
             )
         )
         _run(otp_service.record_failed_attempt("a@example.com"))
@@ -265,7 +265,7 @@ class OtpLockoutTests(unittest.TestCase):
     def test_atomic_verify_is_single_use_under_concurrency(self):
         _run(
             self.fake_redis.setex(
-                "otp:student:a@example.com", 180, "123456"
+                "otp:student:a@example.com", 180, otp_service.hash_otp("123456")
             )
         )
 
@@ -287,7 +287,7 @@ class OtpLockoutTests(unittest.TestCase):
     def test_wrong_code_does_not_consume_the_otp(self):
         _run(
             self.fake_redis.setex(
-                "otp:student:a@example.com", 180, "123456"
+                "otp:student:a@example.com", 180, otp_service.hash_otp("123456")
             )
         )
 
@@ -313,7 +313,7 @@ class AuthEnumerationTests(unittest.TestCase):
         self.app.include_router(auth_router.router)
 
         def override_get_db():
-            yield None
+            yield MagicMock()
 
         self.app.dependency_overrides[get_db] = override_get_db
         self.client = TestClient(self.app)

@@ -1,3 +1,4 @@
+import logging
 from datetime import timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
@@ -19,6 +20,7 @@ from app.models.user import User
 from app.schemas.auth import OTPRequest, OTPVerify, SwitchRoleRequest
 
 from app.services.otp_service import (
+    EmailDeliveryError,
     OTPLockedError,
     create_otp,
     get_attempts_remaining,
@@ -46,6 +48,9 @@ from app.core.rbac import (
     normalize_role,
     permissions_for_role,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 router = APIRouter(
@@ -325,6 +330,24 @@ def _otp_identity(email: str, db: Session) -> Optional[tuple[str, str]]:
     return result
 
 
+async def _issue_code(email: str, bind) -> None:
+    """Send a code if this address may sign in, after the answer has gone out.
+
+    Looking the account up first would make the answer slower for a real
+    address than for an unknown one. It runs with its own database session.
+    """
+    with Session(bind=bind, autoflush=False) as db:
+        result = _otp_identity(email, db)
+        if not result:
+            return
+        try:
+            await create_otp(email=email, role=result[0], db=db)
+        except EmailDeliveryError:
+            pass  # logged, and the code withdrawn, by the sender
+        except RedisUnavailableError:
+            logger.error("A sign-in code could not be stored: Redis is unavailable")
+
+
 @router.post("/request-otp")
 async def request_otp(
     data: OTPRequest,
@@ -348,27 +371,10 @@ async def request_otp(
     await _enforce_rate_limit(_REQUEST_OTP_IP_LIMITER, client_ip)
     request_limit = await _consume_request_limit(email)
 
-    result = _otp_identity(email, db)
-
-    # User enumeration protection: always return the same 200 shape, whether
-    # the email is unknown, has no usable profile, or is a real account. Only
-    # a real account receives an email, sent after this answer: a failed send
-    # is logged and never shows in the response.
-    if result:
-        role, _ = result
-        try:
-            await create_otp(
-                email=email,
-                role=role,
-                db=db,
-                background=background,
-            )
-        except RedisUnavailableError as e:
-            # Redis เก็บ OTP ไม่ได้: อย่าปล่อย 500 ให้ frontend เดาเอง
-            raise HTTPException(
-                status_code=503,
-                detail=_AUTH_UNAVAILABLE,
-            ) from e
+    # User enumeration protection: the same 200, in the same time, whether the
+    # email is unknown, has no usable profile, or is a real account. A down
+    # Redis has already answered 503 at the rate limit above.
+    background.add_task(_issue_code, email, db.get_bind())
 
     return {
         "success": True,
@@ -385,6 +391,7 @@ async def request_otp(
 async def verify_otp_route(
     data: OTPVerify,
     request: Request,
+    background: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     """
@@ -451,13 +458,15 @@ async def verify_otp_route(
             role=role,
             otp=data.otp,
             client_ip=client_ip,
+            background=background,
         )
     except OTPLockedError as e:
-        raise HTTPException(
+        # Returned, not raised: a raised error would drop the lockout notice.
+        return JSONResponse(
             status_code=429,
-            detail=_OTP_LOCKED_MESSAGE,
+            content={"detail": _OTP_LOCKED_MESSAGE},
             headers={"Retry-After": str(e.retry_after)},
-        ) from e
+        )
     except RedisUnavailableError as e:
         raise HTTPException(
             status_code=503,

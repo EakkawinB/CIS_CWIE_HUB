@@ -62,16 +62,17 @@ class OtpDeliveryTests(Base2b):
         self.request_with(Sender(False), KNOWN)
         self.assertIsNone(self.stored_code())
 
-    def test_a_delivered_code_stays(self):
+    def test_a_delivered_code_stays_only_as_a_hash(self):
         sender = Sender(True)
         self.request_with(sender, KNOWN)
-        self.assertEqual(self.stored_code(), sender.sent[0][1])
+        self.assertEqual(self.stored_code(), otp_service.hash_otp(sender.sent[0][1]))
+        self.assertNotIn(sender.sent[0][1], self.stored_code())
 
     def test_a_late_failure_leaves_a_newer_code_alone(self):
-        run(self.redis.setex(f"otp:student:{KNOWN}", 300, "654321"))
+        run(self.redis.setex(f"otp:student:{KNOWN}", 300, otp_service.hash_otp("654321")))
         with patch.object(otp_service, "get_email_service", return_value=Sender(False)):
             run(otp_service.deliver_otp(KNOWN, "student", "111111"))
-        self.assertEqual(self.stored_code(), "654321")
+        self.assertEqual(self.stored_code(), otp_service.hash_otp("654321"))
 
 
 if __name__ == "__main__":
