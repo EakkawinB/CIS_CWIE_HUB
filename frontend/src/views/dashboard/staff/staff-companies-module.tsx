@@ -6,11 +6,12 @@ import { useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } f
 import Image from 'next/image'
 import { Building2, Check, Clock, Minus, Plus, X } from 'lucide-react'
 
-import { DashboardDialog } from '@/components/dashboard/dashboard-primitives'
+import { DashboardDialog, dashboardToast } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 import { cn } from '@/lib/utils'
 import type { CompanyResponseDto, JobFieldDto, PositionResponseDto } from '@/src/services/api'
 
+import { CompanyLogoUpload } from './company-logo-upload'
 import { field, filled, outline, table } from './guide-styles'
 import { StaffEndpointError, StaffModuleHeader } from './staff-module-primitives'
 
@@ -25,6 +26,9 @@ const TEXT = {
     search: 'ค้นหา',
     noMatch: 'ไม่พบรายการที่ค้นหา',
     edit: 'แก้ไข',
+    restore: 'กู้คืน',
+    restored: 'กู้คืนบริษัทแล้ว ตำแหน่งของบริษัทยังปิดรับ',
+    restoreFailed: 'กู้คืนไม่สำเร็จ กรุณาลองใหม่',
     save: 'บันทึก',
     cancel: 'ยกเลิก',
     close: 'ปิดหน้าต่าง',
@@ -33,6 +37,7 @@ const TEXT = {
     actions: 'การดำเนินการ',
     company: 'บริษัท',
     companyName: 'ชื่อบริษัท',
+    logoFailed: 'บันทึกบริษัทแล้ว แต่อัปโหลดโลโก้ไม่สำเร็จ กรุณาแก้ไขบริษัทแล้วเลือกไฟล์อีกครั้ง',
     industry: 'ประเภทธุรกิจ',
     description: 'รายละเอียด',
     province: 'จังหวัด',
@@ -78,6 +83,9 @@ const TEXT = {
     search: 'Search',
     noMatch: 'Nothing matches your search',
     edit: 'Edit',
+    restore: 'Restore',
+    restored: 'Company restored. Its positions are still closed',
+    restoreFailed: 'Could not restore. Please try again',
     save: 'Save',
     cancel: 'Cancel',
     close: 'Close dialog',
@@ -86,6 +94,7 @@ const TEXT = {
     actions: 'Actions',
     company: 'Company',
     companyName: 'Company name',
+    logoFailed: 'Company saved, but the logo was not uploaded. Edit the company and choose the file again',
     industry: 'Industry',
     description: 'Description',
     province: 'Province',
@@ -129,7 +138,8 @@ const TABS: Tab[] = ['companies', 'positions', 'fields']
 
 /** What a dialog's form holds, by input name. Checkboxes that are off are absent. */
 export type FormValues = Record<string, FormDataEntryValue>
-export type SaveRecord = (id: string | null, values: FormValues) => Promise<void>
+/** 'logoFailed': the record is saved and only its picture is not. */
+export type SaveRecord = (id: string | null, values: FormValues) => Promise<void | 'logoFailed'>
 
 const TONES = {
   ok: ['bg-success-bg text-success', Check],
@@ -235,7 +245,7 @@ function EditDialog({
   title: string
   t: Text
   onClose: () => void
-  onSave: (values: FormValues) => Promise<void>
+  onSave: (values: FormValues) => ReturnType<SaveRecord>
   children: ReactNode
 }) {
   const formId = useId()
@@ -247,7 +257,7 @@ function EditDialog({
     setBusy(true)
     setFailure(null)
     try {
-      await onSave(Object.fromEntries(new FormData(event.currentTarget)))
+      if (await onSave(Object.fromEntries(new FormData(event.currentTarget)))) dashboardToast(t.logoFailed, 'error')
       onClose()
     } catch (error) {
       // Only a name already taken answers 409 on these routes.
@@ -297,13 +307,14 @@ function Labelled({ label, wide, children }: { label: string; wide?: boolean; ch
   )
 }
 
-function CompanyFields({ company, t }: { company: CompanyResponseDto | null; t: Text }) {
+function CompanyFields({ company, t, language }: { company: CompanyResponseDto | null; t: Text; language: 'th' | 'en' }) {
   const [status, setStatus] = useState(company?.status ?? 'active')
   return (
     <>
       <Labelled label={t.companyName} wide>
         <input className={field} name="company_name" required defaultValue={company?.company_name} />
       </Labelled>
+      <CompanyLogoUpload language={language} />
       <Labelled label={t.industry}>
         <input className={field} name="industry" defaultValue={company?.industry ?? ''} />
       </Labelled>
@@ -448,6 +459,7 @@ export function StaffCompaniesModule({
   onSaveCompany,
   onSavePosition,
   onSaveJobField,
+  onRestoreCompany,
 }: {
   companies: CompanyResponseDto[] | null
   positions: PositionResponseDto[] | null
@@ -457,6 +469,7 @@ export function StaffCompaniesModule({
   onSaveCompany: SaveRecord
   onSavePosition: SaveRecord
   onSaveJobField: SaveRecord
+  onRestoreCompany: (id: string) => Promise<void>
 }) {
   const { language } = useLanguage()
   const t: Text = TEXT[language]
@@ -464,6 +477,20 @@ export function StaffCompaniesModule({
   const [search, setSearch] = useState('')
   // null: closed. { row: null }: a new record.
   const [editing, setEditing] = useState<{ row: unknown } | null>(null)
+
+  const [restoring, setRestoring] = useState<string | null>(null)
+
+  const restore = async (id: string) => {
+    setRestoring(id)
+    try {
+      await onRestoreCompany(id)
+      dashboardToast(t.restored)
+    } catch {
+      dashboardToast(t.restoreFailed, 'error')
+    } finally {
+      setRestoring(null)
+    }
+  }
 
   const companyName = (id: string) => companies?.find((company) => company.company_id === id)?.company_name ?? '—'
   const jobFieldName = (id: string | null | undefined) => jobFields?.find((item) => item.job_field_id === id)?.name ?? '—'
@@ -483,20 +510,28 @@ export function StaffCompaniesModule({
     event.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus()
   }
 
-  // A removed company keeps its record but is not edited here (no way back is decided).
-  const editButton = (row: unknown) =>
-    tab === 'companies' && !(row as CompanyResponseDto).is_active ? null : (
-      <button type="button" className={outline} onClick={() => setEditing({ row })}>
-        {t.edit}
+  // A removed company is restored before it can be edited.
+  const rowButton = (row: unknown) => {
+    const removed = tab === 'companies' && !(row as CompanyResponseDto).is_active
+    const id = removed ? (row as CompanyResponseDto).company_id : null
+    return (
+      <button
+        type="button"
+        className={outline}
+        disabled={id !== null && restoring === id}
+        onClick={() => (id === null ? setEditing({ row }) : void restore(id))}
+      >
+        {removed ? t.restore : t.edit}
       </button>
     )
+  }
 
   const list = <Row,>(all: Row[] | null, error: string | undefined, found: Row[], columns: Column<Row>[], rowKey: (row: Row) => string) => {
     if (error) return <StaffEndpointError message={error} onRetry={onRetry} />
     if (!all?.length || !found.length) {
       return <p className="px-4 pb-4 text-sm text-muted-foreground">{all?.length ? t.noMatch : t.empty[tab]}</p>
     }
-    return <Records caption={t.tabs[tab]} columns={columns} rows={found} rowKey={rowKey} actionsHeader={t.actions} action={editButton} />
+    return <Records caption={t.tabs[tab]} columns={columns} rows={found} rowKey={rowKey} actionsHeader={t.actions} action={rowButton} />
   }
 
   const save = tab === 'companies' ? onSaveCompany : tab === 'positions' ? onSavePosition : onSaveJobField
@@ -624,7 +659,7 @@ export function StaffCompaniesModule({
           onSave={(values) => save(editingId, values)}
         >
           {tab === 'companies' ? (
-            <CompanyFields company={editingRow as CompanyResponseDto | null} t={t} />
+            <CompanyFields company={editingRow as CompanyResponseDto | null} t={t} language={language} />
           ) : tab === 'positions' ? (
             <PositionFields
               position={editingRow as PositionResponseDto | null}

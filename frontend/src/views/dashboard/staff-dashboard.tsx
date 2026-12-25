@@ -28,7 +28,7 @@ import {
   StaffStudentsModule,
 } from './staff/staff-directory-modules'
 import { StaffCompaniesModule, type SaveRecord } from './staff/staff-companies-module'
-import { saveCompany, saveJobField, savePosition } from './staff/staff-companies-save'
+import { restoreCompany, saveCompany, saveJobField, savePosition } from './staff/staff-companies-save'
 import { StaffDashboardOverview } from './staff/staff-dashboard-overview'
 import { StaffDocumentsModule } from './staff/staff-documents-module'
 import {
@@ -166,8 +166,9 @@ export function StaffDashboardView() {
   }, [language])
 
   const andReload = (save: SaveRecord): SaveRecord => async (id, values) => {
-    await save(id, values)
+    const warning = await save(id, values)
     await reloadCatalog()
+    return warning
   }
 
 
@@ -206,6 +207,10 @@ export function StaffDashboardView() {
             onSaveCompany={andReload(saveCompany)}
             onSavePosition={andReload(savePosition)}
             onSaveJobField={andReload(saveJobField)}
+            onRestoreCompany={async (id) => {
+              await restoreCompany(id)
+              await reloadCatalog()
+            }}
           />
         )
         break

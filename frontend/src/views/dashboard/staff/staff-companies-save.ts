@@ -17,7 +17,22 @@ export const saveCompany: SaveRecord = async (id, values) => {
     // A box that is off is absent from the form.
     show_on_landing: 'show_on_landing' in values,
   }
-  await (id ? api.put(`/companies/${id}`, body) : api.post('/companies', body))
+  const { data } = await (id ? api.put(`/companies/${id}`, body) : api.post('/companies', body))
+
+  // The logo goes after the company exists, so its failure must not send the company twice.
+  const logo = values.logo
+  if (!(logo instanceof File) || !logo.size) return
+  const form = new FormData()
+  form.append('file', logo)
+  try {
+    await api.post(`/companies/${data.company_id}/logo`, form, { headers: { 'Content-Type': 'multipart/form-data' } })
+  } catch {
+    return 'logoFailed'
+  }
+}
+
+export const restoreCompany = async (id: string) => {
+  await api.put(`/companies/${id}`, { is_active: true })
 }
 
 export const savePosition: SaveRecord = async (id, values) => {

@@ -225,6 +225,109 @@ test('a removed company cannot be edited and is not offered to a new position', 
   await expect(dialog(page).getByLabel('บริษัท').locator('option', { hasText: PAUSED.company_name })).toHaveCount(0)
 })
 
+const REMOVED = { ...PAUSED, is_active: false }
+const toasts = (page: Page) => page.getByRole('region', { name: 'Notifications' })
+const restore = (page: Page) => row(page, REMOVED.company_name).getByRole('button', { name: 'กู้คืน' })
+
+test('only a removed company can be restored, and the list is read again', async ({ page }) => {
+  await open(page, { companies: [COMPANY, REMOVED] })
+  const sent = await writes(page)
+  await expect(row(page, COMPANY.company_name).getByRole('button', { name: 'กู้คืน' })).toHaveCount(0)
+  const reread = page.waitForRequest((request) => request.method() === 'GET' && request.url().endsWith('/companies'))
+  await restore(page).click()
+  await reread
+  await expect(toasts(page)).toContainText('กู้คืนบริษัทแล้ว ตำแหน่งของบริษัทยังปิดรับ')
+  expect(sent).toEqual([{ method: 'PUT', path: `/companies/${REMOVED.company_id}`, body: { is_active: true } }])
+})
+
+test('a restore the server refuses is said so and can be tried again', async ({ page }) => {
+  await open(page, { companies: [REMOVED] })
+  await writes(page, 500, { detail: 'boom' })
+  await restore(page).click()
+  await expect(toasts(page)).toContainText('กู้คืนไม่สำเร็จ กรุณาลองใหม่')
+  await expect(restore(page)).toBeEnabled()
+})
+
+const PNG = { name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('89504e470d0a1a0a', 'hex') }
+// The visible box is a button; the file itself sits in a hidden input of the form.
+const logoInput = (page: Page) => dialog(page).locator('input[name="logo"]')
+
+/** Writes of any body are recorded by path; the logo route can be told to fail. */
+async function logoWrites(page: Page, logoStatus = 200) {
+  const sent: { method: string; path: string; type: string }[] = []
+  await page.route(/\/\/(localhost|127\.0\.0\.1):8000\//, (route) => {
+    const request = route.request()
+    if (!['POST', 'PUT', 'PATCH'].includes(request.method())) return route.fallback()
+    const path = new URL(request.url()).pathname
+    const [type, boundary] = request.headers()['content-type'].split(';')
+    sent.push({ method: request.method(), path, type: boundary ? `${type}; boundary` : type })
+    return route.fulfill({ status: path.endsWith('/logo') ? logoStatus : 200, json: COMPANY, headers: corsFor(route) })
+  })
+  return sent
+}
+
+test('a chosen logo is uploaded once the new company is saved', async ({ page }) => {
+  await open(page)
+  const sent = await logoWrites(page)
+  await page.getByRole('button', { name: 'เพิ่มบริษัท' }).click()
+  await dialog(page).getByLabel('ชื่อบริษัท').fill('บริษัท ใหม่')
+  await logoInput(page).setInputFiles(PNG)
+  await save(page)
+  await expect(dialog(page)).toHaveCount(0)
+  expect(sent).toEqual([
+    { method: 'POST', path: '/companies', type: 'application/json' },
+    { method: 'POST', path: `/companies/${COMPANY.company_id}/logo`, type: 'multipart/form-data; boundary' },
+  ])
+})
+
+test('a logo of the wrong kind or size is said so and not kept', async ({ page }) => {
+  await open(page)
+  const sent = await logoWrites(page)
+  await row(page, COMPANY.company_name).getByRole('button', { name: 'แก้ไข' }).click()
+  for (const [file, reason] of [
+    [{ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') }, 'ไฟล์ต้องเป็น PNG หรือ JPG เท่านั้น'],
+    [{ ...PNG, buffer: Buffer.alloc(2 * 1024 * 1024 + 1) }, 'ไฟล์ใหญ่เกิน 2 MB'],
+  ] as const) {
+    await logoInput(page).setInputFiles(file)
+    await expect(dialog(page).getByRole('alert')).toContainText(reason)
+    expect(await logoInput(page).evaluate((input: HTMLInputElement) => input.files?.length)).toBe(0)
+  }
+  await save(page)
+  await expect(dialog(page)).toHaveCount(0)
+  expect(sent.map((item) => item.path)).toEqual([`/companies/${COMPANY.company_id}`])
+})
+
+test('a logo can be dropped on the box, replaced and removed', async ({ page }) => {
+  await open(page)
+  const sent = await logoWrites(page)
+  await row(page, COMPANY.company_name).getByRole('button', { name: 'แก้ไข' }).click()
+  const data = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File([new Uint8Array(8)], 'dropped.png', { type: 'image/png' }))
+    return transfer
+  })
+  await dialog(page).locator('[data-dropzone]').dispatchEvent('drop', { dataTransfer: data })
+  await expect(dialog(page).getByText('dropped.png')).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'เปลี่ยนไฟล์' })).toBeVisible()
+  await dialog(page).getByRole('button', { name: 'ลบไฟล์' }).click()
+  await expect(dialog(page).getByRole('button', { name: /โลโก้.*เลือกไฟล์/ })).toBeFocused()
+  await save(page)
+  await expect(dialog(page)).toHaveCount(0)
+  expect(sent.map((item) => item.path)).toEqual([`/companies/${COMPANY.company_id}`])
+})
+
+test('a logo the server refuses still saves the company and says which part failed', async ({ page }) => {
+  await open(page)
+  const sent = await logoWrites(page, 502)
+  await row(page, COMPANY.company_name).getByRole('button', { name: 'แก้ไข' }).click()
+  await logoInput(page).setInputFiles(PNG)
+  await save(page)
+  // The dialog closes: saving again would send the company a second time.
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(toasts(page)).toContainText('บันทึกบริษัทแล้ว แต่อัปโหลดโลโก้ไม่สำเร็จ')
+  expect(sent.map((item) => item.path)).toEqual([`/companies/${COMPANY.company_id}`, `/companies/${COMPANY.company_id}/logo`])
+})
+
 test('editing a company starts from what it holds', async ({ page }) => {
   await open(page)
   await row(page, PAUSED.company_name).getByRole('button', { name: 'แก้ไข' }).click()
