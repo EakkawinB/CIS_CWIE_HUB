@@ -54,6 +54,8 @@ async function open(page: Page, form: unknown = FORM, answer: { status?: number;
     posted.push({ body: route.request().postDataBuffer()?.toString('utf8') ?? '' })
     return route.fulfill({ status: answer.status ?? 200, json: answer.json, headers: corsFor(route) })
   })
+  // On from the start: subscribed only just before a key press, Chromium can miss the file chooser.
+  page.on('filechooser', () => {})
   await page.goto('/login?mode=register')
   // The server renders the sign-in side first; wait for the switch before typing.
   await expect(page.getByRole('heading', { name: 'ลงทะเบียนเข้าใช้งาน' })).toBeVisible()
