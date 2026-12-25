@@ -41,10 +41,17 @@ router = APIRouter(
 
 
 def _companies_for(db: Session, current_user: dict):
-    """A student sees only companies in business; other roles are unfiltered."""
+    """A student sees only companies in business; other roles are unfiltered.
+
+    A company known only through another student's proposal stays hidden too (R12).
+    """
     query = db.query(Company)
     if normalize_role(current_user.get("role")) == "student":
-        query = query.filter(*visible_company())
+        student = get_student_for_user(db, current_user)
+        query = query.filter(
+            *visible_company(),
+            or_(~Company.positions.any(), Company.positions.any(position_open_to(student.id))),
+        )
     return query
 
 
