@@ -9,6 +9,8 @@ import { ApiError, registrationReviewApi, type ReviewItem } from '@/lib/api'
 import { useLanguage } from '@/lib/language-context'
 import { cn } from '@/lib/utils'
 
+import { filled, outline, table } from './guide-styles'
+
 const TEXT = {
   th: {
     title: 'คำขอลงทะเบียน',
@@ -112,10 +114,6 @@ const TEXT = {
 
 type Text = (typeof TEXT)['th']
 
-const small =
-  'inline-flex min-h-8 shrink-0 items-center justify-center rounded-lg px-2.5 text-[13px] font-semibold transition-[opacity,background-color] duration-150 disabled:pointer-events-none disabled:opacity-45 pointer-coarse:min-h-11'
-const filled = cn(small, 'bg-primary text-primary-foreground hover:opacity-90')
-const outline = cn(small, 'border border-border bg-card text-foreground hover:bg-muted')
 const fullName = (item: ReviewItem) => `${item.first_name} ${item.last_name}`
 
 function CheckResult({ item, t }: { item: ReviewItem; t: Text }) {
@@ -346,7 +344,7 @@ export function StaffRegistrationQueue() {
       ) : (
         <>
           <div className="hidden overflow-x-auto md:block">
-            <table className="w-full border-collapse text-sm [&_td]:border-b [&_td]:border-border [&_td]:px-2.5 [&_td]:py-2 [&_th]:border-b [&_th]:border-border [&_th]:bg-muted [&_th]:px-2.5 [&_th]:py-2 [&_th]:text-left [&_th]:font-medium [&_th]:text-muted-foreground">
+            <table className={table}>
               <caption className="sr-only">{t.title}</caption>
               <thead>
                 <tr>

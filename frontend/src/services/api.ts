@@ -545,6 +545,15 @@ export interface CompanyResponseDto {
   is_active: boolean;
   created_at: string;
   updated_at: string;
+  status?: 'active' | 'paused' | 'blocked';
+  status_reason?: string | null;
+  show_on_landing?: boolean;
+}
+
+export interface JobFieldDto {
+  job_field_id: string;
+  name: string;
+  is_active: boolean;
 }
 
 export interface PositionResponseDto {
@@ -559,6 +568,11 @@ export interface PositionResponseDto {
   start_date: string | null;
   end_date: string | null;
   status: string;
+  job_field_id?: string | null;
+  required_skills?: string | null;
+  application_deadline?: string | null;
+  /** Places already taken: offers plus confirmed internships (R7). */
+  taken?: number;
 }
 
 export async function getMyAdvisorProfile(): Promise<AdvisorProfileResponseDto> {
@@ -583,6 +597,11 @@ export async function getStatisticsOverview(): Promise<StatisticsOverviewDto> {
 
 export async function getAllCompanies(): Promise<CompanyResponseDto[]> {
   const response = await api.get<CompanyResponseDto[]>('/companies');
+  return response.data;
+}
+
+export async function getJobFields(): Promise<JobFieldDto[]> {
+  const response = await api.get<JobFieldDto[]>('/job-fields');
   return response.data;
 }
 

@@ -16,6 +16,7 @@ import {
   getAllPositions,
   getCurrentAuthMe,
   getEligibleAdvisorStudents,
+  getJobFields,
   getMyStaffProfile,
   getRegistrationRequests,
   getStaffApplications,
@@ -23,10 +24,10 @@ import {
 
 import {
   StaffAdvisorsModule,
-  StaffCompaniesModule,
   StaffMentorsModule,
   StaffStudentsModule,
 } from './staff/staff-directory-modules'
+import { StaffCompaniesModule } from './staff/staff-companies-module'
 import { StaffDashboardOverview } from './staff/staff-dashboard-overview'
 import { StaffDocumentsModule } from './staff/staff-documents-module'
 import {
@@ -65,6 +66,9 @@ async function capture<T>(
   }
 }
 
+// Saving is not wired yet: the screens are shown to Night before the API (R29).
+const notWired = () => Promise.reject(new Error('not wired'))
+
 export function StaffDashboardView() {
   const { language } = useLanguage()
   const isThai = language === 'th'
@@ -87,6 +91,7 @@ export function StaffDashboardView() {
       registrations,
       companies,
       positions,
+      jobFields,
       authMe,
     ] = await Promise.all([
       capture('staff profile', getMyStaffProfile(), language),
@@ -102,6 +107,7 @@ export function StaffDashboardView() {
       ),
       capture('companies', getAllCompanies(), language),
       capture('positions', getAllPositions(), language),
+      capture('job fields', getJobFields(), language),
       capture('identity', getCurrentAuthMe(), language),
     ])
 
@@ -115,6 +121,7 @@ export function StaffDashboardView() {
     if (registrations.error) errors.registrations = registrations.error
     if (companies.error) errors.companies = companies.error
     if (positions.error) errors.positions = positions.error
+    if (jobFields.error) errors.jobFields = jobFields.error
     if (authMe.error) errors.auth = authMe.error
 
     const authUser = authMe.value?.user
@@ -128,6 +135,7 @@ export function StaffDashboardView() {
       registrations: registrations.value,
       companies: companies.value,
       positions: positions.value,
+      jobFields: jobFields.value,
       authEmail: authUser?.email ?? '—',
       permissions:
         authUser?.permissions ?? authMe.value?.permissions ?? [],
@@ -167,7 +175,18 @@ export function StaffDashboardView() {
         content = <StaffStudentsModule data={data} />
         break
       case 'companies':
-        content = <StaffCompaniesModule data={data} />
+        content = (
+          <StaffCompaniesModule
+            companies={data.companies}
+            positions={data.positions}
+            jobFields={data.jobFields}
+            errors={data.errors}
+            onRetry={loadDashboard}
+            onSaveCompany={notWired}
+            onSavePosition={notWired}
+            onSaveJobField={notWired}
+          />
+        )
         break
       case 'mentors':
         content = <StaffMentorsModule />

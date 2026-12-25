@@ -1,15 +1,9 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import {
-  Filter,
-  MapPin,
-} from 'lucide-react'
-
+import { useState } from 'react'
 import {
   DashboardBadge,
   DashboardButton,
-  DashboardInput,
   DashboardNotAvailable,
   DataTable,
   dashboardToast,
@@ -28,7 +22,6 @@ import { StaffRegistrationQueue } from './staff-registration-queue'
 import type { StaffWorkspaceData } from './staff-types'
 
 const formatInternshipStatus = createEnumFormatter('internshipStatus')
-const formatPositionStatus = createEnumFormatter('positionStatus')
 
 function statusTone(status: string) {
   if (status === 'placed' || status === 'accepted') return 'success' as const
@@ -99,67 +92,6 @@ export function StaffStudentsModule({ data }: { data: StaffWorkspaceData }) {
           </div>
         </StaffPanel>
       )}
-    </div>
-  )
-}
-
-export function StaffCompaniesModule({ data }: { data: StaffWorkspaceData }) {
-  const { language } = useLanguage()
-  const isThai = language === 'th'
-  const [search, setSearch] = useState('')
-  const [status, setStatus] = useState<'all' | 'open' | 'closed'>('all')
-  const companies = useMemo(() => data.companies ?? [], [data.companies])
-  const positions = useMemo(() => data.positions ?? [], [data.positions])
-  const filteredCompanies = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    return companies.filter((company) => !query || company.company_name.toLowerCase().includes(query) || company.industry?.toLowerCase().includes(query) || company.province?.toLowerCase().includes(query))
-  }, [companies, search])
-  const filteredPositions = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    return positions.filter((position) => (status === 'all' || position.status === status) && (!query || position.position_name.toLowerCase().includes(query)))
-  }, [positions, search, status])
-
-  return (
-    <div id="staff-companies-module" className="space-y-6">
-      <StaffModuleHeader title={isThai ? 'บริษัทและตำแหน่งฝึกงาน' : 'Companies & Internship Positions'} description={isThai ? 'ดูบริษัทและตำแหน่งฝึกงานแบบอ่านอย่างเดียว' : 'Read-only company and position directory.'} />
-      <div className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 md:flex-row md:items-end">
-        <DashboardInput label={isThai ? 'ค้นหา' : 'Search'} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isThai ? 'ค้นหาบริษัท ตำแหน่ง จังหวัด' : 'Search company, position, province'} size="lg" className="flex-1" />
-        <div className="flex flex-wrap items-center gap-2">
-          <Filter className="size-4 text-muted-foreground" />
-          {(['all', 'open', 'closed'] as const).map((item) => (
-            <DashboardButton key={item} type="button" variant={status === item ? 'primary' : 'outline'} size="md" onClick={() => setStatus(item)}>
-              {formatPositionStatus(item, language)}
-            </DashboardButton>
-          ))}
-        </div>
-      </div>
-      <div className="grid gap-6 xl:grid-cols-2">
-        <StaffPanel>
-          <StaffPanelTitle title={isThai ? 'บริษัทคู่ความร่วมมือ' : 'Partner companies'} description={isThai ? 'รายชื่อบริษัทคู่ความร่วมมือ' : 'Partner company directory'} action={<DashboardBadge tone="neutral" label={String(filteredCompanies.length)} />} />
-          <div className="space-y-3">
-            {filteredCompanies.map((company) => (
-              <div key={company.company_id} className="rounded-lg bg-muted/50 p-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0"><p className="font-semibold text-foreground">{company.company_name}</p><p className="mt-1 text-xs text-primary">{company.industry || (isThai ? 'ไม่ระบุอุตสาหกรรม' : 'Industry not specified')}</p></div>
-                  <DashboardBadge tone={company.is_active ? 'success' : 'neutral'} label={company.is_active ? (isThai ? 'ใช้งาน' : 'Active') : (isThai ? 'ปิด' : 'Inactive')} />
-                </div>
-                {company.province ? <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5" />{company.province}</p> : null}
-              </div>
-            ))}
-          </div>
-        </StaffPanel>
-        <StaffPanel>
-          <StaffPanelTitle title={isThai ? 'ตำแหน่งฝึกงาน' : 'Internship positions'} description={isThai ? 'ตำแหน่งฝึกงานที่เปิดใช้งาน' : 'Available internship positions'} action={<DashboardBadge tone="neutral" label={String(filteredPositions.length)} />} />
-          <div className="space-y-3">
-            {filteredPositions.map((position) => (
-              <div key={position.position_id} className="flex items-start justify-between gap-4 rounded-lg bg-muted/50 p-4">
-                <div className="min-w-0"><p className="font-semibold text-foreground">{position.position_name}</p><p className="mt-1 text-xs text-muted-foreground">{companies.find((company) => company.company_id === position.company_id)?.company_name || position.company_id}</p></div>
-                <DashboardBadge tone={position.status === 'open' ? 'success' : 'neutral'} label={formatPositionStatus(position.status, language)} />
-              </div>
-            ))}
-          </div>
-        </StaffPanel>
-      </div>
     </div>
   )
 }

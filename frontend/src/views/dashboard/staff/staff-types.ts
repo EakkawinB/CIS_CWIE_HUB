@@ -2,6 +2,7 @@ import type {
   ActiveAdvisorDto,
   AdvisorAssignmentDto,
   CompanyResponseDto,
+  JobFieldDto,
   EligibleAdvisorStudentDto,
   PositionResponseDto,
   RegistrationRequestDto,
@@ -34,6 +35,7 @@ export type StaffWorkspaceData = {
   registrations: RegistrationRequestDto[] | null
   companies: CompanyResponseDto[] | null
   positions: PositionResponseDto[] | null
+  jobFields: JobFieldDto[] | null
   authEmail: string
   permissions: string[]
   errors: Partial<Record<string, string>>
