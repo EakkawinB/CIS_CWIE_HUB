@@ -5,8 +5,12 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-plex), ui-sans-serif, system-ui, sans-serif;
+  /* docs/ui-guide.md: ease-out for every transition */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
   --color-surface: var(--surface);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -25,6 +29,14 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-destructive-bg: var(--destructive-bg);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -50,120 +62,108 @@
 
 :root {
   color-scheme: light;
-  /* CIS KMUTNB brand palette */
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.26 0.05 350); /* dark burgundy #3B2330 */
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.26 0.05 350);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.26 0.05 350);
-  --primary: oklch(0.38 0.15 356); /* deep burgundy #7B1145 */
-  --primary-foreground: oklch(0.99 0.01 350);
+  /* Tokens from docs/ui-guide.md section 2 */
+  --background: #f7f3f5;
+  --foreground: #1f1418;
+  --card: #ffffff;
+  --card-foreground: #1f1418;
+  --popover: #ffffff;
+  --popover-foreground: #1f1418;
+  --primary: #7b1c3e;
+  --primary-foreground: #ffffff;
+  --primary-soft: #f6e9ee;
+  /* Burgundy used as text; lifted on dark surfaces */
+  --primary-text: #7b1c3e;
   --secondary: oklch(0.58 0.24 27); /* bright red #ED1C24 */
-  --secondary-foreground: oklch(0.99 0.01 350);
-  --muted: oklch(0.97 0.01 350); /* soft burgundy tint #FFF8FA */
-  --muted-foreground: oklch(0.5 0.06 352);
-  --accent: oklch(0.95 0.02 352);
-  --accent-foreground: oklch(0.38 0.15 356);
-  --destructive: oklch(0.58 0.24 27);
-  --border: oklch(0.88 0.04 352); /* light burgundy #E7C7D5 */
-  --input: oklch(0.88 0.04 352);
-  --ring: oklch(0.38 0.15 356);
-  --chart-1: oklch(0.38 0.15 356);
+  --secondary-foreground: #ffffff;
+  --muted: #f3edf0;
+  --muted-foreground: #5f4f56;
+  --accent: #f6e9ee;
+  --accent-foreground: #7b1c3e;
+  --destructive: #b91c1c;
+  --destructive-foreground: #ffffff;
+  --warning: #854d0e;
+  --warning-bg: #fef3c7;
+  --destructive-bg: #fee2e2;
+  --success: #166534;
+  --success-bg: #dcfce7;
+  --info: #1d4ed8;
+  --info-bg: #dbeafe;
+  --border: #e5d9de;
+  --input: #d8c8ce;
+  --ring: #7b1c3e;
+  --chart-1: #7b1c3e;
   --chart-2: oklch(0.58 0.24 27);
   --chart-3: oklch(0.5 0.1 352);
   --chart-4: oklch(0.7 0.08 352);
   --chart-5: oklch(0.82 0.05 352);
-  --radius: 0.85rem;
-  --surface: oklch(0.98 0.008 350); /* #FFF8FA */
-  --sidebar: oklch(0.985 0.005 350);
-  --sidebar-foreground: oklch(0.26 0.05 350);
-  --sidebar-primary: oklch(0.38 0.15 356);
-  --sidebar-primary-foreground: oklch(0.99 0.01 350);
-  --sidebar-accent: oklch(0.95 0.02 352);
-  --sidebar-accent-foreground: oklch(0.38 0.15 356);
-  --sidebar-border: oklch(0.88 0.04 352);
-  --sidebar-ring: oklch(0.38 0.15 356);
+  --radius: 0.875rem;
+  --surface: #f3edf0;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1f1418;
+  --sidebar-primary: #7b1c3e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f6e9ee;
+  --sidebar-accent-foreground: #7b1c3e;
+  --sidebar-border: #e5d9de;
+  --sidebar-ring: #7b1c3e;
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #120a0d;
+  --foreground: #f4ecef;
+  --card: #1c1216;
+  --card-foreground: #f4ecef;
+  --popover: #1c1216;
+  --popover-foreground: #f4ecef;
+  --primary: #9b2a52;
+  --primary-foreground: #ffffff;
+  --primary-soft: #3a1824;
+  --primary-text: #f0a3bd;
+  --secondary: oklch(0.62 0.23 27); /* brand red, lifted */
+  --secondary-foreground: #ffffff;
+  --muted: #261a1f;
+  --muted-foreground: #c2b0b8;
+  --accent: #3a1824;
+  --accent-foreground: #f0a3bd;
+  --destructive: #fca5a5;
+  --destructive-foreground: #3d1414;
+  --warning: #fbbf24;
+  --warning-bg: #3a2d0a;
+  --destructive-bg: #3d1414;
+  --success: #4ade80;
+  --success-bg: #14341f;
+  --info: #93c5fd;
+  --info-bg: #172554;
+  --border: #3a2a31;
+  --input: #4d3942;
+  --ring: #f0a3bd;
+  --chart-1: oklch(0.58 0.17 356);
+  --chart-2: oklch(0.62 0.23 27);
+  --chart-3: oklch(0.55 0.1 352);
+  --chart-4: oklch(0.7 0.08 352);
+  --chart-5: oklch(0.78 0.05 352);
+  --surface: #1c1216;
+  --sidebar: #1c1216;
+  --sidebar-foreground: #f4ecef;
+  --sidebar-primary: #9b2a52;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #3a1824;
+  --sidebar-accent-foreground: #f0a3bd;
+  --sidebar-border: #3a2a31;
+  --sidebar-ring: #f0a3bd;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not(.light) {
-    color-scheme: dark;
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
-  }
-}
+/* The landing ships both themes; the .dark class is toggled by ThemeProvider
+   (theme-provider.tsx) and defaults to the OS preference until the user picks one. */
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
   html { @apply bg-background; scroll-behavior: smooth; }
-  body { @apply bg-background text-foreground; }
+  body { @apply bg-background text-foreground; font-size: 0.9375rem; line-height: 1.6; }
   button, a { @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2; }
 }
 @keyframes color-shift {
@@ -173,9 +173,433 @@
   75%  { color: #C4366A; }
   100% { color: #7B1C3E; }
 }
+/* Same brand hues, lifted for the dark surface so the headline keeps its contrast */
+@keyframes color-shift-dark {
+  0%   { color: #E7A8C2; }
+  25%  { color: #F4C6D9; }
+  50%  { color: #D98BB0; }
+  75%  { color: #F0B4CC; }
+  100% { color: #E7A8C2; }
+}
+.loading-skeleton {
+  background-color: color-mix(in oklab, var(--muted) 84%, var(--card));
+}
+.loading-grid-surface {
+  background-image:
+    linear-gradient(color-mix(in oklab, var(--border) 42%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in oklab, var(--border) 42%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.loading-pixel { opacity: 0.28; }
+.loading-pixel:nth-child(2),
+.loading-pixel:nth-child(4),
+.loading-pixel:nth-child(6),
+.loading-pixel:nth-child(8) { opacity: 0.5; }
+.loading-pixel:nth-child(5) { opacity: 0.82; }
+.loading-pixel-indicator[data-speed='calm'] .loading-pixel { opacity: 0.22; }
+.loading-pixel-indicator[data-speed='brisk'] .loading-pixel { opacity: 0.4; }
+@layer utilities {
+  /* :where() keeps these as weak as a plain utility, so hover: variants still apply.
+     Burgundy is never text on a dark surface. */
+  :where(.dark) .text-primary { color: var(--primary-text); }
+  /* destructive is a light red on dark; as a fill behind white text it needs depth */
+  :where(.dark) .bg-destructive { background-color: oklch(0.54 0.2 27); }
+  :where(.dark) .bg-destructive:hover { background-color: oklch(0.49 0.19 27); }
+}
+
+::selection { background: color-mix(in oklab, var(--primary) 22%, transparent); }
+
+/* Phone layout for DataTable stack: one labelled block per row */
+@media (max-width: 767px) {
+  table.dashboard-table-stack, .dashboard-table-stack tbody, .dashboard-table-stack tr, .dashboard-table-stack td { display: block; min-width: 0; max-width: none; text-align: left; }
+  .dashboard-table-stack thead { display: none; }
+  .dashboard-table-stack tr { padding-block: 0.5rem; }
+  .dashboard-table-stack td { padding-block: 0.25rem; }
+  .dashboard-table-stack td[data-label]::before { content: attr(data-label); display: block; font-size: 0.75rem; color: var(--muted-foreground); }
+}
+
+/* Dashboard motion: short, only when something appears */
+@keyframes dashboard-fade { from { opacity: 0; } }
+@keyframes dashboard-enter { from { opacity: 0; translate: 0 6px; } }
+@keyframes dashboard-pop { from { opacity: 0; scale: 0.97; } }
+.dashboard-fade { animation: dashboard-fade 150ms ease-out; }
+.dashboard-enter { animation: dashboard-enter 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.dashboard-pop { animation: dashboard-pop 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+/* docs/ui-guide.html: wrong OTP shakes the boxes once, the lock countdown breathes. */
+@keyframes otp-shake { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
+@keyframes otp-breathe { 50% { scale: 0.92; opacity: 0.75; } }
+.otp-shake { animation: otp-shake 320ms var(--ease-out); }
+.otp-breathe { animation: otp-breathe 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .otp-shake, .otp-breathe { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .dashboard-fade, .dashboard-enter, .dashboard-pop { animation: none !important; }
+  .dashboard-motion, .dashboard-motion * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+  .dashboard-loading-state,
+  .dashboard-loading-state * {
+    animation: none !important;
+    transition: none !important;
+  }
+  .loading-skeleton,
+  .loading-grid-surface,
+  .loading-pixel-indicator {
+    filter: none !important;
+  }
+}
+
+/* Brand loader and blocking popup (docs/ui-guide.html, loading) */
+/* Waits under 200ms never show the loader. The times below are the guide's 2 s sequence. */
+.brand-loader { animation: brand-loader-in 220ms ease-out 200ms both; }
+.cwl-code { animation: cwl-code 386ms steps(17, end) 40ms both; }
+.cwl-cursor-code { animation: cwl-cursor-code 586ms linear both; }
+.cwl-run { animation: cwl-run 190ms linear 606ms; }
+.cwl-output { animation: cwl-output 386ms steps(8, end) 974ms both; }
+.cwl-cursor-output { animation: cwl-appear 1ms linear 826ms both, cwl-blink 1.06s steps(1, end) 1450ms infinite; }
+.cwl-cursor-waiting { animation: cwl-blink 1.06s steps(1, end) infinite; }
+.popup-digit { animation: popup-digit 1.5s ease-in-out infinite; }
+@keyframes brand-loader-in { from { opacity: 0; } }
+@keyframes cwl-code { from { width: 0; } }
+@keyframes cwl-cursor-code { 0%, 81% { opacity: 1; } 82%, 90% { opacity: 0; } 91%, 99% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes cwl-run { 0%, 100% { background-color: var(--primary); color: var(--primary-foreground); } }
+@keyframes cwl-output { from { width: 0; } }
+@keyframes cwl-appear { from { opacity: 0; } }
+@keyframes cwl-blink { 50% { opacity: 0; } }
+@keyframes popup-digit { 0%, 20% { opacity: 0.25; } 40%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .cwl-code, .cwl-run, .cwl-output, .cwl-cursor-output, .cwl-cursor-waiting, .popup-digit { animation: none; }
+  .cwl-cursor-code { animation: none; opacity: 0; }
+}
+
+/* Landing and sign-in only: glass cards over drifting colour (docs/ui-guide.md 1) */
+.glass {
+  background-color: color-mix(in srgb, var(--card) 80%, transparent);
+  border-color: color-mix(in srgb, var(--border) 85%, transparent);
+  backdrop-filter: blur(14px);
+}
+.landing-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.landing-bg::before,
+.landing-bg::after {
+  content: '';
+  position: absolute;
+  width: 42rem;
+  height: 42rem;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.22;
+  background: var(--primary);
+}
+.landing-bg::before { top: -16rem; left: -14rem; animation: blob-drift 13s ease-in-out infinite alternate; }
+.landing-bg::after { right: -18rem; bottom: -18rem; animation: blob-drift 17s ease-in-out infinite alternate-reverse; }
+.light-sweep::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  right: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent) no-repeat;
+  background-size: 40% 100%;
+  animation: light-sweep 4s ease-in-out 1s infinite both;
+}
+/* draws in from the left, then leaves to the right */
+.rotating-underline {
+  background: linear-gradient(var(--primary), var(--primary)) left bottom / 0 2px no-repeat;
+  animation: rotating-underline 2.5s ease-out both;
+}
+.marquee { animation: marquee 28s linear infinite; }
+.preview-float { animation: preview-float 7s 800ms ease-in-out infinite alternate; }
+@keyframes preview-float { to { transform: translateY(-8px); } }
+/* The terminal beside the hero title (guide .hp-card.ht). */
+.ht-bar { display: flex; align-items: center; gap: 6px; padding: 11px 14px; border-bottom: 1px solid var(--glass-border); font: 12px/1 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: var(--muted-foreground); }
+.ht-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--border); }
+.ht-bar i:first-child { background: var(--primary); }
+.ht-bar span { margin-left: 8px; }
+.ht-screen { height: 312px; padding: 14px 16px; overflow: hidden; font: 13px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: var(--foreground); }
+.ht-screen div { white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+.ht-prompt { color: var(--primary-text); font-weight: 600; }
+.ht-muted { color: var(--muted-foreground); }
+.ht-ok { color: var(--success); }
+.ht-cursor { display: inline-block; width: 0.6em; height: 1.15em; vertical-align: -3px; background: var(--primary-text); animation: ht-blink 1s steps(1) infinite; }
+@keyframes ht-blink { 50% { opacity: 0; } }
+/* Co-op steps (guide "steps timeline"): numbered dots and a line drawn by steps.tsx. */
+.steps-tl { position: relative; padding-left: 46px; }
+.steps-tl::before, .steps-ln { content: ''; position: absolute; left: 13px; top: var(--sd-a, 14px); height: var(--sd-l, calc(100% - 46px)); width: 2px; border-radius: 2px; }
+.steps-tl::before { background: var(--border); }
+.steps-ln { background: var(--primary-text); transform-origin: top center; }
+.steps-tl li { position: relative; min-height: 28px; padding-bottom: 22px; }
+.sd-n { position: absolute; left: -46px; top: 0; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--primary); background: var(--primary); color: var(--primary-foreground); font-size: 13px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; transition: background-color 500ms cubic-bezier(0.22, 0.8, 0.3, 1), border-color 500ms cubic-bezier(0.22, 0.8, 0.3, 1), color 500ms cubic-bezier(0.22, 0.8, 0.3, 1), box-shadow 600ms cubic-bezier(0.22, 0.8, 0.3, 1), transform 700ms cubic-bezier(0.3, 1.4, 0.5, 1); }
+.sd-js li:not(.sd-on) .sd-n { background: var(--card); border-color: var(--border); color: var(--muted-foreground); transform: scale(0.86); }
+.sd-js li.sd-cur .sd-n { box-shadow: 0 0 0 5px var(--primary-soft); }
+/* A step the line has not reached: no opacity on words (WCAG AA), the heading is muted and set back. */
+.sd-js li > h3 { transition: color 600ms cubic-bezier(0.22, 0.8, 0.3, 1), transform 700ms cubic-bezier(0.22, 0.8, 0.3, 1); }
+.sd-js li:not(.sd-on) > h3 { color: var(--muted-foreground); transform: translateX(-6px); }
+@media (min-width: 64rem) {
+  .steps-tl { padding: 46px 0 0; }
+  .steps-tl ol { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; }
+  .steps-tl::before, .steps-ln { left: var(--sd-a, 14px); width: var(--sd-l, calc((100% + 16px) * 5 / 6)); top: 13px; height: 2px; }
+  .steps-ln { transform-origin: left center; }
+  .steps-tl li { padding: 0; }
+  .sd-n { left: 0; top: -46px; }
+  .sd-js li:not(.sd-on) > h3 { transform: translateY(6px); }
+}
+/* "What is CIS CWIE Hub?" (guide .lp-what). */
+.lw-title::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px; background: var(--primary); }
+.lw-row { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; padding: 14px 8px; border-bottom: 1px solid var(--border); border-radius: 12px; transition: background-color 200ms ease-out; }
+li:first-child > .lw-row { border-top: 1px solid var(--border); }
+li:not(:last-child) > .lw-row::before { content: ''; position: absolute; left: 27px; top: 56px; bottom: -12px; width: 2px; border-radius: 2px; background: var(--primary-soft); }
+.lw-icon { position: relative; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--primary-soft); color: var(--primary-text); transition: transform 200ms var(--ease-out), background-color 200ms ease-out, color 200ms ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  .lw-row:hover { background: var(--glass); }
+  .lw-row:hover .lw-icon { transform: translateY(-3px); background: var(--primary); color: var(--primary-foreground); }
+}
+/* Its pieces slide in from alternating sides, every time they come into view (Night, 2026-12-20). */
+.lw-slide { --sx: 1; --dy: 1; transition: opacity 0.45s ease-out, translate 0.75s cubic-bezier(0.22, 0.8, 0.3, 1), rotate 0.75s cubic-bezier(0.22, 0.8, 0.3, 1); }
+.lw-slide.lw-odd { --sx: -1; }
+.lw-slide[data-from='top'] { --dy: -1; }
+[data-moving] .lw-slide:not([data-in]) { opacity: 0; translate: calc(var(--sx) * var(--dy) * 70px) 0; rotate: calc(var(--sx) * var(--dy) * 4deg); transition-delay: 0s; }
+[data-moving] .lw-slide[data-in] { transition-delay: calc(var(--si) * 70ms); }
+[data-moving] .lw-title::after { transform-origin: left center; scale: 0 1; transition: scale 0.6s ease-out 0.25s; }
+[data-moving] .lw-title[data-in]::after { scale: 1 1; }
+@media (prefers-reduced-motion: reduce) {
+  .ht-cursor { animation: none; }
+  .lw-slide, .lw-title::after, .lw-row, .lw-icon { transition: none; }
+}
+.marquee:hover { animation-play-state: paused; }
+@keyframes blob-drift { to { transform: translate(6rem, 4rem) scale(1.1); } }
+/* -80% and 213.333% of the free 60% are the guide's translate of -120% and 320%. */
+@keyframes light-sweep { 0% { background-position: -80% 0; } 22%, 100% { background-position: 213.333% 0; } }
+@keyframes rotating-underline {
+  0% { background-size: 0 2px; background-position: left bottom; }
+  25%, 75% { background-size: 100% 2px; background-position: left bottom; }
+  76% { background-size: 100% 2px; background-position: right bottom; }
+  100% { background-size: 0 2px; background-position: right bottom; }
+}
 @keyframes marquee { to { transform: translateX(-50%); } }
-@keyframes marquee-reverse { from { transform: translateX(-50%); } to { transform: translateX(0); } }
-.animate-marquee { animation: marquee 32s linear infinite; }
-.animate-marquee-reverse { animation: marquee-reverse 34s linear infinite; }
-.animate-marquee:hover, .animate-marquee-reverse:hover { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .animate-marquee, .animate-marquee-reverse { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .landing-bg::before, .landing-bg::after, .marquee, .preview-float { animation: none; }
+  .light-sweep::after { display: none; }
+  .rotating-underline { animation: none; background-size: 100% 2px; }
+}
+
+/* Landing page only: the guide's .lp background, glass and three drifting blobs (docs/ui-guide.html .lp-bg) */
+:root {
+  --glass: rgb(255 255 255 / 0.55);
+  --glass-border: rgb(255 255 255 / 0.8);
+}
+.dark {
+  --glass: rgb(30 18 23 / 0.5);
+  --glass-border: rgb(255 255 255 / 0.12);
+}
+.landing-glass {
+  background-color: var(--glass);
+  border-color: var(--glass-border);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+.landing-page-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(160deg, #fbf3f6 0%, #f4dfe7 45%, #efd3de 100%);
+}
+.dark .landing-page-bg { background: linear-gradient(160deg, #1a0c12 0%, #2a0f1b 50%, #140a0e 100%); }
+.landing-page-bg :is(.q1, .q2, .q3) {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.45;
+}
+.landing-page-bg .q1 { width: 320px; height: 320px; background: #7b1c3e; top: -80px; left: -60px; animation: landing-drift-1 13s ease-in-out infinite alternate; }
+.landing-page-bg .q2 { width: 260px; height: 260px; background: #d06a90; top: 120px; right: -40px; animation: landing-drift-2 15s ease-in-out infinite alternate; }
+.landing-page-bg .q3 { width: 280px; height: 280px; background: #a8325c; top: 380px; left: 35%; animation: landing-drift-3 17s ease-in-out infinite alternate; }
+@media (min-width: 1024px) {
+  .landing-page-bg .q1 { width: 480px; height: 480px; }
+  .landing-page-bg .q2 { width: 400px; height: 400px; right: 5%; }
+  .landing-page-bg .q3 { width: 420px; height: 420px; }
+}
+@keyframes landing-drift-1 { to { transform: translate(120px, 80px) scale(1.15); } }
+@keyframes landing-drift-2 { to { transform: translate(-140px, 90px) scale(0.9); } }
+@keyframes landing-drift-3 { to { transform: translate(-100px, -60px) scale(1.2); } }
+@media (prefers-reduced-motion: reduce) {
+  .landing-page-bg :is(.q1, .q2, .q3) { animation: none; }
+}
+
+/* docs/ui-guide.html: cursor light (.mv-spot), card tilt and glare (.mv-tl), card hover (.gc:hover) */
+.landing-spot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 520px;
+  height: 520px;
+  margin: -260px 0 0 -260px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(208 106 144 / 0.26), transparent 62%);
+  opacity: 0;
+  transition: opacity 320ms var(--ease-out);
+  will-change: transform;
+}
+.landing-spot[data-hot='true'] { opacity: 1; }
+.dark .landing-spot { background: radial-gradient(circle, rgb(240 163 189 / 0.14), transparent 62%); }
+.tilt-card {
+  position: relative;
+  transition: transform 320ms var(--ease-out), translate 220ms var(--ease-out), border-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+.tilt-card[data-tilting='true'] {
+  transition: transform 80ms linear, translate 220ms var(--ease-out), border-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out);
+}
+.tilt-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.38), transparent 55%);
+  opacity: 0;
+  transition: opacity 320ms var(--ease-out);
+}
+.dark .tilt-card::after { background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.12), transparent 55%); }
+.tilt-card[data-tilting='true']::after { opacity: 1; }
+/* .still-card: the guide's hover border and shadow without its lift. */
+.still-card { transition: border-color 220ms var(--ease-out), box-shadow 220ms var(--ease-out); }
+@media (hover: hover) {
+  .lift-card:hover, .still-card:hover { border-color: var(--primary-text); box-shadow: 0 10px 28px rgb(60 10 30 / 0.14); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lift-card:hover { translate: 0 -3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .landing-spot { display: none; }
+  .tilt-card { transition: none; }
+}
+
+/* Night, 2026-12-16: position cards do not lean or lift (unlike docs/ui-guide.html .gc); on hover a light runs round the border. */
+@property --ring-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.ring-card { position: relative; }
+.ring-card::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2px;
+  pointer-events: none;
+  background: conic-gradient(from var(--ring-angle), transparent 0 45%, var(--primary-text) 80%, transparent);
+  /* Keep only the 2px rim: the whole box minus its content box. */
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 220ms var(--ease-out);
+}
+@keyframes ring-run { to { --ring-angle: 360deg; } }
+@media (hover: hover) {
+  .ring-card:hover::before { opacity: 1; animation: ring-run 2.4s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ring-card::before { transition: none; }
+  .ring-card:hover::before { animation: none; background: var(--primary-text); }
+}
+
+/* Landing motion (docs/ui-guide.html, the motion layer). Everything here stops under reduced motion. */
+/* A button that lifts on hover keeps this strip under it, so a pointer at its lower edge does not fall out. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lift-button::before { content: ''; position: absolute; inset-inline: 0; top: 100%; height: 3px; }
+}
+.press-ripple-clip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
+.press-ripple-dot {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.28;
+  transform: scale(0);
+  animation: press-ripple 320ms var(--ease-out) forwards;
+}
+@keyframes press-ripple { to { transform: scale(1); opacity: 0; } }
+.nav-ink {
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  width: 100px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--primary-text);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 320ms var(--ease-out), opacity 320ms var(--ease-out);
+}
+.reveal-word { display: inline-block; }
+[data-mounted] .reveal-word { animation: reveal-word 320ms var(--ease-out) both; animation-delay: calc(var(--i) * 55ms + 150ms); }
+@keyframes reveal-word { from { opacity: 0; transform: translateY(0.45em); filter: blur(6px); } }
+.landing-rise-answer { animation: landing-rise 220ms var(--ease-out) both; }
+@keyframes landing-rise { from { opacity: 0; transform: translateY(10px); } }
+/* the new theme opens as a circle from the button */
+html.theme-circle::view-transition-old(root), html.theme-circle::view-transition-new(root) { mix-blend-mode: normal; }
+html.theme-circle::view-transition-old(root) { animation: none; }
+html.theme-circle::view-transition-new(root) { animation: theme-circle 320ms var(--ease-out); }
+@keyframes theme-circle {
+  from { clip-path: circle(0 at var(--vx, 50%) var(--vy, 0)); }
+  to { clip-path: circle(150vmax at var(--vx, 50%) var(--vy, 0)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .press-ripple-clip, .nav-ink { display: none; }
+  [data-mounted] .reveal-word, .landing-rise-answer { animation: none; }
+}
+
+/* Registration: the chosen transcript (docs/ui-guide.html .drop card: .sk lines, .prog bar, .tu-ck line). */
+.transcript-frame {
+  flex: none;
+  width: 56px;
+  height: 72px;
+  overflow: hidden;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted);
+}
+.transcript-frame i {
+  display: block;
+  height: 12px;
+  margin: 4px 0;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--muted), var(--border), var(--muted)) 0 0 / 200% 100%;
+  animation: transcript-flow 1.4s linear infinite;
+}
+.transcript-frame i:first-child { margin-top: 2px; }
+.transcript-frame i:nth-child(2) { width: 70%; }
+.transcript-progress {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--primary), #c2477a, var(--primary)) 0 0 / 200% 100%;
+  animation: transcript-flow 2s linear infinite;
+}
+.transcript-check { animation: transcript-in 320ms var(--ease-out) both; }
+@keyframes transcript-flow { to { background-position: -200% 0; } }
+@keyframes transcript-in { from { opacity: 0; transform: translateX(-4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .transcript-frame i, .transcript-progress, .transcript-check { animation: none; }
+}
+
+/* A phone screen with the dashboard's bottom menu: toasts sit above it (docs/ui-guide.html). */
+@media (max-width: 767px) {
+  body:has([data-bottom-nav]) {
+    --bottom-nav: 3.75rem;
+  }
+}

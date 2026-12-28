@@ -1,11 +1,11 @@
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-from app.config import settings
+from app.core.db_url import get_database_url
 
 
 engine = create_engine(
-    settings.DATABASE_URL,
+    get_database_url(),
     pool_pre_ping=True,
     connect_args={
         "sslmode": "require"
@@ -44,13 +44,13 @@ def test_connection():
             result = connection.execute(text("SELECT 1"))
 
             print(
-                "✅ Supabase Connected:",
+                "[ok] Supabase connected:",
                 result.fetchone()
             )
 
     except Exception as e:
 
         print(
-            "❌ Database Error:",
+            "[error] database:",
             e
         )

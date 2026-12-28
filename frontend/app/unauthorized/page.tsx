@@ -1,68 +1,101 @@
 'use client'
 
-import { motion } from 'motion/react'
+import { useState, useSyncExternalStore } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 import Link from 'next/link'
-import { Shield, ArrowLeft } from 'lucide-react'
+import { ROLE_LABELS } from '@/components/auth/role-switcher'
+import { toast } from '@/components/ui/toast'
+import { useAuth } from '@/lib/auth-context'
+import { useLanguage } from '@/lib/language-context'
+import { canAccessRoute, homeRouteForRole, safeRedirect, type AppRole } from '@/lib/rbac'
+
+// Wording from docs/ui-guide.html, "403 ไม่มีสิทธิ์".
+const TEXT = {
+  th: {
+    title: 'ไม่มีสิทธิ์เข้าถึง',
+    body: 'บัญชีนี้ไม่มีสิทธิ์ใช้หน้านี้',
+    home: 'กลับหน้าหลัก',
+    switchTo: (role: string) => `สลับเป็น ${role}`,
+    failed: 'สลับบทบาทไม่สำเร็จ ลองใหม่อีกครั้ง',
+  },
+  en: {
+    title: 'No access',
+    body: 'This account cannot use this page',
+    home: 'Back to home',
+    switchTo: (role: string) => `Switch to ${role}`,
+    failed: 'Could not switch role. Please try again',
+  },
+}
+
+// ProtectedRoute sends the page the person tried to open in ?from=
+const subscribe = (onChange: () => void) => {
+  window.addEventListener('popstate', onChange)
+  return () => window.removeEventListener('popstate', onChange)
+}
+const fromInUrl = () => new URLSearchParams(window.location.search).get('from')
+const noFrom = () => null
 
 export default function UnauthorizedPage() {
+  const { user, isAuthenticated, switchRole } = useAuth()
+  const from = useSyncExternalStore(subscribe, fromInUrl, noFrom)
+  const [switching, setSwitching] = useState(false)
+  const { language } = useLanguage()
+  const reduceMotion = useReducedMotion()
+  const homeRoute = isAuthenticated ? homeRouteForRole(user?.role) : '/login'
+  const text = TEXT[language]
+  // Another role this account holds that may open the page that was refused (R12 role switcher).
+  const otherRoles: AppRole[] = (user?.roles ?? []).filter(
+    (role) => role !== user?.role && (from === null || canAccessRoute(role, from.split('?')[0]))
+  )
+
+  const change = async (role: AppRole) => {
+    setSwitching(true)
+    try {
+      const active = await switchRole(role)
+      window.location.assign(safeRedirect(from, active))
+    } catch {
+      setSwitching(false)
+      toast.error(text.failed)
+    }
+  }
+
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
+    <motion.main
+      initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-      className="min-h-screen bg-linear-to-br from-slate-50 to-slate-100 flex items-center justify-center p-4"
+      transition={{ duration: reduceMotion ? 0 : 0.25 }}
+      className="flex min-h-screen items-center justify-center bg-surface px-5 py-10 text-foreground"
     >
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={reduceMotion ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="w-full max-w-md"
+        transition={{ duration: reduceMotion ? 0 : 0.25 }}
+        className="w-full max-w-sm rounded-[14px] border border-border bg-card p-4 text-center"
       >
-        <div className="rounded-3xl border border-border bg-background p-8 text-center shadow-2xl shadow-primary/10">
-          {/* Icon */}
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 0.2, type: 'spring' }}
-            className="flex size-20 items-center justify-center rounded-2xl bg-destructive/10 text-destructive mx-auto mb-6"
+        <div className="font-display text-[44px] font-bold leading-none text-primary-text">403</div>
+        <h1 className="mt-2 text-base font-semibold text-foreground">{text.title}</h1>
+        <p className="mb-3 mt-1 text-sm text-muted-foreground">{text.body}</p>
+
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link
+            href={homeRoute}
+            className="inline-flex min-h-11 items-center justify-center rounded-[10px] border border-border px-3.5 text-sm font-semibold text-foreground transition-[background-color] duration-150 hover:bg-muted"
           >
-            <Shield className="size-10" />
-          </motion.div>
-
-          {/* Content */}
-          <h1 className="font-display text-3xl font-bold text-foreground mb-2">
-            Access Denied
-          </h1>
-
-          <p className="text-muted-foreground mb-6">
-            You don't have permission to access this resource. Your current role may not have access to this area.
-          </p>
-
-          {/* Action Buttons */}
-          <div className="space-y-3">
-            <Link
-              href="/dashboard"
-              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl bg-primary text-primary-foreground font-semibold transition hover:opacity-90"
+            {text.home}
+          </Link>
+          {otherRoles.map((role) => (
+            <button
+              key={role}
+              type="button"
+              disabled={switching}
+              onClick={() => void change(role)}
+              className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-primary px-3.5 text-sm font-semibold text-primary-foreground transition-opacity duration-150 hover:opacity-90 disabled:opacity-60"
             >
-              <ArrowLeft className="size-4" />
-              Back to Dashboard
-            </Link>
-
-            <Link
-              href="/"
-              className="flex items-center justify-center gap-2 w-full h-12 rounded-xl border border-border text-foreground font-semibold transition hover:bg-surface"
-            >
-              <ArrowLeft className="size-4" />
-              Back to Home
-            </Link>
-          </div>
-
-          {/* Help Text */}
-          <p className="mt-6 text-xs text-muted-foreground">
-            If you believe this is an error, please contact your administrator.
-          </p>
+              {text.switchTo(ROLE_LABELS[role][language])}
+            </button>
+          ))}
         </div>
       </motion.div>
-    </motion.div>
+    </motion.main>
   )
 }

@@ -1,0 +1,25 @@
+# Local development: the API and its Redis. The database stays on Supabase.
+services:
+  api:
+    build: ./backend
+    env_file: backend/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+      # Mailpit runs on the host, so "localhost" from backend/.env is not it.
+      SMTP_HOST: host.docker.internal
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ./backend/backups:/app/backups
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  redis:
+    # Not published: only the API needs it, and 6379 is often already taken.
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5

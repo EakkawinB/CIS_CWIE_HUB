@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     DateTime
 )
+from sqlalchemy.orm import synonym
 
 from sqlalchemy.sql import func
 
@@ -27,28 +28,44 @@ class OTPCode(Base):
         index=True
     )
 
-    # 'student' | 'teacher' | 'staff'
+    # 'student' | 'advisor' | 'mentor' | 'staff' | 'admin'
     role = Column(
         String(20),
         nullable=False
     )
 
-    otp = Column(
+    # Physical column in public.otp_codes is `otp_hash`.
+    # The service stores HMAC-SHA256(otp, key derived from SECRET_KEY), never
+    # the plaintext OTP. `otp` is kept as a synonym for the audit writer;
+    # verification itself happens against Redis.
+    otp_hash = Column(
         String,
         nullable=False
     )
 
-    is_used = Column(
+    otp = synonym("otp_hash")
+
+    failed_attempts = Column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0"
+    )
+
+    is_locked = Column(
         Boolean,
-        default=False
+        nullable=False,
+        default=False,
+        server_default="false"
     )
 
     expired_at = Column(
-        DateTime,
+        DateTime(timezone=True),
         nullable=False
     )
 
     created_at = Column(
-        DateTime,
-        server_default=func.now()
+        DateTime(timezone=True),
+        server_default=func.now(),
+        index=True,
     )

@@ -1,0 +1,10 @@
+export type StudentTab =
+  | 'dashboard'
+  | 'documents'
+  | 'announcements'
+  | 'matching'
+  | 'timesheets'
+  | 'diaries'
+  | 'examination'
+  | 'companies'
+  | 'profile'

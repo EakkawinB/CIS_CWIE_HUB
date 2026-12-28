@@ -1,0 +1,13 @@
+# Secrets and local state must never be copied into the image.
+.env
+.env.*
+!.env.example
+backups/
+
+venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.vscode/
+tests/

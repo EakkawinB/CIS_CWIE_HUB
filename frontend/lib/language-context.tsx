@@ -1,7 +1,8 @@
 'use client'
 
-import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore, ReactNode } from 'react'
 import type { Language } from './translations'
+import i18n from './i18n'
 
 interface LanguageContextType {
   language: Language
@@ -10,28 +11,31 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined)
 
+const DEFAULT_LANGUAGE: Language = 'th'
+
+function subscribe(onChange: () => void) {
+  i18n.on('languageChanged', onChange)
+  return () => i18n.off('languageChanged', onChange)
+}
+
+const currentLanguage = (): Language => (i18n.language?.startsWith('en') ? 'en' : DEFAULT_LANGUAGE)
+
+// The server has no saved choice, so it always renders Thai.
+const serverLanguage = (): Language => DEFAULT_LANGUAGE
+
+function setLanguage(lang: Language) {
+  i18n.changeLanguage(lang)
+  localStorage.setItem('language', lang)
+  localStorage.setItem('i18nextLng', lang)
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>('en')
-  const [mounted, setMounted] = useState(false)
+  const language = useSyncExternalStore(subscribe, currentLanguage, serverLanguage)
 
   useEffect(() => {
-    setMounted(true)
-    const saved = localStorage.getItem('language') as Language | null
-    if (saved && (saved === 'en' || saved === 'th')) {
-      setLanguageState(saved)
-      document.documentElement.lang = saved
-    }
-  }, [])
+    document.documentElement.lang = language
+  }, [language])
 
-  const setLanguage = (lang: Language) => {
-    setLanguageState(lang)
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('language', lang)
-      document.documentElement.lang = lang
-    }
-  }
-
-  // Provide context to children regardless of mounted state
   return (
     <LanguageContext.Provider value={{ language, setLanguage }}>
       {children}
@@ -41,14 +45,14 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
 export function useLanguage() {
   const context = useContext(LanguageContext)
-  
+
   // Return default value if context is not available (during SSR/initial render)
   if (!context) {
     return {
-      language: 'en' as Language,
+      language: DEFAULT_LANGUAGE,
       setLanguage: () => {},
     }
   }
-  
+
   return context
 }

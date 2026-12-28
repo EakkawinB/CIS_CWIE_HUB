@@ -1,0 +1,8 @@
+# pnpm 11 reads these settings here, not from package.json.
+overrides:
+  hono: 4.12.25
+
+allowBuilds:
+  # Prebuilt binaries arrive as optional packages, and next.config
+  # turns image optimization off, so sharp's script is not needed.
+  sharp: false

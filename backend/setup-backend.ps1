@@ -1,4 +1,4 @@
-# CIS CWIE Hub - Backend Setup Script
+﻿# CIS CWIE Hub - Backend Setup Script
 # This script prepares the backend for local development
 
 Write-Host "╔════════════════════════════════════════╗" -ForegroundColor Cyan
@@ -53,7 +53,7 @@ Write-Host "   1. Start Redis (if not running):"
 Write-Host "      redis-server" -ForegroundColor Gray
 Write-Host ""
 Write-Host "   2. Start backend server:"
-Write-Host "      python -m uvicorn app.main:app --reload" -ForegroundColor Gray
+Write-Host "      python -m uvicorn app.main:app --reload --reload-dir app --reload-delay 1 --forwarded-allow-ips=" -ForegroundColor Gray
 Write-Host ""
 Write-Host "   3. Open http://localhost:8000/docs" -ForegroundColor Gray
 Write-Host "      for API documentation"
