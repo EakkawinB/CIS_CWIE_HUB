@@ -156,7 +156,7 @@ const RESUME = { id: 1, document_type: 'resume', status: 'uploaded', uploaded_at
 async function student(page: Page, tab: string, replies: Record<string, unknown> = {}) {
   signedInAs(page, 'student')
   await stubApi(page, {
-    '/students/me': profile, '/students/me/advisor': {}, '/students/me/timesheets': [], '/documents/me': [],
+    '/students/me': profile, '/students/me/advisor': {}, '/documents/me': [],
     '/documents/resume/me': reply({ detail: 'not found' }, 404),
     '/me/company-proposals': [], '/me/company-proposals/job-fields': [],
     '/companies/browse': [company],

@@ -16,6 +16,7 @@ export type StaffTab =
   | 'companies'
   | 'proposals'
   | 'mentors'
+  | 'work-log'
   | 'advisors'
   | 'documents'
   | 'examination'

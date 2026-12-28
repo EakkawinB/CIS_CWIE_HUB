@@ -340,7 +340,7 @@ export function DashboardShell({
               role="tablist"
               aria-label={group.label[language]}
               onKeyDown={moveTab}
-              className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1"
+              className="mb-5 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1 scroll-px-1"
             >
               {group.children.map((child) => {
                 const selected = child.id === activeItemId

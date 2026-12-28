@@ -1,6 +1,6 @@
 """What the diary and the timesheet share: the placement's weeks (R10, R39)."""
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -10,7 +10,11 @@ from app.core.identity import get_student_for_user
 from app.core.round_phase import BANGKOK
 from app.models.internship import Internship
 from app.models.student import Student
+from app.models.timesheet import Timesheet
+from app.models.weekly_diary import WeeklyDiary
 from app.models.weekly_period import WeeklyPeriod
+from app.services.mentor_invitation_service import THAI_MONTHS
+from app.services.weekly_periods import plan_weeks
 
 
 def refuse(code: str, message: str, status_code: int = 409) -> HTTPException:
@@ -74,3 +78,48 @@ def writable_week(db: Session, current_user: dict, period_id: UUID) -> tuple[Stu
     if period.start_date > today():
         raise refuse("week_not_open", "ยังไม่ถึงสัปดาห์นี้")
     return student, period
+
+
+def _thai_day(day: date) -> str:
+    return f"{day.day} {THAI_MONTHS[day.month - 1]}"
+
+
+def _monday(day: date) -> date:
+    return day - timedelta(days=day.weekday())
+
+
+def replan(db: Session, internship_id: UUID, start: date, end: date, deadline_days: int) -> None:
+    """Fit a confirmed placement's weeks to new dates (R13, R39).
+
+    A week with a diary or a timesheet, drafts too, may grow but never shrink or go.
+    The rows are locked first, so a save that is under way is seen or waits.
+    """
+    rows = db.query(WeeklyPeriod).filter(WeeklyPeriod.internship_id == internship_id).with_for_update().all()
+    used = {
+        key for model in (WeeklyDiary, Timesheet)
+        for (key,) in db.query(model.period_id).filter(model.internship_id == internship_id)
+    }
+    planned = {_monday(first): (number, first, last, due)
+               for number, first, last, due in plan_weeks(start, end, deadline_days)}
+    old = {_monday(row.start_date): row for row in rows}
+    for monday, row in sorted(old.items()):
+        week = planned.get(monday)
+        if row.period_id in used and (week is None or week[1] > row.start_date or week[2] < row.end_date):
+            side = (f"วันสิ้นสุดก่อน {_thai_day(row.end_date)}" if end < row.end_date
+                    else f"วันเริ่มหลัง {_thai_day(row.start_date)}")
+            raise refuse("week_has_work", f"สัปดาห์ {row.week_no} มีข้อมูลแล้ว เลื่อน{side} ไม่ได้")
+
+    # Numbers move when the start moves; park them so the unique pair is never hit half way.
+    for row in rows:
+        row.week_no += 1000
+    for monday, row in old.items():
+        if monday not in planned:
+            db.delete(row)
+    db.flush()
+    for monday, (number, first, last, due) in planned.items():
+        row = old.get(monday)
+        if row is None:
+            db.add(WeeklyPeriod(internship_id=internship_id, week_no=number, start_date=first, end_date=last,
+                                student_deadline_at=due.astimezone(timezone.utc)))
+        else:
+            row.week_no, row.start_date, row.end_date = number, first, last

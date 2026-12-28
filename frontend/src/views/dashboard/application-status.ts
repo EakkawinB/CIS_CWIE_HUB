@@ -87,7 +87,7 @@ const REFUSALS_EN: Record<string, string> = {
   documents_missing: 'Some required documents are not approved yet',
   file: 'This file type or size is not accepted',
   approved: 'This document is approved and cannot be replaced. Ask department staff',
-  changed: 'The student sent a new file. Open it again before deciding',
+  changed: 'This changed after you opened it. Look again before deciding',
   confirmed: 'The student has confirmed a placement, so the approval cannot be undone',
   name_taken: 'A document with this name already exists',
   template_not_required: 'A template is only for download and cannot be required',
@@ -112,6 +112,12 @@ const REFUSALS_EN: Record<string, string> = {
   expired: 'This link has expired',
   otp_required: 'Confirm a one-time code for this email first',
   retry: 'That could not be saved. Please try again',
+  week_not_open: 'That week has not started yet',
+  locked: 'This was already sent and cannot be edited',
+  read_only: 'The internship has ended. Read only',
+  no_file: 'Attach a file before sending',
+  reason_required: 'Please give a reason',
+  week_has_work: 'That week already has a diary or a timesheet, so it cannot be shortened or removed',
 }
 
 export function refusalText(error: unknown, language: Language, fallback: string) {

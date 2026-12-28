@@ -83,6 +83,11 @@ const TEXT = {
     keep: 'ไม่ยกเลิก',
     startedNote: 'เริ่มฝึกแล้ว ยกเลิกไม่ได้',
     badRange: 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม',
+    changeDays: 'แก้วันฝึก',
+    changeTitle: (name: string) => `แก้วันฝึก · ${name}`,
+    changeNote: 'สัปดาห์ที่มีบันทึกหรือใบลงเวลาแล้ว (รวมร่าง) จะสั้นลงหรือถูกลบไม่ได้',
+    changeSave: 'บันทึก',
+    changeKeep: 'ยกเลิก',
   },
   en: {
     crumb: 'Placements /',
@@ -142,12 +147,21 @@ const TEXT = {
     keep: 'Keep it',
     startedNote: 'The internship has started, so it cannot be cancelled',
     badRange: 'The end date must not be before the start date',
+    changeDays: 'Change dates',
+    changeTitle: (name: string) => `Change dates · ${name}`,
+    changeNote: 'A week with a diary or a timesheet (drafts too) cannot be shortened or removed',
+    changeSave: 'Save',
+    changeKeep: 'Cancel',
   },
 }
 
 type Text = (typeof TEXT)['th']
 /** True when the server accepted the action. */
-type Act = (application: StaffApplicationResponseDto, run: () => Promise<StaffApplicationResponseDto>) => Promise<boolean>
+type Act = (
+  application: StaffApplicationResponseDto,
+  run: () => Promise<StaffApplicationResponseDto>,
+  refused?: (message: string) => void
+) => Promise<boolean>
 
 // The statuses the server can step back one step (R32).
 const CAN_STEP_BACK = ['interview_passed', 'interview_rejected', 'placement_offered', 'placement_rejected']
@@ -198,7 +212,7 @@ export function StaffApplications({
   const groups = new Map<string, StaffApplicationResponseDto[]>()
   for (const item of applications) groups.set(item.position_id, [...(groups.get(item.position_id) ?? []), item])
 
-  const act: Act = async (application, run) => {
+  const act: Act = async (application, run, refused = setProblem) => {
     setSelectedId(application.application_id)
     setBusy(true)
     setProblem(null)
@@ -209,7 +223,7 @@ export function StaffApplications({
       dashboardToast(t.saved)
       if (result.email_sent === false) setMailFailed((names) => [...names, nameOf(application)])
     } catch (failure) {
-      setProblem(refusalText(failure, language, t.failed))
+      refused(refusalText(failure, language, t.failed))
     }
     // Also after a refusal: it usually means the lists on screen are old.
     await onReload()
@@ -621,6 +635,8 @@ function Placement({
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [noReason, setNoReason] = useState(false)
+  const [changing, setChanging] = useState(false)
+  const [refusal, setRefusal] = useState<string | null>(null)
   const offered = application.status === 'placement_offered'
   const [today] = bangkok(new Date().toISOString())
   const started = !offered && Boolean(application.start_date) && (application.start_date as string) <= today
@@ -630,6 +646,22 @@ function Placement({
     if (end < start) return setBadRange(true)
     void act(application, () => setPlacementDates(id, { start_date: start, end_date: end }))
   }
+  const openChange = () => {
+    setStart(application.start_date ?? '')
+    setEnd(application.end_date ?? '')
+    setBadRange(false)
+    setRefusal(null)
+    setChanging(true)
+  }
+  // After confirmation the weeks move too, so a refusal is shown in the dialog that asked.
+  const change = async (event: FormEvent) => {
+    event.preventDefault()
+    if (end < start) return setBadRange(true)
+    setRefusal(null)
+    if (await act(application, () => setPlacementDates(id, { start_date: start, end_date: end }), setRefusal)) {
+      setChanging(false)
+    }
+  }
   const cancel = async () => {
     const why = reason.trim()
     if (!why) return setNoReason(true)
@@ -637,7 +669,7 @@ function Placement({
     if (await act(application, () => cancelPlacement(id, why))) setReason('')
   }
 
-  const input = (name: string, label: string, value: string, change: (next: string) => void) => (
+  const input = (name: string, label: string, value: string, change: (next: string) => void, locked = !offered) => (
     <div>
       <label htmlFor={`${id}-${name}`} className="block text-sm font-medium">
         {label}
@@ -646,7 +678,7 @@ function Placement({
         id={`${id}-${name}`}
         type="date"
         value={value}
-        disabled={!offered}
+        disabled={locked}
         onChange={(event) => {
           change(event.target.value)
           setBadRange(false)
@@ -663,15 +695,20 @@ function Placement({
       <form onSubmit={save} noValidate>
         <p className="mb-1.5 text-sm font-semibold">{t.placement}</p>
         <div className="grid gap-x-2 gap-y-2 sm:grid-cols-2">
-          {input('start', t.startDay, start, setStart)}
-          {input('end', t.endDay, end, setEnd)}
+          {input('start', t.startDay, offered ? start : (application.start_date ?? ''), setStart)}
+          {input('end', t.endDay, offered ? end : (application.end_date ?? ''), setEnd)}
         </div>
-        {badRange ? (
+        {badRange && offered ? (
           <p role="alert" className="mt-2 text-[13px] text-destructive">
             {t.badRange}
           </p>
         ) : null}
-        <div className="mt-3 flex justify-end">
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          {offered ? null : (
+            <button type="button" disabled={busy} onClick={openChange} className={outline}>
+              {t.changeDays}
+            </button>
+          )}
           {offered ? (
             <button type="submit" disabled={busy || !start || !end} className={filled}>
               {t.saveDays}
@@ -686,6 +723,33 @@ function Placement({
           <p className="mt-2 text-xs text-muted-foreground">{offered ? t.daysNote : t.startedNote}</p>
         ) : null}
       </form>
+      <DashboardDialog
+        open={changing}
+        onOpenChange={setChanging}
+        title={t.changeTitle(nameOf(application))}
+        closeLabel={t.close}
+        footer={
+          <>
+            <button type="button" onClick={() => setChanging(false)} className={outline}>
+              {t.changeKeep}
+            </button>
+            <button type="submit" form={`${id}-change`} disabled={busy || !start || !end} className={filled}>
+              {t.changeSave}
+            </button>
+          </>
+        }
+      >
+        <form id={`${id}-change`} onSubmit={change} noValidate className="space-y-2">
+          {input('new-start', t.startDay, start, setStart, false)}
+          {input('new-end', t.endDay, end, setEnd, false)}
+          <p className="text-[13px] text-muted-foreground">{t.changeNote}</p>
+          {badRange || refusal ? (
+            <p role="alert" className="text-[13px] text-destructive">
+              {badRange ? t.badRange : refusal}
+            </p>
+          ) : null}
+        </form>
+      </DashboardDialog>
       <DashboardDialog
         open={cancelling}
         onOpenChange={(open) => {

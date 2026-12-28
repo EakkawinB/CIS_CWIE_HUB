@@ -28,6 +28,7 @@ from app.schemas.weekly_diary import (
     DiarySubmit,
     HoursSettings,
     ReopenRequest,
+    WeekStudent,
     WeeksResponse,
 )
 from app.services import timesheet_service, week_overview_service, weekly_diary_service
@@ -168,6 +169,17 @@ def reopen_diary(diary_id: UUID, data: ReopenRequest, http_request: Request,
     record_audit(db, current_user, http_request, "diary.reopen", target_type="weekly_diary",
                  target_id=result.diary_id, details={"reason": reason})
     return result
+
+
+@router.get("/staffs/weeks/students", response_model=list[WeekStudent])
+def staff_week_students(current_user=Depends(require_role("staff")), db: Session = Depends(get_db)):
+    return week_overview_service.placed_students(db)
+
+
+@router.get("/staffs/students/{student_id}/weeks", response_model=WeeksResponse)
+def staff_student_weeks(student_id: int, current_user=Depends(require_role("staff")),
+                        db: Session = Depends(get_db)):
+    return week_overview_service.student_weeks(db, student_id)
 
 
 @router.get("/staffs/hours-settings", response_model=HoursSettings)

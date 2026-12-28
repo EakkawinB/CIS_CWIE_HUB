@@ -2,9 +2,6 @@ import axios from 'axios'
 
 import api from './api'
 
-export type TimesheetStatus = 'pending' | 'approved' | 'rejected'
-export type TimesheetReviewStatus = Extract<TimesheetStatus, 'approved' | 'rejected'>
-
 export interface MentorStudentDto {
   student_id: number
   student_code: string | null
@@ -16,26 +13,6 @@ export interface MentorStudentDto {
   internship_status: string
   start_date: string | null
   end_date: string | null
-}
-
-export interface TimesheetDto {
-  timesheet_id: string
-  student_id: number
-  student_code: string | null
-  student_name: string
-  internship_id: string
-  company_name: string
-  position_name: string
-  week_start_date: string
-  week_end_date: string
-  total_hours: number
-  description: string | null
-  status: TimesheetStatus
-  review_note: string | null
-  reviewed_by: string | null
-  reviewed_at: string | null
-  created_at: string
-  updated_at: string
 }
 
 export interface EvaluationDto {
@@ -55,18 +32,6 @@ export interface EvaluationDto {
   updated_at: string
 }
 
-export interface TimesheetCreateDto {
-  week_start_date: string
-  week_end_date: string
-  total_hours: number
-  description?: string | null
-}
-
-export interface TimesheetReviewDto {
-  status: TimesheetReviewStatus
-  review_note?: string | null
-}
-
 export interface EvaluationCreateDto {
   student_id: number
   period: string
@@ -78,26 +43,6 @@ export interface EvaluationCreateDto {
 export async function getMentorStudents(): Promise<MentorStudentDto[]> {
   const response = await api.get<MentorStudentDto[]>('/mentors/me/students')
   return Array.isArray(response.data) ? response.data : []
-}
-
-export async function getMentorTimesheets(
-  status?: TimesheetStatus
-): Promise<TimesheetDto[]> {
-  const response = await api.get<TimesheetDto[]>('/mentors/me/timesheets', {
-    params: status ? { status } : undefined,
-  })
-  return Array.isArray(response.data) ? response.data : []
-}
-
-export async function reviewMentorTimesheet(
-  timesheetId: string,
-  data: TimesheetReviewDto
-): Promise<TimesheetDto> {
-  const response = await api.patch<TimesheetDto>(
-    `/mentors/me/timesheets/${encodeURIComponent(timesheetId)}`,
-    data
-  )
-  return response.data
 }
 
 export async function getMentorEvaluations(): Promise<EvaluationDto[]> {
@@ -112,18 +57,6 @@ export async function createMentorEvaluation(
     '/mentors/me/evaluations',
     data
   )
-  return response.data
-}
-
-export async function getStudentTimesheets(): Promise<TimesheetDto[]> {
-  const response = await api.get<TimesheetDto[]>('/students/me/timesheets')
-  return Array.isArray(response.data) ? response.data : []
-}
-
-export async function submitStudentTimesheet(
-  data: TimesheetCreateDto
-): Promise<TimesheetDto> {
-  const response = await api.post<TimesheetDto>('/students/me/timesheets', data)
   return response.data
 }
 

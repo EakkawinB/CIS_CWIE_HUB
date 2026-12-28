@@ -19,10 +19,6 @@ import {
   type StudentAdvisorDto,
   type StudentProfileResponseDto,
 } from '@/src/services/api'
-import {
-  getStudentTimesheets,
-  type TimesheetDto,
-} from '@/src/services/phase2b-api'
 import type { CompanyBrowse } from '@/src/types/company'
 
 import { StudentAnnouncementsModule } from './student/student-announcements-module'
@@ -54,28 +50,6 @@ export function StudentDashboardView() {
   const [loading, setLoading] = useState(true)
   usePageLoading(loading)
   const [error, setError] = useState<string | null>(null)
-  const [timesheets, setTimesheets] = useState<TimesheetDto[]>([])
-  const [timesheetsLoading, setTimesheetsLoading] = useState(true)
-  const [timesheetsError, setTimesheetsError] = useState<string | null>(null)
-
-  const loadTimesheets = useCallback(async () => {
-    setTimesheetsLoading(true)
-    setTimesheetsError(null)
-    try {
-      setTimesheets(await getStudentTimesheets())
-    } catch (requestError) {
-      console.error('Student timesheets could not be loaded', requestError)
-      setTimesheets([])
-      setTimesheetsError(
-        isThai
-          ? 'ไม่สามารถโหลดใบลงเวลาของนักศึกษาได้ กรุณาลองใหม่'
-          : 'Student timesheets could not be loaded. Please try again.'
-      )
-    } finally {
-      setTimesheetsLoading(false)
-    }
-  }, [isThai])
-
   const loadDashboard = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -120,8 +94,7 @@ export function StudentDashboardView() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads student data on mount; restructure when module 6 rebuilds this screen
     void loadDashboard()
-    void loadTimesheets()
-  }, [loadDashboard, loadTimesheets])
+  }, [loadDashboard])
 
 
   let content: React.ReactNode
@@ -164,14 +137,7 @@ export function StudentDashboardView() {
         content = <StudentMatchingModule onOpenDocuments={() => setActiveTab('documents')} />
         break
       case 'timesheets':
-        content = (
-          <StudentTimesheetsModule
-            timesheets={timesheets}
-            loading={timesheetsLoading}
-            error={timesheetsError}
-            onRefresh={loadTimesheets}
-          />
-        )
+        content = <StudentTimesheetsModule />
         break
       case 'diaries':
         content = <StudentDiariesModule />

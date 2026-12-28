@@ -9,6 +9,7 @@ import {
 import { DashboardShell } from '@/components/dashboard/dashboard-shell'
 import { navigationByRole } from '@/components/dashboard/navigation'
 import { useLanguage } from '@/lib/language-context'
+import { weeksApi, type TimesheetRow } from '@/src/services/weeks-api'
 import {
   getCurrentAuthMe,
   getMyMentorProfile,
@@ -17,18 +18,16 @@ import {
 import {
   getMentorEvaluations,
   getMentorStudents,
-  getMentorTimesheets,
   type EvaluationDto,
   type MentorStudentDto,
-  type TimesheetDto,
 } from '@/src/services/phase2b-api'
 
 import { MentorDashboardOverview } from './mentor/mentor-dashboard-overview'
 import {
   MentorEvaluationModule,
   MentorStudentsModule,
-  MentorTimesheetReviewModule,
 } from './mentor/mentor-empty-modules'
+import { MentorTimesheetReviewModule } from './mentor/mentor-timesheet-review'
 import { MentorProfileModule } from './mentor/mentor-profile-module'
 import type { MentorTab } from './mentor/mentor-types'
 import { usePageLoading } from '@/components/feedback/page-loading'
@@ -41,7 +40,7 @@ type MentorDashboardData = {
 
 type MentorModuleData = {
   students: MentorStudentDto[]
-  timesheets: TimesheetDto[]
+  timesheets: TimesheetRow[]
   evaluations: EvaluationDto[]
   errors: {
     students: string | null
@@ -84,7 +83,7 @@ export function MentorDashboardView() {
     setModuleLoading(true)
     const [studentsResult, timesheetsResult, evaluationsResult] = await Promise.all([
       captureModuleData(getMentorStudents()),
-      captureModuleData(getMentorTimesheets()),
+      captureModuleData(weeksApi.mentorTimesheets()),
       captureModuleData(getMentorEvaluations()),
     ])
 
@@ -164,7 +163,7 @@ export function MentorDashboardView() {
             authEmail={data.authEmail}
             studentsCount={moduleData.students.length}
             pendingTimesheetsCount={
-              moduleData.timesheets.filter((item) => item.status === 'pending').length
+              moduleData.timesheets.filter((item) => item.status === 'submitted').length
             }
             evaluationsCount={moduleData.evaluations.length}
             moduleErrors={moduleData.errors}

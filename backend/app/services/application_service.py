@@ -25,6 +25,7 @@ from app.services.mentor_invitation_service import end_mentoring
 from app.services.position_capacity import not_cancelled, occupies_a_place, placed_count, places_taken
 from app.services.public_service import position_open_to, visible_company
 from app.services.student_document_service import discard_resume, document_gap, keep_resume
+from app.services.week_service import replan
 from app.services.weekly_periods import plan_weeks
 from app.core.identity import (
     get_advisor_for_user as resolve_advisor_for_user,
@@ -365,11 +366,8 @@ def confirm_placement(db: Session, current_user: dict, application_id: UUID) -> 
     db.add(internship)
     # Saved before its weeks: without a relationship the session does not order them.
     _save_placement(db, db.flush)
-    deadline_days = db.query(CwieSetting.diary_deadline_days).filter(
-        CwieSetting.academic_year_id == student.academic_year_id
-    ).scalar()
     for week_no, first, last, due in plan_weeks(
-        application.start_date, application.end_date, 0 if deadline_days is None else deadline_days
+        application.start_date, application.end_date, _deadline_days(db, student.academic_year_id)
     ):
         db.add(WeeklyPeriod(
             internship_id=internship.internship_id, week_no=week_no, start_date=first, end_date=last,
@@ -402,18 +400,33 @@ def confirm_placement(db: Session, current_user: dict, application_id: UUID) -> 
     return _to_application_response(application), [notice for notice in notices if notice]
 
 
+def _deadline_days(db: Session, academic_year_id: UUID) -> int:
+    days = db.query(CwieSetting.diary_deadline_days).filter(
+        CwieSetting.academic_year_id == academic_year_id).scalar()
+    return 0 if days is None else days
+
+
 def set_placement_dates(
     db: Session, current_user: dict, application_id: UUID, start_date: date, end_date: date
 ) -> tuple[StaffApplicationResponse, dict]:
-    """Staff fix one student's dates before the offer is confirmed (R13); returns the old ones."""
+    """Staff fix one student's dates, before or after the offer is confirmed (R13); returns the old ones."""
     _get_staff_for_user(db, current_user)
     application = _get_locked_application(db, application_id)
-    if application.status != "placement_offered":
-        raise _refuse("wrong_status", "แก้วันได้เฉพาะใบสมัครที่รอนักศึกษายืนยัน")
+    internship = None
+    if application.status == "confirmed":
+        internship = db.query(Internship).filter(
+            Internship.application_id == application_id, Internship.status == "placed"
+        ).with_for_update().first()
+    if application.status != "placement_offered" and internship is None:
+        raise _refuse("wrong_status", "แก้วันได้เฉพาะใบสมัครที่รอนักศึกษายืนยัน หรือที่ฝึกที่กำลังดำเนินการ")
     old = {
         "start_date": application.start_date and application.start_date.isoformat(),
         "end_date": application.end_date and application.end_date.isoformat(),
     }
+    if internship is not None:
+        replan(db, internship.internship_id, start_date, end_date,
+               _deadline_days(db, application.student.academic_year_id))
+        internship.start_date, internship.end_date = start_date, end_date
     application.start_date, application.end_date = start_date, end_date
     _commit_application(db, application)
     return _to_staff_application_response(application), old

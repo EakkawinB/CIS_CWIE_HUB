@@ -1,274 +1,256 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
-import {
-  Clock,
-  RefreshCw,
-  Send,
-} from 'lucide-react'
+// The weekly timesheet (R4, R39): one file and the hours, confirmed by the mentor.
+// Layout: the sketch Night approved over docs/ui-guide.html p-ts.
+import { useRef, useState, type FormEvent } from 'react'
 
+import { dashboardToast } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
-import {
-  getPhase2BErrorMessage,
-  submitStudentTimesheet,
-  type TimesheetDto,
-  type TimesheetStatus,
-} from '@/src/services/phase2b-api'
+import { weeksApi, type Week, type Weeks } from '@/src/services/weeks-api'
 
+import { refusalText } from '../application-status'
+import { LoadNotice, openFile, useLoaded, useUploadLimit } from '../document-tools'
+import { field, filled, outline } from '../staff/guide-styles'
 import {
-  DashboardBadge,
-  DashboardButton,
-  DashboardInput,
-  DashboardTextarea,
-  DataTable,
-  LoadingState,
-  dashboardToast,
-} from '@/components/dashboard/dashboard-primitives'
-import { createEnumFormatter } from '@/components/dashboard/enum-format'
+  WeekList,
+  WeekPage,
+  HoursTotal,
+  currentWeek,
+  dueText,
+  timesheetBadge,
+  weekText,
+  weekTitle,
+} from '../week-shared'
 
-import {
-  StudentEmptyModule,
-  StudentModuleHeader,
-  StudentPanel,
-  StudentPanelTitle,
-} from './student-module-primitives'
+const TYPES = ['application/pdf', 'image/jpeg', 'image/png']
 
-function formatDate(value: string, language: 'en' | 'th') {
-  const date = new Date(`${value}T00:00:00`)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(language === 'th' ? 'th-TH' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date)
+const TEXT = {
+  th: {
+    title: 'Timesheet',
+    crumb: 'Timesheet',
+    file: 'ไฟล์ timesheet',
+    attach: 'แนบไฟล์ PDF, JPG หรือ PNG',
+    attached: 'แนบแล้ว ยังไม่ส่ง',
+    attachedUnnamed: 'แนบไฟล์แล้ว ยังไม่ส่ง',
+    sent: 'ส่งไฟล์แล้ว',
+    none: 'ไม่มีไฟล์',
+    open: 'เปิดไฟล์',
+    change: 'เปลี่ยนไฟล์',
+    again: 'แนบใหม่',
+    hours: 'ชั่วโมงสัปดาห์นี้',
+    send: 'ส่ง',
+    sending: 'กำลังส่ง…',
+    done: 'ส่ง timesheet แล้ว',
+    range: 'กรอกชั่วโมง 0 ถึง 168',
+    badType: 'ไฟล์ต้องเป็น PDF, JPG หรือ PNG',
+    tooBig: (mb: number) => `ไฟล์ใหญ่เกิน ${mb} MB`,
+    failed: 'ทำรายการไม่สำเร็จ กรุณาลองใหม่',
+    revise: 'พี่เลี้ยงขอให้แก้',
+    note: 'เหตุผลจากพี่เลี้ยง',
+    result: (sent: number | null, confirmed: number | null) =>
+      confirmed === null ? `ส่ง ${sent} ชม.` : `ส่ง ${sent} ชม. · ยืนยัน ${confirmed} ชม.`,
+  },
+  en: {
+    title: 'Timesheet',
+    crumb: 'Timesheet',
+    file: 'Timesheet file',
+    attach: 'Attach a PDF, JPG or PNG',
+    attached: 'attached, not sent yet',
+    attachedUnnamed: 'File attached, not sent yet',
+    sent: 'File sent',
+    none: 'No file',
+    open: 'Open file',
+    change: 'Replace file',
+    again: 'Attach again',
+    hours: 'Hours this week',
+    send: 'Send',
+    sending: 'Sending…',
+    done: 'Timesheet sent',
+    range: 'Enter hours from 0 to 168',
+    badType: 'The file must be a PDF, JPG or PNG',
+    tooBig: (mb: number) => `The file is larger than ${mb} MB`,
+    failed: 'That did not work. Please try again',
+    revise: 'Mentor asked for changes',
+    note: 'Note from your mentor',
+    result: (sent: number | null, confirmed: number | null) =>
+      confirmed === null ? `Sent ${sent} h` : `Sent ${sent} h · confirmed ${confirmed} h`,
+  },
 }
 
-const formatTimesheetStatus = createEnumFormatter('timesheetStatus')
+export function StudentTimesheetsModule() {
+  const { language } = useLanguage()
+  const t = TEXT[language]
+  const w = weekText(language)
+  const { data, failed, reload } = useLoaded(weeksApi.mine)
+  const [picked, setPicked] = useState('')
+  const [now] = useState(() => Date.now())
 
-function statusTone(status: TimesheetStatus) {
-  return status === 'approved'
-    ? ('success' as const)
-    : status === 'rejected'
-      ? ('destructive' as const)
-      : ('warning' as const)
-}
+  const page = (content: React.ReactNode) => (
+    <WeekPage id="student-timesheets-module" crumb={t.crumb} title={t.title}>
+      {content}
+    </WeekPage>
+  )
+  if (!data) return page(<LoadNotice failed={failed} onRetry={reload} />)
+  const week = data.weeks.find((item) => item.period_id === picked) ?? currentWeek(data.weeks)
+  if (!week) return page(<p className="text-sm text-muted-foreground">{w.noPlacement}</p>)
 
-function InlineError({ message }: { message: string }) {
-  return (
-    <div className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive" role="alert">
-      {message}
-    </div>
+  return page(
+    <>
+      {data.writable ? null : <p className="mb-2 text-sm text-muted-foreground">{w.finished}</p>}
+      <WeekSheet key={week.period_id} week={week} data={data} reload={reload} />
+      <HoursTotal done={data.confirmed_hours} minimum={data.min_total_hours} language={language} />
+      <WeekList
+        weeks={data.weeks}
+        selected={week.period_id}
+        onSelect={setPicked}
+        language={language}
+        badgeOf={(item) => timesheetBadge(item, language, now)}
+        details={(item) => [
+          item.timesheet?.reported_hours != null && `${item.timesheet.reported_hours} ${w.hours}`,
+          item.timesheet?.late && w.late,
+        ]}
+      />
+    </>
   )
 }
 
-export function StudentTimesheetsModule({
-  timesheets,
-  loading,
-  error,
-  onRefresh,
-}: {
-  timesheets: TimesheetDto[]
-  loading: boolean
-  error: string | null
-  onRefresh: () => Promise<void>
-}) {
+function WeekSheet({ week, data, reload }: { week: Week; data: Weeks; reload: () => void }) {
   const { language } = useLanguage()
-  const isThai = language === 'th'
-  const [weekStartDate, setWeekStartDate] = useState('')
-  const [weekEndDate, setWeekEndDate] = useState('')
-  const [totalHours, setTotalHours] = useState('')
-  const [description, setDescription] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [feedback, setFeedback] = useState<{ tone: 'error'; message: string } | null>(null)
-  const [weekStartError, setWeekStartError] = useState<string | undefined>()
-  const [weekEndError, setWeekEndError] = useState<string | undefined>()
-  const [hoursError, setHoursError] = useState<string | undefined>()
+  const t = TEXT[language]
+  const entry = week.timesheet
+  const editable =
+    data.writable && week.open && (!entry || entry.status === 'draft' || entry.status === 'revision_requested')
+  const asked = entry && entry.status !== 'approved' && entry.status !== 'submitted' && entry.review_note
+  const [hours, setHours] = useState(entry?.reported_hours?.toString() ?? '')
+  const [name, setName] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const limit = useUploadLimit()
 
-  const validateWeek = () => {
-    if (!weekStartDate || !weekEndDate) {
-      const message = isThai ? 'กรุณาระบุช่วงวันที่' : 'Enter a week range.'
-      setWeekStartError(message)
-      setWeekEndError(message)
-      return false
-    }
-    const start = new Date(`${weekStartDate}T00:00:00`)
-    const end = new Date(`${weekEndDate}T00:00:00`)
-    const days = Math.round((end.getTime() - start.getTime()) / 86_400_000)
-    if (end < start) {
-      const message = isThai ? 'วันที่สิ้นสุดต้องไม่อยู่ก่อนวันที่เริ่มต้น' : 'The end date cannot be before the start date.'
-      setWeekEndError(message)
-      setWeekStartError(undefined)
-      return false
-    }
-    if (days > 6) {
-      const message = isThai ? 'ช่วงสัปดาห์ต้องไม่เกิน 7 วัน' : 'The week range must not exceed 7 days.'
-      setWeekEndError(message)
-      setWeekStartError(undefined)
-      return false
-    }
-    setWeekStartError(undefined)
-    setWeekEndError(undefined)
-    return true
-  }
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setFeedback(null)
-
-    const hours = Number(totalHours)
-    if (!Number.isFinite(hours) || hours <= 0 || hours > 168) {
-      setHoursError(isThai ? 'กรุณาระบุชั่วโมงงานระหว่าง 1–168 ชั่วโมง' : 'Enter between 1 and 168 work hours.')
-      setFeedback(null)
-      return
-    }
-    setHoursError(undefined)
-    if (!validateWeek()) {
-      setFeedback(null)
-      return
-    }
-
-    setSubmitting(true)
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true)
+    setProblem(null)
+    let done = false
     try {
-      await submitStudentTimesheet({
-        week_start_date: weekStartDate,
-        week_end_date: weekEndDate,
-        total_hours: hours,
-        description: description.trim() || null,
-      })
-      dashboardToast(isThai
-          ? 'ส่งใบลงเวลาเรียบร้อยแล้ว และอยู่ระหว่างการตรวจของพี่เลี้ยง'
-          : 'Your timesheet was submitted and is awaiting mentor review.')
-      setWeekStartDate('')
-      setWeekEndDate('')
-      setTotalHours('')
-      setDescription('')
-      await onRefresh()
-    } catch (requestError) {
-      setFeedback({
-        tone: 'error',
-        message: getPhase2BErrorMessage(requestError, language),
-      })
-    } finally {
-      setSubmitting(false)
+      await action()
+      done = true
+    } catch (failure) {
+      setProblem(refusalText(failure, language, t.failed))
     }
+    // Also after a refusal: it usually means the week on screen is old.
+    reload()
+    setBusy(false)
+    return done
   }
+
+  const attach = async (file: File | undefined) => {
+    if (input.current) input.current.value = ''
+    if (!file) return
+    if (!TYPES.includes(file.type)) return setProblem(t.badType)
+    if (file.size > limit * 1024 * 1024) return setProblem(t.tooBig(limit))
+    if (await run(() => weeksApi.attachTimesheet(week.period_id, file))) setName(file.name)
+  }
+
+  const send = async (event: FormEvent) => {
+    event.preventDefault()
+    const value = Number(hours)
+    if (!hours.trim() || !(value >= 0 && value <= 168)) return setProblem(t.range)
+    if (await run(() => weeksApi.sendTimesheet(week.period_id, value))) dashboardToast(t.done)
+  }
+
+  const open = () => {
+    openFile(weeksApi.myTimesheetFile(entry!.timesheet_id)).catch((failure) =>
+      setProblem(refusalText(failure, language, t.failed))
+    )
+  }
+
+  const box = !entry
+    ? t.none
+    : entry.status === 'draft'
+      ? name
+        ? `${name} · ${t.attached}`
+        : t.attachedUnnamed
+      : t.sent
 
   return (
-    <div id="student-timesheets-module" className="space-y-6">
-      <StudentModuleHeader
-        title={isThai ? 'ใบลงเวลาการทำงานรายสัปดาห์' : 'Weekly Timesheets & Work Logs'}
-        description={
-          isThai
-            ? 'ส่งชั่วโมงงานรายสัปดาห์และติดตามสถานะการตรวจจากพี่เลี้ยง'
-            : 'Submit weekly work hours and track the mentor’s review status.'
-        }
-        action={
-          <DashboardButton variant="outline" size="md" onClick={() => void onRefresh()} disabled={loading}>
-            <RefreshCw className="size-4" />
-            {isThai ? 'รีเฟรช' : 'Refresh'}
-          </DashboardButton>
-        }
+    <form onSubmit={send} noValidate>
+      <p className="mb-2 text-[13px] text-muted-foreground">
+        {weekTitle(week, language)} · {dueText(week.due_at, language)}
+      </p>
+      {asked ? (
+        <div className="mb-3 rounded-[14px] border border-border bg-muted p-3 text-sm">
+          <p className="font-semibold">{t.revise}</p>
+          <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{entry.review_note}</p>
+        </div>
+      ) : null}
+      <input
+        ref={input}
+        type="file"
+        hidden
+        aria-label={t.file}
+        accept=".pdf,.jpg,.jpeg,.png"
+        onChange={(event) => void attach(event.target.files?.[0])}
       />
-
-      {error ? <InlineError message={error} /> : null}
-      {feedback ? <InlineError message={feedback.message} /> : null}
-
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
-        <StudentPanel className="min-w-0">
-          <StudentPanelTitle
-            title={isThai ? 'ประวัติใบลงเวลาของฉัน' : 'My submitted timesheets'}
-            description={
-              isThai
-                ? 'ใบลงเวลาของคุณพร้อมผลตรวจและคำอธิบายจากพี่เลี้ยง'
-                : 'Your submissions and mentor review details.'
-            }
-            action={<Clock className="size-5 text-primary" />}
-          />
-
-          {loading ? (
-            <LoadingState
-              variant="table"
-              size="md"
-              tone="primary"
-              label={isThai ? 'กำลังโหลดใบลงเวลา' : 'Loading timesheets'}
-              skeleton="table"
-              rows={2}
-              columns={4}
-              className="min-h-[16rem]"
+      {editable && !entry ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+          className="block w-full rounded-[12px] border-2 border-dashed border-border p-4 text-center text-sm text-muted-foreground outline-none hover:border-primary-text hover:bg-primary-soft focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+        >
+          {t.attach}
+        </button>
+      ) : (
+        <p className="rounded-[12px] border-2 border-dashed border-border p-3 text-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {box}
+        </p>
+      )}
+      {entry ? (
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={open} className={outline}>
+            {t.open}
+          </button>
+          {editable ? (
+            <button type="button" disabled={busy} onClick={() => input.current?.click()} className={outline}>
+              {entry.status === 'revision_requested' ? t.again : t.change}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {editable ? (
+        <>
+          <label className="mt-3 block text-sm font-medium">
+            {t.hours}
+            <input
+              inputMode="decimal"
+              value={hours}
+              onChange={(event) => {
+                setHours(event.target.value)
+                setProblem(null)
+              }}
+              className={field}
             />
-          ) : timesheets.length === 0 && !error ? (
-            <StudentEmptyModule
-              compact
-              title={isThai ? 'ยังไม่มีใบลงเวลา' : 'No timesheets yet'}
-              description={
-                isThai
-                  ? 'ส่งใบลงเวลาสัปดาห์แรกจากแบบฟอร์มด้านข้าง'
-                  : 'Submit the first weekly log using the form beside this list.'
-              }
-            />
-          ) : (
-            <DataTable stack caption={isThai ? 'ประวัติใบลงเวลา' : 'Submitted timesheets'}>
-              <thead className="bg-muted/40 text-xs font-bold text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3">{isThai ? 'ช่วงวันที่' : 'Week'}</th>
-                  <th className="px-4 py-3">{isThai ? 'ชั่วโมง' : 'Hours'}</th>
-                  <th className="px-4 py-3">{isThai ? 'รายละเอียด' : 'Description'}</th>
-                  <th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {timesheets.map((timesheet) => (
-                  <tr key={timesheet.timesheet_id} className="bg-card align-top transition hover:bg-muted/25">
-                    <td data-label={isThai ? 'ช่วงวันที่' : 'Week'} className="px-4 py-4 font-medium text-foreground">
-                      {formatDate(timesheet.week_start_date, language)} – {formatDate(timesheet.week_end_date, language)}
-                    </td>
-                    <td data-label={isThai ? 'ชั่วโมง' : 'Hours'} className="px-4 py-4 font-bold text-foreground">{timesheet.total_hours}</td>
-                    <td data-label={isThai ? 'รายละเอียด' : 'Description'} className="max-w-xs px-4 py-4 text-muted-foreground">
-                      <p>{timesheet.description ?? '—'}</p>
-                      {timesheet.review_note ? (
-                        <p className="mt-2 rounded-md bg-muted px-2 py-1 text-foreground">
-                          {isThai ? 'คำอธิบาย: ' : 'Note: '}{timesheet.review_note}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td data-label={isThai ? 'สถานะ' : 'Status'} className="px-4 py-4 text-right">
-                      <DashboardBadge tone={statusTone(timesheet.status)} label={formatTimesheetStatus(timesheet.status, language)} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </DataTable>
-          )}
-        </StudentPanel>
-
-        <StudentPanel>
-          <StudentPanelTitle
-            title={isThai ? 'ส่งใบลงเวลา' : 'Submit a timesheet'}
-            description={
-              isThai
-                ? 'สำหรับการฝึกงานที่กำลังดำเนินอยู่'
-                : 'For your current internship.'
-            }
-            action={<Send className="size-5 text-primary" />}
-          />
-
-          <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
-              <DashboardInput label={isThai ? 'วันที่เริ่มต้น' : 'Week start'} type="date" value={weekStartDate} onChange={(event) => { setWeekStartDate(event.target.value); setWeekStartError(undefined) }} error={weekStartError} size="lg" />
-              <DashboardInput label={isThai ? 'วันที่สิ้นสุด' : 'Week end'} type="date" value={weekEndDate} onChange={(event) => { setWeekEndDate(event.target.value); setWeekEndError(undefined) }} error={weekEndError} hint={isThai ? 'ช่วงสัปดาห์ไม่ควรเกิน 7 วัน' : 'A week range must not exceed 7 days.'} size="lg" />
-            </div>
-
-            <DashboardInput label={isThai ? 'ชั่วโมงงานรวม' : 'Total work hours'} type="number" min="0.01" max="168" step="0.01" value={totalHours} onChange={(event) => { setTotalHours(event.target.value); setHoursError(undefined) }} error={hoursError} placeholder="40" size="lg" />
-
-            <DashboardTextarea label={isThai ? 'รายละเอียดงาน' : 'Work description'} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} placeholder={isThai ? 'สรุปงานที่ทำในสัปดาห์นี้' : 'Summarize the work completed this week'} />
-
-            <DashboardButton type="submit" size="lg" disabled={submitting || loading} className="w-full">
-              <Send className="size-4" />
-              {submitting ? (isThai ? 'กำลังส่ง…' : 'Submitting…') : (isThai ? 'ส่งใบลงเวลา' : 'Submit timesheet')}
-            </DashboardButton>
-          </form>
-        </StudentPanel>
-      </div>
-    </div>
+          </label>
+          <div className="mt-3 flex justify-end">
+            <button type="submit" disabled={busy || entry?.status !== 'draft'} className={filled}>
+              {busy ? t.sending : t.send}
+            </button>
+          </div>
+        </>
+      ) : entry && entry.status !== 'draft' ? (
+        <p className="mt-3 text-sm">{t.result(entry.reported_hours, entry.approved_hours)}</p>
+      ) : null}
+      {!editable && entry?.status === 'approved' && entry.review_note ? (
+        <p className="mt-1 text-[13px] text-muted-foreground">
+          {t.note}: {entry.review_note}
+        </p>
+      ) : null}
+      {problem ? (
+        <p role="alert" className="mt-2 text-[13px] text-destructive">
+          {problem}
+        </p>
+      ) : null}
+    </form>
   )
 }

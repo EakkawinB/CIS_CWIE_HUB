@@ -81,6 +81,13 @@ class WeeksResponse(BaseModel):
     weeks: list[WeekResponse]
 
 
+class WeekStudent(BaseModel):
+    student_id: int
+    student_code: str
+    student_name: str
+    company_name: str
+
+
 class ReopenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

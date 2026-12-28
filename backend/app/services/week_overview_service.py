@@ -1,21 +1,35 @@
 """The student's week-by-week view and the minimum-hours setting (R10, R39)."""
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.academic_year import current_academic_year
 from app.core.identity import get_student_for_user
 from app.models.cwie_setting import CwieSetting
+from app.models.internship import Internship
+from app.models.position import Position
+from app.models.student import Student
 from app.models.timesheet import Timesheet
 from app.models.weekly_diary import WeeklyDiary
 from app.models.weekly_period import WeeklyPeriod
-from app.schemas.weekly_diary import HoursSettings, WeekResponse, WeeksResponse
+from app.schemas.weekly_diary import HoursSettings, WeekResponse, WeeksResponse, WeekStudent
 from app.services import timesheet_service, weekly_diary_service
-from app.services.week_service import placement_of, refuse, today, utc
+from app.services.week_service import not_found, placement_of, refuse, today, utc
 
 
 def my_weeks(db: Session, current_user: dict) -> WeeksResponse:
     """Every week of the student's placement with what was written for it."""
-    student = get_student_for_user(db, current_user)
+    return _weeks(db, get_student_for_user(db, current_user), drafts=True)
+
+
+def student_weeks(db: Session, student_id: int) -> WeeksResponse:
+    """The same for department staff, who see only what was sent."""
+    student = db.get(Student, student_id)
+    if student is None:
+        raise not_found()
+    return _weeks(db, student, drafts=False)
+
+
+def _weeks(db: Session, student: Student, drafts: bool) -> WeeksResponse:
     minimum = db.query(CwieSetting.min_total_hours).filter(
         CwieSetting.academic_year_id == student.academic_year_id).scalar()
     internship = placement_of(db, student.id)
@@ -23,8 +37,11 @@ def my_weeks(db: Session, current_user: dict) -> WeeksResponse:
         return WeeksResponse(internship_id=None, writable=False, confirmed_hours=0,
                              min_total_hours=minimum, weeks=[])
     key = internship.internship_id
-    diaries = {row.period_id: row for row in db.query(WeeklyDiary).filter(WeeklyDiary.internship_id == key)}
-    sheets = {row.period_id: row for row in db.query(Timesheet).filter(Timesheet.internship_id == key)}
+    diaries, sheets = (
+        {row.period_id: row for row in db.query(model).filter(model.internship_id == key)
+         if drafts or row.status != "draft"}
+        for model in (WeeklyDiary, Timesheet)
+    )
     now = today()
     weeks = [
         WeekResponse(
@@ -61,3 +78,23 @@ def set_hours_settings(db: Session, current_user: dict, data: HoursSettings) -> 
     setting.min_total_hours = data.min_total_hours
     db.commit()
     return data, {"old": old, "new": data.min_total_hours}
+
+
+def placed_students(db: Session) -> list[WeekStudent]:
+    """Everyone whose weeks staff can open: a finished placement still counts, a cancelled one does not."""
+    rows = (
+        db.query(Internship)
+        .options(joinedload(Internship.student), joinedload(Internship.position).joinedload(Position.company))
+        .filter(Internship.status != "cancelled")
+        .order_by(Internship.placed_at.desc())
+        .all()
+    )
+    latest: dict[int, WeekStudent] = {}
+    for row in rows:
+        position = row.position
+        company = position.company if position is not None else None
+        latest.setdefault(row.student_id, WeekStudent(
+            student_id=row.student_id, student_code=row.student.student_id,
+            student_name=f"{row.student.first_name} {row.student.last_name}".strip(),
+            company_name=company.company_name if company is not None else ""))
+    return sorted(latest.values(), key=lambda item: item.student_code or "")

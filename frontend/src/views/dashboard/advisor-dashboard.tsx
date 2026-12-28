@@ -20,10 +20,10 @@ import {
 import { AdvisorDashboardOverview } from './advisor/advisor-dashboard-overview'
 import {
   AdvisorCoopVisitModule,
-  AdvisorDiaryReviewModule,
   AdvisorDocumentsModule,
   AdvisorExaminationModule,
 } from './advisor/advisor-empty-modules'
+import { AdvisorDiaryReviewModule } from './advisor/advisor-diary-review'
 import { AdvisorProfileModule } from './advisor/advisor-profile-module'
 import { AdvisorStudentsModule } from './advisor/advisor-students-module'
 import type { AdvisorTab } from './advisor/advisor-types'

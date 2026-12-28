@@ -42,6 +42,7 @@ from app.models.staff import Staff  # noqa: E402
 from app.models.student import Student  # noqa: E402
 from app.models.student_document import StudentDocument  # noqa: E402
 from app.models.user import User  # noqa: E402
+from app.models.weekly_diary import WeeklyDiary
 from app.models.weekly_period import WeeklyPeriod  # noqa: E402
 from app.services import application_service as service  # noqa: E402
 from app.services import advisor_assignment_service, examination_service, mentor_service  # noqa: E402
@@ -51,6 +52,11 @@ YEAR = uuid4()
 STAFF = uuid4()
 TODAY = datetime.now(BANGKOK).date()
 START, END = TODAY + timedelta(days=30), TODAY + timedelta(days=150)
+
+
+def _thai(day):
+    months = "ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.".split()
+    return f"{day.day} {months[day.month - 1]}"
 
 
 class PlacementTestCase(unittest.TestCase):
@@ -394,10 +400,91 @@ class DateTests(PlacementTestCase):
         self.assertEqual(old, {"start_date": START.isoformat(), "end_date": END.isoformat()})
         self.assertEqual(self.db.get(Position, self.position.position_id).start_date, START)
 
-    def test_only_while_the_offer_is_open(self):
-        application = self._apply()
-        self.confirm(application)
+    def test_only_an_open_offer_or_a_running_placement(self):
+        application = self._apply(status="interview_passed")
         self.refused("wrong_status", lambda: self.change(application, START, END))
+
+
+class ConfirmedDateTests(PlacementTestCase):
+    """Dates changed after confirmation (R13, R39): weeks with work are never shortened or removed."""
+
+    def setUp(self):
+        super().setUp()
+        self.application = self._apply()
+        self.confirm(self.application)
+
+    def change(self, start, end):
+        return service.set_placement_dates(self.db, self.staff, self.application.application_id, start, end)
+
+    def weeks(self):
+        self.db.expire_all()
+        return self.db.query(WeeklyPeriod).order_by(WeeklyPeriod.week_no).all()
+
+    def write_diary(self, week):
+        self.db.add(WeeklyDiary(diary_id=uuid4(), student_id=1, internship_id=week.internship_id,
+                                period_id=week.period_id))
+        self.db.commit()
+
+    def test_a_placement_with_no_weeks_yet_gets_them(self):
+        """Rows confirmed before weeks existed have none (one such row on the real database)."""
+        self.db.query(WeeklyPeriod).delete()
+        self.db.commit()
+        self.change(START, END)
+        after = self.weeks()
+        self.assertEqual((after[0].start_date, after[-1].end_date), (START, END))
+        self.assertEqual([week.week_no for week in after], list(range(1, len(after) + 1)))
+
+    def test_a_later_end_adds_weeks_and_keeps_the_others(self):
+        before = [week.period_id for week in self.weeks()]
+        self.change(START, END + timedelta(days=14))
+        after = self.weeks()
+        self.assertEqual([week.period_id for week in after][:len(before)], before)
+        self.assertEqual([week.week_no for week in after], list(range(1, len(after) + 1)))
+        self.assertEqual(after[-1].end_date, END + timedelta(days=14))
+        internship = self.db.query(Internship).one()
+        self.assertEqual((internship.start_date, internship.end_date), (START, END + timedelta(days=14)))
+
+    def test_a_later_start_says_which_side(self):
+        first = self.weeks()[0]
+        self.write_diary(first)
+        with self.assertRaises(HTTPException) as raised:
+            self.change(START + timedelta(days=1), END)
+        self.assertIn(f"เลื่อนวันเริ่มหลัง {_thai(first.start_date)} ไม่ได้", raised.exception.detail["message"])
+
+    def test_an_earlier_end_removes_empty_weeks(self):
+        self.change(START, START + timedelta(days=6))
+        self.assertEqual(self.weeks()[-1].end_date, START + timedelta(days=6))
+        self.assertLessEqual(len(self.weeks()), 2)
+
+    def test_a_week_with_work_cannot_be_removed_or_shortened(self):
+        last = self.weeks()[-1]
+        self.write_diary(last)
+        count = len(self.weeks())
+        for end in (last.end_date - timedelta(days=1), last.start_date - timedelta(days=1)):
+            with self.assertRaises(HTTPException) as raised:
+                self.change(START, end)
+            self.assertEqual(raised.exception.detail["code"], "week_has_work")
+            self.assertIn(f"เลื่อนวันสิ้นสุดก่อน {_thai(last.end_date)} ไม่ได้", raised.exception.detail["message"])
+            self.db.rollback()
+        self.assertEqual(len(self.weeks()), count)
+        self.assertEqual(self.db.query(Internship).one().end_date, END)
+
+    def test_an_earlier_start_renumbers_and_keeps_the_work_on_its_week(self):
+        first = self.weeks()[0]
+        self.write_diary(first)
+        key = first.period_id
+        self.change(START - timedelta(days=14), END)
+        moved = self.db.get(WeeklyPeriod, key)
+        self.assertEqual(moved.week_no, 3)
+        self.assertLessEqual(moved.start_date, START)
+        self.assertEqual([week.week_no for week in self.weeks()], list(range(1, len(self.weeks()) + 1)))
+
+    def test_not_after_it_closed(self):
+        internship = self.db.query(Internship).one()
+        internship.status, internship.closed_at = "closed", datetime.now(timezone.utc)
+        internship.closed_by_staff_id = STAFF
+        self.db.commit()
+        self.refused("wrong_status", lambda: self.change(START, END))
 
 
 class DocumentBlockTests(PlacementTestCase):

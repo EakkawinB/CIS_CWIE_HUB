@@ -5,7 +5,7 @@ Offline: SQLite in memory, sign-in overridden, Storage replaced by a recorder.
 
 import unittest
 from datetime import datetime, time, timedelta, timezone
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -410,6 +410,30 @@ class StaffTests(WeeksTestCase):
         response = self.client.post(f"/staffs/diaries/{done['diary_id']}/reopen", json={"reason": "x"})
         self.assertEqual(response.status_code, 403)
 
+    def test_staff_see_what_was_sent_and_no_drafts(self):
+        self.send_diary()
+        self.sent_timesheet(period=self.current)
+        self.save_diary(self.current)
+        self.attach(self.past)
+        self.sign_in(STAFF, "staff")
+        data = self.client.get("/staffs/students/1/weeks").json()
+        first, second = data["weeks"][0], data["weeks"][1]
+        self.assertEqual((first["diary"]["status"], first["timesheet"]), ("submitted", None))
+        self.assertEqual((second["diary"], second["timesheet"]["status"]), (None, "submitted"))
+        self.assertEqual(self.client.get("/staffs/students/999/weeks").status_code, 404)
+
+    def test_the_student_list_keeps_a_finished_placement(self):
+        self.sign_in(STAFF, "staff")
+        row = {"student_id": 1, "student_name": ANY, "student_code": ANY,
+               "company_name": "บริษัท ตัวอย่าง"}
+        self.assertIn(row, self.client.get("/staffs/weeks/students").json())
+        with self.SessionLocal() as db:
+            staff = db.query(Staff).one().staff_id
+        self.change(Internship, status="closed", closed_at=datetime.now(timezone.utc), closed_by_staff_id=staff)
+        self.assertIn(row, self.client.get("/staffs/weeks/students").json())
+        self.change(Internship, status="cancelled", cancel_reason="x")
+        self.assertEqual(self.client.get("/staffs/weeks/students").json(), [])
+
     def test_the_minimum_hours_setting(self):
         self.sign_in(STAFF, "staff")
         self.assertEqual(self.client.get("/staffs/hours-settings").json(), {"min_total_hours": None})
@@ -430,7 +454,8 @@ class RoleTests(WeeksTestCase):
                    ("get", "/mentors/me/timesheets/{id}/file")],
         "staff": [("get", "/staffs/timesheets/{id}/file"), ("post", "/staffs/timesheets/{id}/reopen"),
                   ("post", "/staffs/diaries/{id}/reopen"), ("get", "/staffs/hours-settings"),
-                  ("put", "/staffs/hours-settings")],
+                  ("put", "/staffs/hours-settings"), ("get", "/staffs/students/1/weeks"),
+            ("get", "/staffs/weeks/students")],
     }
 
     def test_a_wrong_role_is_refused_everywhere(self):

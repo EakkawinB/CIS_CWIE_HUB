@@ -9,6 +9,7 @@ import { dashboardToast } from '@/components/dashboard/dashboard-primitives'
 import { ApiError, applicationSettingsApi, registrationReviewApi, type RegistrationWindowSetting } from '@/lib/api'
 import { advisorQuotaApi } from '@/src/services/api'
 import { useLanguage } from '@/lib/language-context'
+import { weeksApi } from '@/src/services/weeks-api'
 
 const TEXT = {
   th: {
@@ -81,6 +82,30 @@ const QUOTA_TEXT = {
     range: 'Enter a whole number from 1 to 1000, or leave it empty',
     saved: 'Saved',
   },
+}
+
+const HOURS_TEXT: typeof LIMIT_TEXT = {
+  th: {
+    heading: 'ชั่วโมงฝึกขั้นต่ำ',
+    label: 'ชั่วโมงรวมตลอดการฝึก',
+    note: 'ว่าง = ยังไม่ประกาศ นักศึกษาจะเห็นเฉพาะชั่วโมงสะสม',
+    range: 'กรอกจำนวนเต็ม 1 ถึง 100000 หรือเว้นว่าง',
+    saved: 'บันทึกแล้ว',
+  },
+  en: {
+    heading: 'Minimum internship hours',
+    label: 'Total hours over the internship',
+    note: 'Empty = not announced; students see only their confirmed hours',
+    range: 'Enter a whole number from 1 to 100000, or leave it empty',
+    saved: 'Saved',
+  },
+}
+
+const MINIMUM_HOURS = {
+  text: HOURS_TEXT,
+  load: async () => (await weeksApi.hours()).min_total_hours,
+  save: (value: number | null) => weeksApi.saveHours(value),
+  max: 100000,
 }
 
 const APPLICATION_LIMIT = {
@@ -206,6 +231,7 @@ export function StaffRegistrationWindow() {
       </div>
       <NumberSetting {...APPLICATION_LIMIT} />
       <NumberSetting {...ADVISOR_QUOTA} />
+      <NumberSetting {...MINIMUM_HOURS} />
     </div>
   )
 }
@@ -215,7 +241,9 @@ function NumberSetting({
   text,
   load,
   save: store,
+  max = 1000,
 }: {
+  max?: number
   text: typeof LIMIT_TEXT
   load: () => Promise<number | null>
   save: (value: number | null) => Promise<unknown>
@@ -244,7 +272,7 @@ function NumberSetting({
     event.preventDefault()
     // A text field: a number field reports a typo as empty, which would remove the limit.
     const typed = (value ?? '').trim()
-    if (typed && !(/^\d+$/.test(typed) && Number(typed) >= 1 && Number(typed) <= 1000)) return setProblem('range')
+    if (typed && !(/^\d+$/.test(typed) && Number(typed) >= 1 && Number(typed) <= max)) return setProblem('range')
     setSaving(true)
     setProblem(null)
     try {

@@ -1,177 +1,214 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { BookOpen, RefreshCw, Send } from 'lucide-react'
+// The weekly diary (R12, R39): a draft that saves itself, sent once, reviewed by the advisor.
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 
-import {
-  DashboardBadge,
-  DashboardButton,
-  DashboardInput,
-  DashboardTextarea,
-  DataTable,
-  LoadingState,
-  dashboardToast,
-} from '@/components/dashboard/dashboard-primitives'
-import { createEnumFormatter } from '@/components/dashboard/enum-format'
+import { dashboardToast } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
-import {
-  getB4ErrorMessage,
-  getStudentDiaries,
-  submitStudentDiary,
-  type WeeklyDiaryDto,
-  type WeeklyDiaryStatus,
-} from '@/src/services/phase2b-b4-api'
+import { weeksApi, type DiaryEntry, type DiaryText } from '@/src/services/weeks-api'
 
-import {
-  StudentEmptyModule,
-  StudentModuleHeader,
-  StudentPanel,
-  StudentPanelTitle,
-} from './student-module-primitives'
+import { refusalText } from '../application-status'
+import { LoadNotice, useLoaded } from '../document-tools'
+import { field, filled } from '../staff/guide-styles'
+import { WeekList, WeekPage, currentWeek, diaryBadge, dueText, weekText, weekTitle } from '../week-shared'
 
-const formatDiaryStatus = createEnumFormatter('weeklyDiaryStatus')
-
-function statusTone(status: WeeklyDiaryStatus) {
-  if (status === 'approved') return 'success' as const
-  if (status === 'rejected') return 'destructive' as const
-  return 'warning' as const
+const TEXT = {
+  th: {
+    title: 'บันทึกประจำสัปดาห์',
+    work: 'งานที่ทำ',
+    problems: 'ปัญหาที่พบ (ไม่บังคับ)',
+    problemsRead: 'ปัญหาที่พบ',
+    saved: (time: string) => `บันทึกร่างอัตโนมัติ ${time} น.`,
+    send: 'ส่ง diary',
+    sending: 'กำลังส่ง…',
+    done: 'ส่ง diary แล้ว',
+    returned: 'อาจารย์ส่งคืนให้แก้',
+    comment: 'ความเห็นอาจารย์',
+    empty: 'ไม่มีบันทึกในสัปดาห์นี้',
+    saveFailed: 'บันทึกร่างไม่สำเร็จ กรุณาลองใหม่',
+    failed: 'ส่งไม่สำเร็จ กรุณาลองใหม่',
+  },
+  en: {
+    title: 'Weekly diary',
+    work: 'Work done',
+    problems: 'Problems (optional)',
+    problemsRead: 'Problems',
+    saved: (time: string) => `Draft saved at ${time}`,
+    send: 'Send diary',
+    sending: 'Sending…',
+    done: 'Diary sent',
+    returned: 'Your advisor returned this',
+    comment: "Advisor's comment",
+    empty: 'Nothing was written this week',
+    saveFailed: 'The draft was not saved. Please try again',
+    failed: 'Not sent. Please try again',
+  },
 }
 
-function formatDate(value: string, language: 'en' | 'th') {
-  const date = new Date(`${value}T00:00:00`)
-  if (Number.isNaN(date.getTime())) return value
-  return new Intl.DateTimeFormat(language === 'th' ? 'th-TH' : 'en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  }).format(date)
-}
+const AUTOSAVE_MS = 1000
 
 export function StudentDiariesModule() {
   const { language } = useLanguage()
-  const isThai = language === 'th'
-  const [diaries, setDiaries] = useState<WeeklyDiaryDto[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; message: string } | null>(null)
-  const [weekStartDate, setWeekStartDate] = useState('')
-  const [weekEndDate, setWeekEndDate] = useState('')
-  const [workContent, setWorkContent] = useState('')
-  const [problems, setProblems] = useState('')
-  const [totalHours, setTotalHours] = useState('')
-  const [submitting, setSubmitting] = useState(false)
-  const [startError, setStartError] = useState<string | undefined>()
-  const [endError, setEndError] = useState<string | undefined>()
-  const [hoursError, setHoursError] = useState<string | undefined>()
-  const [contentError, setContentError] = useState<string | undefined>()
+  const t = TEXT[language]
+  const w = weekText(language)
+  const { data, failed, reload } = useLoaded(weeksApi.mine)
+  const [picked, setPicked] = useState('')
+  const [now] = useState(() => Date.now())
+  // What has been typed, and what the server answered since the page loaded, per week.
+  const [typed, setTyped] = useState<Record<string, DiaryText>>({})
+  const [answered, setAnswered] = useState<Record<string, DiaryEntry>>({})
+  const [savedAt, setSavedAt] = useState<{ period: string; time: string } | null>(null)
+  const [problem, setProblem] = useState<{ failure: unknown; saving: boolean } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const waiting = useRef<{ period: string; body: DiaryText; timer: number } | null>(null)
+  // Saves run one after another, so an older text never lands on top of a newer one.
+  const saves = useRef<Promise<unknown>>(Promise.resolve())
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setLoadError(null)
-    try {
-      setDiaries(await getStudentDiaries())
-    } catch (requestError) {
-      setDiaries([])
-      setLoadError(getB4ErrorMessage(requestError, language))
-    } finally {
-      setLoading(false)
-    }
-  }, [language])
+  const flush = useCallback(() => {
+    const next = waiting.current
+    if (!next) return
+    waiting.current = null
+    window.clearTimeout(next.timer)
+    saves.current = saves.current.then(async () => {
+      try {
+        const entry = await weeksApi.saveDiary(next.period, next.body)
+        setAnswered((all) => ({ ...all, [next.period]: entry }))
+        setSavedAt({ period: next.period, time: new Date(Date.now() + 7 * 3600_000).toISOString().slice(11, 16) })
+        setProblem(null)
+      } catch (failure) {
+        setProblem({ failure, saving: true })
+      }
+    })
+  }, [])
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads diaries on mount; restructure when module 6 rebuilds this screen
-    void load()
-  }, [load])
+  // Leaving the page keeps what was typed.
+  useEffect(() => () => flush(), [flush])
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    setFeedback(null)
+  const page = (content: React.ReactNode) => (
+    <WeekPage id="student-diaries-module" crumb={t.title} title={t.title}>
+      {content}
+    </WeekPage>
+  )
+  if (!data) return page(<LoadNotice failed={failed} onRetry={reload} />)
+  const weeks = data.weeks.map((item) => ({ ...item, diary: answered[item.period_id] ?? item.diary }))
+  const week = weeks.find((item) => item.period_id === picked) ?? currentWeek(weeks)
+  if (!week) return page(<p className="text-sm text-muted-foreground">{w.noPlacement}</p>)
 
-    const hours = Number(totalHours)
-    if (!weekStartDate || !weekEndDate) {
-      const message = isThai ? 'กรุณาระบุช่วงวันที่' : 'Enter a date range.'
-      setStartError(message)
-      setEndError(message)
-      return
-    }
-    if (weekEndDate < weekStartDate) {
-      const message = isThai ? 'วันที่สิ้นสุดต้องไม่อยู่ก่อนวันที่เริ่มต้น' : 'The end date cannot be before the start date.'
-      setStartError(undefined)
-      setEndError(message)
-      return
-    }
-    if (!workContent.trim()) {
-      const message = isThai ? 'กรุณาระบุรายละเอียดงานในสัปดาห์นี้' : 'Describe the work completed this week.'
-      setContentError(message)
-      return
-    }
-    if (!Number.isFinite(hours) || hours <= 0 || hours > 168) {
-      setHoursError(isThai ? 'กรุณาระบุชั่วโมงงานระหว่าง 1–168 ชั่วโมง' : 'Enter between 1 and 168 work hours.')
-      return
-    }
+  const id = week.period_id
+  const entry = week.diary
+  const editable =
+    data.writable && week.open && (!entry || entry.status === 'draft' || entry.status === 'returned')
+  const text = typed[id] ?? { work_content: entry?.work_content ?? '', problems: entry?.problems ?? '' }
+  const returned = editable && entry?.review_note
 
-    setStartError(undefined)
-    setEndError(undefined)
-    setContentError(undefined)
-    setHoursError(undefined)
-    setSubmitting(true)
-    try {
-      await submitStudentDiary({
-        week_start_date: weekStartDate,
-        week_end_date: weekEndDate,
-        work_content: workContent.trim(),
-        problems: problems.trim() || null,
-        total_hours: hours,
-      })
-      dashboardToast(isThai
-          ? 'ส่งบันทึกประจำสัปดาห์เรียบร้อยแล้ว และอยู่ระหว่างการตรวจของอาจารย์ที่ปรึกษา'
-          : 'Your weekly diary was submitted and is awaiting advisor review.')
-      setWeekStartDate('')
-      setWeekEndDate('')
-      setWorkContent('')
-      setProblems('')
-      setTotalHours('')
-      await load()
-    } catch (requestError) {
-      setFeedback({ tone: 'error', message: getB4ErrorMessage(requestError, language) })
-    } finally {
-      setSubmitting(false)
-    }
+  const type = (change: Partial<DiaryText>) => {
+    const body = { ...text, ...change }
+    setTyped((all) => ({ ...all, [id]: body }))
+    if (waiting.current && waiting.current.period !== id) flush()
+    window.clearTimeout(waiting.current?.timer)
+    waiting.current = { period: id, body, timer: window.setTimeout(flush, AUTOSAVE_MS) }
   }
 
-  return (
-    <div id="student-diaries-module" className="space-y-6">
-      <StudentModuleHeader
-        title={isThai ? 'บันทึกประจำสัปดาห์' : 'Weekly Progress Diaries'}
-        description={isThai ? 'ส่งงานรายสัปดาห์และติดตามผลตรวจจากอาจารย์ที่ปรึกษา' : 'Submit weekly work and track advisor review outcomes.'}
-        action={<DashboardButton type="button" variant="outline" size="md" disabled={loading} onClick={() => void load()}><RefreshCw className={loading ? 'size-4 animate-spin' : 'size-4'} />{isThai ? 'รีเฟรช' : 'Refresh'}</DashboardButton>}
-      />
+  const send = async (event: FormEvent) => {
+    event.preventDefault()
+    // Sending carries the text, so a save still waiting is not needed.
+    window.clearTimeout(waiting.current?.timer)
+    waiting.current = null
+    setBusy(true)
+    setProblem(null)
+    await saves.current
+    try {
+      const sent = await weeksApi.sendDiary(id, text)
+      setAnswered((all) => ({ ...all, [id]: sent }))
+      dashboardToast(t.done)
+    } catch (failure) {
+      setProblem({ failure, saving: false })
+      setAnswered((all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)))
+      reload()
+    }
+    setBusy(false)
+  }
 
-      {loadError ? <div role="alert" className="rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">{loadError}</div> : null}
-      {feedback ? <div role={feedback.tone === 'error' ? 'alert' : 'status'} aria-live={feedback.tone === 'error' ? 'assertive' : 'polite'} className={`rounded-lg border px-4 py-3 text-sm ${feedback.tone === 'error' ? 'border-destructive/20 bg-destructive/10 text-destructive' : 'border-success/20 bg-success/10 text-success'}`}>{feedback.message}</div> : null}
+  const select = (next: string) => {
+    flush()
+    setProblem(null)
+    setPicked(next)
+  }
 
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(20rem,0.75fr)]">
-        <StudentPanel className="min-w-0">
-          <StudentPanelTitle title={isThai ? 'บันทึกของฉัน' : 'My diaries'} description={isThai ? 'บันทึกของคุณพร้อมผลตรวจและคำอธิบายจากอาจารย์' : 'Your weekly submissions and advisor review details.'} action={<BookOpen className="size-5 text-primary" />} />
-          {loading ? <LoadingState variant="cards" size="md" tone="primary" label={isThai ? 'กำลังโหลดบันทึกประจำสัปดาห์' : 'Loading weekly diaries'} skeleton="cards" rows={2} columns={2} className="min-h-[18rem]" /> : diaries.length === 0 && !loadError ? <StudentEmptyModule compact title={isThai ? 'ยังไม่มีบันทึกประจำสัปดาห์' : 'No weekly diaries yet'} description={isThai ? 'ส่งบันทึกสัปดาห์แรกจากแบบฟอร์มด้านข้าง' : 'Submit the first diary using the form beside this list.'} /> : (
-            <DataTable stack caption={isThai ? 'บันทึกประจำสัปดาห์ของฉัน' : 'My weekly diaries'}>
-              <thead className="bg-muted/40 text-xs font-bold text-muted-foreground"><tr><th className="px-4 py-3">{isThai ? 'ช่วงวันที่' : 'Week'}</th><th className="px-4 py-3">{isThai ? 'งานที่ทำ' : 'Work'}</th><th className="px-4 py-3">{isThai ? 'ชั่วโมง' : 'Hours'}</th><th className="px-4 py-3 text-right">{isThai ? 'สถานะ' : 'Status'}</th></tr></thead>
-              <tbody className="divide-y divide-border">{diaries.map((diary) => <tr key={diary.diary_id} className="bg-card align-top hover:bg-muted/25"><td data-label={isThai ? 'ช่วงวันที่' : 'Week'} className="whitespace-nowrap px-4 py-4 font-medium text-foreground">{formatDate(diary.week_start_date, language)} – {formatDate(diary.week_end_date, language)}</td><td data-label={isThai ? 'งานที่ทำ' : 'Work'} className="max-w-md px-4 py-4 text-muted-foreground"><p className="whitespace-pre-wrap text-foreground">{diary.work_content}</p>{diary.problems ? <p className="mt-2 rounded-md bg-warning/10 px-2 py-1 text-foreground">{isThai ? 'ปัญหา: ' : 'Problems: '}{diary.problems}</p> : null}{diary.review_note ? <p className="mt-2 rounded-md bg-muted px-2 py-1 text-foreground">{isThai ? 'คำอธิบาย: ' : 'Review note: '}{diary.review_note}</p> : null}</td><td data-label={isThai ? 'ชั่วโมง' : 'Hours'} className="px-4 py-4 font-bold text-foreground">{diary.total_hours}</td><td data-label={isThai ? 'สถานะ' : 'Status'} className="px-4 py-4 text-right"><DashboardBadge tone={statusTone(diary.status)} label={formatDiaryStatus(diary.status, language)} /></td></tr>)}</tbody>
-            </DataTable>
-          )}
-        </StudentPanel>
-
-        <StudentPanel>
-          <StudentPanelTitle title={isThai ? 'ส่งบันทึกประจำสัปดาห์' : 'Submit a weekly diary'} description={isThai ? 'สำหรับการฝึกงานที่กำลังดำเนินอยู่' : 'Record work for your current internship.'} action={<Send className="size-5 text-primary" />} />
-          <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2"><DashboardInput label={isThai ? 'วันที่เริ่มต้น' : 'Week start'} type="date" value={weekStartDate} onChange={(event) => { setWeekStartDate(event.target.value); setStartError(undefined) }} error={startError} size="lg" /><DashboardInput label={isThai ? 'วันที่สิ้นสุด' : 'Week end'} type="date" value={weekEndDate} onChange={(event) => { setWeekEndDate(event.target.value); setEndError(undefined) }} error={endError} size="lg" /></div>
-            <DashboardInput label={isThai ? 'ชั่วโมงงานรวม' : 'Total work hours'} type="number" min="0.01" max="168" step="0.01" value={totalHours} onChange={(event) => { setTotalHours(event.target.value); setHoursError(undefined) }} error={hoursError} placeholder="40" size="lg" />
-            <DashboardTextarea label={isThai ? 'รายละเอียดงาน' : 'Work completed'} value={workContent} onChange={(event) => { setWorkContent(event.target.value); setContentError(undefined) }} error={contentError} rows={5} placeholder={isThai ? 'สรุปงานที่ทำในสัปดาห์นี้' : 'Summarize the work completed this week'} />
-            <DashboardTextarea label={isThai ? 'ปัญหาและสิ่งที่ต้องการคำแนะนำ' : 'Problems and support needed'} value={problems} onChange={(event) => setProblems(event.target.value)} rows={3} />
-            <DashboardButton type="submit" size="lg" disabled={submitting || loading} className="w-full"><Send className="size-4" />{submitting ? (isThai ? 'กำลังส่ง…' : 'Submitting…') : (isThai ? 'ส่งบันทึก' : 'Submit diary')}</DashboardButton>
-          </form>
-        </StudentPanel>
-      </div>
+  const read = (label: string, value: string) => (
+    <div className="mt-3 text-sm">
+      <p className="font-medium">{label}</p>
+      <p className="mt-1 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{value}</p>
     </div>
+  )
+
+  return page(
+    <>
+      {data.writable ? null : <p className="mb-2 text-sm text-muted-foreground">{w.finished}</p>}
+      <p className="mb-2 text-[13px] text-muted-foreground">
+        {weekTitle(week, language)} · {dueText(week.due_at, language)}
+      </p>
+      {returned ? (
+        <div className="mb-3 rounded-[14px] border border-border bg-muted p-3 text-sm">
+          <p className="font-semibold">{t.returned}</p>
+          <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{entry.review_note}</p>
+        </div>
+      ) : null}
+      {editable ? (
+        <form onSubmit={send} noValidate>
+          <label className="block text-sm font-medium">
+            {t.work}
+            <textarea
+              rows={5}
+              maxLength={10000}
+              value={text.work_content}
+              disabled={busy}
+              onChange={(event) => type({ work_content: event.target.value })}
+              className={field}
+            />
+          </label>
+          <label className="mt-3 block text-sm font-medium">
+            {t.problems}
+            <textarea
+              rows={3}
+              maxLength={10000}
+              value={text.problems}
+              disabled={busy}
+              onChange={(event) => type({ problems: event.target.value })}
+              className={field}
+            />
+          </label>
+          <p aria-live="polite" className="mt-1 min-h-5 text-[13px] text-muted-foreground">
+            {savedAt?.period === id ? t.saved(savedAt.time) : ''}
+          </p>
+          <div className="mt-2 flex justify-end">
+            <button type="submit" disabled={busy || !text.work_content.trim()} className={filled}>
+              {busy ? t.sending : t.send}
+            </button>
+          </div>
+        </form>
+      ) : entry ? (
+        <>
+          {read(t.work, entry.work_content || '—')}
+          {read(t.problemsRead, entry.problems || '—')}
+          {entry.review_note ? read(t.comment, entry.review_note) : null}
+        </>
+      ) : (
+        <p className="text-sm text-muted-foreground">{t.empty}</p>
+      )}
+      {problem ? (
+        <p role="alert" className="mt-2 text-[13px] text-destructive">
+          {refusalText(problem.failure, language, problem.saving ? t.saveFailed : t.failed)}
+        </p>
+      ) : null}
+      <WeekList
+        weeks={weeks}
+        selected={id}
+        onSelect={select}
+        language={language}
+        badgeOf={(item) => diaryBadge(item, language, now)}
+        details={(item) => [item.diary?.late && w.late]}
+      />
+    </>
   )
 }

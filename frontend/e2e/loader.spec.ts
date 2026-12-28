@@ -6,7 +6,6 @@ import { corsFor, reply, signedInAs, stubApi } from './helpers'
 const STUDENT = {
   '/students/me': { id: 1, student_id: '6500000000001', email: 'student@email.kmutnb.ac.th', first_name: 'Test', last_name: 'Student', major: 'CS' },
   '/students/me/advisor': {},
-  '/students/me/timesheets': [],
   '/documents/me': [],
   '/documents/resume/me': reply({ detail: 'not found' }, 404),
   '/companies/browse': [],

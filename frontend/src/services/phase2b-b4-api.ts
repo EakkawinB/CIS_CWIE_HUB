@@ -2,46 +2,7 @@ import axios from 'axios'
 
 import api from './api'
 
-export type WeeklyDiaryStatus = 'pending' | 'approved' | 'rejected'
-export type WeeklyDiaryReviewStatus = Extract<
-  WeeklyDiaryStatus,
-  'approved' | 'rejected'
->
 export type ExaminationStatus = 'scheduled' | 'completed' | 'cancelled'
-
-export interface WeeklyDiaryDto {
-  diary_id: string
-  student_id: number
-  student_code: string | null
-  student_name: string
-  internship_id: string
-  company_name: string
-  position_name: string
-  week_start_date: string
-  week_end_date: string
-  work_content: string
-  problems: string | null
-  total_hours: number
-  status: WeeklyDiaryStatus
-  review_note: string | null
-  reviewed_by: string | null
-  reviewed_at: string | null
-  created_at: string
-  updated_at: string
-}
-
-export interface WeeklyDiaryCreateDto {
-  week_start_date: string
-  week_end_date: string
-  work_content: string
-  problems?: string | null
-  total_hours: number
-}
-
-export interface WeeklyDiaryReviewDto {
-  status: WeeklyDiaryReviewStatus
-  review_note?: string | null
-}
 
 export interface ExaminationDto {
   examination_id: string
@@ -73,38 +34,6 @@ export interface ExaminationCreateDto {
 }
 
 export type ExaminationUpdateDto = Partial<Omit<ExaminationCreateDto, 'internship_id'>>
-
-export async function getStudentDiaries(): Promise<WeeklyDiaryDto[]> {
-  const response = await api.get<WeeklyDiaryDto[]>('/students/me/diaries')
-  return Array.isArray(response.data) ? response.data : []
-}
-
-export async function submitStudentDiary(
-  data: WeeklyDiaryCreateDto
-): Promise<WeeklyDiaryDto> {
-  const response = await api.post<WeeklyDiaryDto>('/students/me/diaries', data)
-  return response.data
-}
-
-export async function getAdvisorDiaries(
-  status?: WeeklyDiaryStatus
-): Promise<WeeklyDiaryDto[]> {
-  const response = await api.get<WeeklyDiaryDto[]>('/advisors/me/diaries', {
-    params: status ? { status } : undefined,
-  })
-  return Array.isArray(response.data) ? response.data : []
-}
-
-export async function reviewAdvisorDiary(
-  diaryId: string,
-  data: WeeklyDiaryReviewDto
-): Promise<WeeklyDiaryDto> {
-  const response = await api.patch<WeeklyDiaryDto>(
-    `/advisors/me/diaries/${encodeURIComponent(diaryId)}`,
-    data
-  )
-  return response.data
-}
 
 export async function getStaffExaminations(
   status?: ExaminationStatus
