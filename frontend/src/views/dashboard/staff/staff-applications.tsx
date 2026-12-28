@@ -9,7 +9,9 @@ import {
   offerPlacement,
   recordInterviewResult,
   recordNotChosen,
+  cancelPlacement,
   scheduleApplicationInterview,
+  setPlacementDates,
   stepBackApplication,
   type PositionResponseDto,
   type StaffApplicationResponseDto,
@@ -65,6 +67,18 @@ const TEXT = {
     retractBody: (name: string) => `${name} จะเป็น ไม่ผ่าน และได้อีเมลแจ้ง สมัครตำแหน่งนี้อีกไม่ได้`,
     retractReason: 'เหตุผล (บริษัทถอนตัว หรือนักศึกษาไม่ตอบ)',
     needReason: 'กรอกเหตุผล',
+    placement: 'ที่ฝึกของนักศึกษาคนนี้',
+    startDay: 'วันเริ่มฝึก',
+    endDay: 'วันสิ้นสุด',
+    saveDays: 'บันทึกวัน',
+    daysNote: 'แก้เฉพาะคนนี้ ตำแหน่งไม่เปลี่ยน · เลยวันเริ่มแล้วนักศึกษากดยืนยันไม่ได้',
+    cancelPlacement: 'ยกเลิกที่ฝึก',
+    cancelTitle: (name: string) => `ยกเลิกที่ฝึกของ ${name}?`,
+    cancelBody: 'ใช้เมื่อที่ฝึกล้มก่อนวันเริ่ม ที่ว่างจะคืนให้ตำแหน่ง นักศึกษาสมัครใหม่ได้ และได้อีเมลแจ้ง',
+    cancelReason: 'เหตุผล (นักศึกษาไม่เห็น)',
+    keep: 'ไม่ยกเลิก',
+    startedNote: 'เริ่มฝึกแล้ว ยกเลิกไม่ได้',
+    badRange: 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม',
   },
   en: {
     crumb: 'Placements /',
@@ -110,6 +124,18 @@ const TEXT = {
     retractBody: (name: string) => `${name} becomes "not chosen", is emailed, and cannot apply to this position again`,
     retractReason: 'Reason (the company withdrew, or no answer from the student)',
     needReason: 'Enter a reason',
+    placement: "This student's placement",
+    startDay: 'Start date',
+    endDay: 'End date',
+    saveDays: 'Save dates',
+    daysNote: "Changes this student only, not the position. After the start date the student cannot confirm",
+    cancelPlacement: 'Cancel placement',
+    cancelTitle: (name: string) => `Cancel the placement of ${name}?`,
+    cancelBody: 'For a placement that falls through before it starts. The place is freed, the student can apply again and is emailed',
+    cancelReason: 'Reason (the student does not see it)',
+    keep: 'Keep it',
+    startedNote: 'The internship has started, so it cannot be cancelled',
+    badRange: 'The end date must not be before the start date',
   },
 }
 
@@ -463,6 +489,17 @@ function Applicant({
         </div>
       ) : null}
 
+      {offered || application.status === 'confirmed' ? (
+        <Placement
+          key={`${application.start_date}|${application.end_date}`}
+          t={t}
+          language={language}
+          application={application}
+          busy={busy}
+          act={act}
+        />
+      ) : null}
+
       <DashboardDialog
         open={correction !== null}
         onOpenChange={(open) => {
@@ -534,5 +571,134 @@ function Applicant({
         </p>
       </DashboardDialog>
     </section>
+  )
+}
+
+/** The placement itself (R32, R35): dates before the student confirms, cancelling afterwards. */
+function Placement({
+  t,
+  language,
+  application,
+  busy,
+  act,
+}: {
+  t: Text
+  language: 'th' | 'en'
+  application: StaffApplicationResponseDto
+  busy: boolean
+  act: Act
+}) {
+  const id = application.application_id
+  const [start, setStart] = useState(application.start_date ?? '')
+  const [end, setEnd] = useState(application.end_date ?? '')
+  const [badRange, setBadRange] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [reason, setReason] = useState('')
+  const [noReason, setNoReason] = useState(false)
+  const offered = application.status === 'placement_offered'
+  const [today] = bangkok(new Date().toISOString())
+  const started = !offered && Boolean(application.start_date) && (application.start_date as string) <= today
+
+  const save = (event: FormEvent) => {
+    event.preventDefault()
+    if (end < start) return setBadRange(true)
+    void act(application, () => setPlacementDates(id, { start_date: start, end_date: end }))
+  }
+  const cancel = async () => {
+    const why = reason.trim()
+    if (!why) return setNoReason(true)
+    setCancelling(false)
+    if (await act(application, () => cancelPlacement(id, why))) setReason('')
+  }
+
+  const input = (name: string, label: string, value: string, change: (next: string) => void) => (
+    <div>
+      <label htmlFor={`${id}-${name}`} className="block text-sm font-medium">
+        {label}
+      </label>
+      <input
+        id={`${id}-${name}`}
+        type="date"
+        value={value}
+        disabled={!offered}
+        onChange={(event) => {
+          change(event.target.value)
+          setBadRange(false)
+        }}
+        className={field}
+      />
+      <p className="mt-1 text-[13px] text-muted-foreground">{readableDay(value, language)}</p>
+    </div>
+  )
+
+  return (
+    <>
+      <hr className="my-4 border-border" />
+      <form onSubmit={save} noValidate>
+        <p className="mb-1.5 text-sm font-semibold">{t.placement}</p>
+        <div className="grid gap-x-2 gap-y-2 sm:grid-cols-2">
+          {input('start', t.startDay, start, setStart)}
+          {input('end', t.endDay, end, setEnd)}
+        </div>
+        {badRange ? (
+          <p role="alert" className="mt-2 text-[13px] text-destructive">
+            {t.badRange}
+          </p>
+        ) : null}
+        <div className="mt-3 flex justify-end">
+          {offered ? (
+            <button type="submit" disabled={busy || !start || !end} className={filled}>
+              {t.saveDays}
+            </button>
+          ) : (
+            <button type="button" disabled={busy || started} onClick={() => setCancelling(true)} className={outline}>
+              {t.cancelPlacement}
+            </button>
+          )}
+        </div>
+        {offered || started ? (
+          <p className="mt-2 text-xs text-muted-foreground">{offered ? t.daysNote : t.startedNote}</p>
+        ) : null}
+      </form>
+      <DashboardDialog
+        open={cancelling}
+        onOpenChange={(open) => {
+          setCancelling(open)
+          setNoReason(false)
+        }}
+        title={t.cancelTitle(nameOf(application))}
+        description={t.cancelBody}
+        closeLabel={t.close}
+        footer={
+          <>
+            <button type="button" onClick={() => setCancelling(false)} className={outline}>
+              {t.keep}
+            </button>
+            <button type="button" onClick={() => void cancel()} className={filled}>
+              {t.cancelPlacement}
+            </button>
+          </>
+        }
+      >
+        <label className="block text-sm font-medium">
+          {t.cancelReason}
+          <textarea
+            rows={3}
+            maxLength={500}
+            value={reason}
+            onChange={(event) => {
+              setReason(event.target.value)
+              setNoReason(false)
+            }}
+            className={field}
+          />
+        </label>
+        {noReason ? (
+          <p role="alert" className="mt-2 text-[13px] text-destructive">
+            {t.needReason}
+          </p>
+        ) : null}
+      </DashboardDialog>
+    </>
   )
 }

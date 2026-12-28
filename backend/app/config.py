@@ -98,6 +98,9 @@ class Settings(BaseSettings):
     # signed-in registration form of module 3 replaces it.
     PUBLIC_REGISTRATION_ENABLED: bool = False
 
+    # A student confirming a placement waits for the documents of module 5 (R32).
+    PLACEMENT_CONFIRM_ENABLED: bool = False
+
     # KMUTNB ICIT SSO (OAuth 2.0 authorization-code flow).
     # The client secret stays on the server; the browser only ever sees the
     # authorization URL and the short-lived app JWT handed back by /auth/sso/callback.

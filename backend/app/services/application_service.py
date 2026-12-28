@@ -1,24 +1,29 @@
-from datetime import datetime, timedelta, timezone
-from uuid import UUID
+import logging
+from datetime import date, datetime, timedelta, timezone
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException, status
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.config import settings
 from app.core.academic_year import current_academic_year
 from app.core.round_phase import BANGKOK
 from app.models.advisor_assignment import AdvisorStudentAssignment
 from app.models.company import Company
 from app.models.application import OPEN_APPLICATION_STATUSES, StudentApplication
+from app.models.company_proposal import CompanyProposal
 from app.models.cwie_setting import CwieSetting
 from app.models.internship import Internship
 from app.models.position import Position
 from app.models.staff import Staff
 from app.models.student import Student
 from app.models.user import User
-from app.services.position_capacity import occupies_a_place, placed_count, places_taken
+from app.models.weekly_period import WeeklyPeriod
+from app.services.position_capacity import not_cancelled, occupies_a_place, placed_count, places_taken
 from app.services.public_service import position_open_to, visible_company
+from app.services.weekly_periods import plan_weeks
 from app.core.identity import (
     get_advisor_for_user as resolve_advisor_for_user,
     get_staff_for_user as resolve_staff_for_user,
@@ -35,6 +40,8 @@ from app.schemas.application import (
     StaffApplicationListResponse,
 )
 
+logger = logging.getLogger(__name__)
+
 # R7 and R32: the statuses an application may hold for it to move to the key.
 TRANSITIONS = {
     "interview_passed": ("pending_review",),
@@ -43,6 +50,7 @@ TRANSITIONS = {
     "placement_rejected": ("interview_passed", "placement_offered"),
     "declined": ("interview_passed", "placement_offered"),
     "withdrawn": ("pending_review",),
+    "confirmed": ("placement_offered",),
 }
 # R32: the one step staff may undo, and where it goes.
 STEP_BACK = {
@@ -80,11 +88,12 @@ def _refuse(code: str, message: str, status_code: int = status.HTTP_409_CONFLICT
     return HTTPException(status_code=status_code, detail={"code": code, "message": message})
 
 
-def _get_locked_application(db: Session, application_id: UUID) -> StudentApplication:
-    """Lock the student, then the application: one order for every writer."""
+def _get_locked_application(db: Session, application_id: UUID, with_position: bool = False) -> StudentApplication:
+    """Lock the student, then the position, then the application: one order for every writer."""
     application_identity = db.query(
         StudentApplication.application_id,
         StudentApplication.student_id,
+        StudentApplication.position_id,
     ).filter(
         StudentApplication.application_id == application_id
     ).first()
@@ -94,6 +103,10 @@ def _get_locked_application(db: Session, application_id: UUID) -> StudentApplica
     db.query(Student).filter(
         Student.id == application_identity.student_id
     ).with_for_update().one()
+    if with_position:
+        db.query(Position).filter(
+            Position.position_id == application_identity.position_id
+        ).with_for_update().one()
 
     return db.query(StudentApplication).filter(
         StudentApplication.application_id == application_id
@@ -112,8 +125,22 @@ def _record_staff(application: StudentApplication, staff: Staff) -> None:
     application.outcome_recorded_at = datetime.now(timezone.utc)
 
 
+def _current_internship(db: Session, student_id: int) -> Internship | None:
+    return db.query(Internship).filter(Internship.student_id == student_id, not_cancelled()).first()
+
+
 def _has_internship(db: Session, student_id: int) -> bool:
-    return db.query(Internship).filter(Internship.student_id == student_id).first() is not None
+    return _current_internship(db, student_id) is not None
+
+
+def _confirmed_places(db: Session, position_id: UUID) -> int:
+    return db.query(placed_count()).filter(Internship.position_id == position_id, occupies_a_place()).scalar()
+
+
+def _company_can_take(db: Session, position: Position, message: str) -> None:
+    company = db.get(Company, position.company_id)
+    if company is None or not company.is_active or company.status == "blocked":
+        raise _refuse("company_unavailable", message)
 
 
 def _commit_application(db: Session, application: StudentApplication) -> None:
@@ -126,6 +153,19 @@ def _commit_application(db: Session, application: StudentApplication) -> None:
         db.rollback()
         raise HTTPException(status_code=500, detail="Unable to update application")
     db.refresh(application)
+
+
+def _save_placement(db: Session, write) -> None:
+    """Only a second placement for the student is a refusal; anything else is a fault."""
+    try:
+        write()
+    except IntegrityError as error:
+        db.rollback()
+        constraint = getattr(getattr(error.orig, "diag", None), "constraint_name", None)
+        if constraint == "uq_internships_one_active_per_student":
+            raise _refuse("has_internship", "คุณมีที่ฝึกแล้ว")
+        logger.exception("Unable to save a placement")
+        raise HTTPException(status_code=500, detail="Unable to confirm the placement")
 
 
 def _thai_datetime(moment: datetime) -> str:
@@ -175,7 +215,7 @@ def create_application(
         Position.position_id == data.position_id,
         *visible_company(),
         position_open_to(student.id),
-    ).first()
+    ).with_for_update(of=Position).first()
     if position is None:
         raise HTTPException(status_code=404, detail="Position not found")
     today = datetime.now(BANGKOK).date()
@@ -183,12 +223,8 @@ def create_application(
         raise _refuse("closed", "ตำแหน่งนี้ปิดรับสมัครแล้ว")
     if _has_internship(db, student.id):
         raise _refuse("has_internship", "คุณมีที่ฝึกแล้ว")
-    if position.capacity is not None:
-        confirmed = db.query(placed_count()).filter(
-            Internship.position_id == position.position_id, occupies_a_place()
-        ).scalar()
-        if confirmed >= position.capacity:
-            raise _refuse("position_full", "ตำแหน่งรับครบแล้ว")
+    if position.capacity is not None and _confirmed_places(db, position.position_id) >= position.capacity:
+        raise _refuse("position_full", "ตำแหน่งรับครบแล้ว")
 
     mine = db.query(StudentApplication).filter(StudentApplication.student_id == student.id)
     here = mine.filter(StudentApplication.position_id == position.position_id)
@@ -222,14 +258,13 @@ def get_my_matching(db: Session, current_user: dict) -> MatchingResponse:
     ).filter(
         StudentApplication.student_id == student.id
     ).order_by(StudentApplication.applied_at.desc()).all()
-    internship = db.query(Internship).filter(
-        Internship.student_id == student.id
-    ).first()
+    internship = _current_internship(db, student.id)
     items = [_to_application_response(item) for item in history]
     return MatchingResponse(
         active_applications=[item for item in items if item.status in OPEN_APPLICATION_STATUSES],
         internship=internship,
         application_history=items,
+        confirm_enabled=settings.PLACEMENT_CONFIRM_ENABLED,
     )
 
 
@@ -253,6 +288,135 @@ def withdraw_application(db: Session, current_user: dict, application_id: UUID) 
 
 def decline_application(db: Session, current_user: dict, application_id: UUID) -> ApplicationResponse:
     return _move_own(db, current_user, application_id, "declined")
+
+
+def confirm_placement(db: Session, current_user: dict, application_id: UUID) -> tuple[ApplicationResponse, list[Notice]]:
+    """The student takes the offer: internship, weeks and every knock-on in one commit (R7, R10)."""
+    if not settings.PLACEMENT_CONFIRM_ENABLED:
+        raise _refuse("confirm_closed", "ยังกดยืนยันในระบบไม่ได้ จะเปิดใช้พร้อมขั้นตอนเอกสาร")
+    student = _get_student_for_user(db, current_user)
+    mine = db.query(StudentApplication.position_id).filter(
+        StudentApplication.application_id == application_id, StudentApplication.student_id == student.id
+    ).first()
+    if mine is None:
+        raise HTTPException(status_code=404, detail="Application not found")
+
+    db.query(Student).filter(Student.id == student.id).with_for_update().one()
+    position = db.query(Position).filter(Position.position_id == mine.position_id).with_for_update().one()
+    # Every application this may change, locked in one order so two confirmations cannot deadlock.
+    rows = db.query(StudentApplication).filter(
+        or_(StudentApplication.student_id == student.id, StudentApplication.position_id == position.position_id),
+        StudentApplication.status.in_(OPEN_APPLICATION_STATUSES),
+    ).order_by(StudentApplication.application_id).with_for_update().populate_existing().all()
+
+    application = next((row for row in rows if row.application_id == application_id), None)
+    if application is None:
+        raise _refuse("wrong_status", "ใบสมัครอยู่ในสถานะที่ทำรายการนี้ไม่ได้")
+    _move(application, "confirmed")
+    if _has_internship(db, student.id):
+        raise _refuse("has_internship", "คุณมีที่ฝึกแล้ว")
+    if application.start_date is None or application.end_date is None:
+        raise _refuse("dates_missing", "ใบสมัครยังไม่มีวันเริ่มและวันสิ้นสุด ติดต่อเจ้าหน้าที่ภาควิชา")
+    if application.start_date < datetime.now(BANGKOK).date():
+        raise _refuse("start_passed", "เลยวันเริ่มฝึกแล้ว ติดต่อเจ้าหน้าที่ภาควิชาให้แก้วันก่อน")
+    _company_can_take(db, position, "บริษัทถูกระงับหรือปิดใช้ ยืนยันไม่ได้ ติดต่อเจ้าหน้าที่ภาควิชา")
+    taken = _confirmed_places(db, position.position_id)
+    if position.capacity is not None and taken >= position.capacity:
+        raise _refuse("position_full", "ตำแหน่งรับครบแล้ว")
+
+    internship = Internship(
+        internship_id=uuid4(),
+        application_id=application.application_id,
+        student_id=student.id,
+        position_id=position.position_id,
+        status="placed",
+        start_date=application.start_date,
+        end_date=application.end_date,
+    )
+    db.add(internship)
+    # Saved before its weeks: without a relationship the session does not order them.
+    _save_placement(db, db.flush)
+    deadline_days = db.query(CwieSetting.diary_deadline_days).filter(
+        CwieSetting.academic_year_id == student.academic_year_id
+    ).scalar()
+    for week_no, first, last, due in plan_weeks(
+        application.start_date, application.end_date, 1 if deadline_days is None else deadline_days
+    ):
+        db.add(WeeklyPeriod(
+            internship_id=internship.internship_id, week_no=week_no, start_date=first, end_date=last,
+            student_deadline_at=due.astimezone(timezone.utc),
+        ))
+
+    closed: list[StudentApplication] = []
+    full = position.capacity is not None and taken + 1 >= position.capacity
+    for row in rows:
+        if row is application:
+            continue
+        if row.student_id == student.id:
+            row.status = "withdrawn"
+            row.start_date = row.end_date = None
+        # An open offer is already decided; only the undecided ones close as full.
+        elif full and row.status in ("pending_review", "interview_passed"):
+            row.status = "interview_rejected" if row.status == "pending_review" else "placement_rejected"
+            row.closed_reason = "position_full"
+            closed.append(row)
+    db.query(CompanyProposal).filter(
+        CompanyProposal.student_id == student.id, CompanyProposal.status == "pending"
+    ).update({"status": "cancelled"}, synchronize_session=False)
+
+    _save_placement(db, db.commit)
+    db.refresh(application)
+    notices = [
+        _notice(db, row, "ผลการสมัครสหกิจศึกษา", f"ผล: {STATUS_TEXT[row.status]}", "ตำแหน่งรับครบแล้ว")
+        for row in closed
+    ]
+    return _to_application_response(application), [notice for notice in notices if notice]
+
+
+def set_placement_dates(
+    db: Session, current_user: dict, application_id: UUID, start_date: date, end_date: date
+) -> tuple[StaffApplicationResponse, dict]:
+    """Staff fix one student's dates before the offer is confirmed (R13); returns the old ones."""
+    _get_staff_for_user(db, current_user)
+    application = _get_locked_application(db, application_id)
+    if application.status != "placement_offered":
+        raise _refuse("wrong_status", "แก้วันได้เฉพาะใบสมัครที่รอนักศึกษายืนยัน")
+    old = {
+        "start_date": application.start_date and application.start_date.isoformat(),
+        "end_date": application.end_date and application.end_date.isoformat(),
+    }
+    application.start_date, application.end_date = start_date, end_date
+    _commit_application(db, application)
+    return _to_staff_application_response(application), old
+
+
+def cancel_placement(
+    db: Session, current_user: dict, application_id: UUID, reason: str
+) -> tuple[StaffApplicationResponse, Notice | None]:
+    """A confirmed placement that will not start (R32, R35): the student may apply again."""
+    staff = _get_staff_for_user(db, current_user)
+    application = _get_locked_application(db, application_id)
+    internship = db.query(Internship).filter(
+        Internship.application_id == application_id, Internship.status == "placed"
+    ).with_for_update().first()
+    if application.status != "confirmed" or internship is None:
+        raise _refuse("wrong_status", "ยกเลิกได้เฉพาะที่ฝึกที่ยืนยันแล้ว")
+    if internship.start_date is not None and internship.start_date <= datetime.now(BANGKOK).date():
+        raise _refuse("already_started", "เริ่มฝึกแล้ว ยกเลิกไม่ได้")
+
+    internship.status = "cancelled"
+    internship.cancel_reason = reason
+    internship.closed_at = datetime.now(timezone.utc)
+    internship.closed_by_staff_id = staff.staff_id
+    application.status = "withdrawn"
+    _record_staff(application, staff)
+    _commit_application(db, application)
+    notice = _notice(
+        db, application, "ยกเลิกที่ฝึกสหกิจศึกษา",
+        "เจ้าหน้าที่ภาควิชายกเลิกที่ฝึกนี้",
+        "คุณสมัครตำแหน่งที่เปิดรับได้อีกครั้ง",
+    )
+    return _to_staff_application_response(application), notice
 
 
 def list_applications(
@@ -370,18 +534,14 @@ def offer_placement(
     db: Session, current_user: dict, application_id: UUID
 ) -> tuple[StaffApplicationResponse, Notice | None]:
     staff = _get_staff_for_user(db, current_user)
-    application = _get_locked_application(db, application_id)
+    application = _get_locked_application(db, application_id, with_position=True)
     _move(application, "placement_offered")
     if _has_internship(db, application.student_id):
         raise _refuse("has_internship", "นักศึกษามีที่ฝึกแล้ว")
 
-    # The position row is locked so two offers for the last place take turns.
-    position = db.query(Position).filter(
-        Position.position_id == application.position_id
-    ).with_for_update().one()
-    company = db.get(Company, position.company_id)
-    if company is None or not company.is_active or company.status == "blocked":
-        raise _refuse("company_unavailable", "บริษัทถูกระงับหรือปิดใช้ เสนอที่ฝึกไม่ได้")
+    # Its row is locked above, so two offers for the last place take turns.
+    position = application.position
+    _company_can_take(db, position, "บริษัทถูกระงับหรือปิดใช้ เสนอที่ฝึกไม่ได้")
     if position.capacity is None:
         raise _refuse("no_capacity", "กรอกจำนวนรับของตำแหน่งก่อน")
     if position.start_date is None or position.end_date is None:

@@ -7,6 +7,7 @@ import { CalendarDays } from 'lucide-react'
 import { DashboardDialog } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 import {
+  confirmPlacement,
   declineApplication,
   getMyMatching,
   withdrawApplication,
@@ -89,12 +90,15 @@ export function StudentMatchingModule() {
   const [problem, setProblem] = useState<string | null>(null)
   // The application waiting for the second click: neither step can be undone here.
   const [leaving, setLeaving] = useState<ApplicationResponseDto | null>(null)
+  const [confirming, setConfirming] = useState<ApplicationResponseDto | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
 
   const load = useCallback(
     () =>
       getMyMatching()
         .then((matching) => {
           setItems(matching.application_history)
+          setConfirmOpen(matching.confirm_enabled === true)
           setLoadFailed(false)
         })
         .catch(() => setLoadFailed(true)),
@@ -114,6 +118,19 @@ export function StudentMatchingModule() {
     try {
       const act = application.status === 'pending_review' ? withdrawApplication : declineApplication
       await act(application.application_id)
+    } catch (failure) {
+      setProblem(refusalText(failure, language, t.failed))
+    }
+    await load()
+    setBusy(false)
+  }
+
+  const confirm = async (application: ApplicationResponseDto) => {
+    setConfirming(null)
+    setBusy(true)
+    setProblem(null)
+    try {
+      await confirmPlacement(application.application_id)
     } catch (failure) {
       setProblem(refusalText(failure, language, t.failed))
     }
@@ -185,6 +202,7 @@ export function StudentMatchingModule() {
                 others={open - 1}
                 busy={busy}
                 onDecline={() => setLeaving(offer)}
+                onConfirm={confirmOpen ? () => setConfirming(offer) : undefined}
               />
             ))}
           </>
@@ -215,6 +233,29 @@ export function StudentMatchingModule() {
       >
         <p className="text-sm text-muted-foreground">
           {leaving?.position_name} · {leaving?.company_name}
+        </p>
+      </DashboardDialog>
+      <DashboardDialog
+        open={confirming !== null}
+        onOpenChange={(next) => {
+          if (!next) setConfirming(null)
+        }}
+        title={t.confirmTitle(confirming?.company_name ?? '')}
+        description={t.confirmBody(open - 1)}
+        closeLabel={t.close}
+        footer={
+          <>
+            <button type="button" onClick={() => setConfirming(null)} className={outline}>
+              {t.cancel}
+            </button>
+            <button type="button" onClick={() => confirming && void confirm(confirming)} className={filled}>
+              {t.confirm}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {confirming?.position_name} · {confirming?.company_name}
         </p>
       </DashboardDialog>
     </div>
@@ -257,12 +298,15 @@ function Offer({
   others,
   busy,
   onDecline,
+  onConfirm,
 }: {
   t: Text
   application: ApplicationResponseDto
   others: number
   busy: boolean
   onDecline: () => void
+  /** Absent while confirming is not open (R32). */
+  onConfirm?: () => void
 }) {
   const headingId = useId()
   return (
@@ -275,12 +319,11 @@ function Offer({
         <button type="button" disabled={busy} onClick={onDecline} className={outline}>
           {t.decline}
         </button>
-        {/* Confirming waits for the documents of module 5 (R32). */}
-        <button type="button" disabled className={filled}>
+        <button type="button" disabled={!onConfirm || busy} onClick={onConfirm} className={filled}>
           {t.confirm}
         </button>
       </div>
-      <p className="mt-2 text-right text-xs text-muted-foreground">{t.confirmLater}</p>
+      {onConfirm ? null : <p className="mt-2 text-right text-xs text-muted-foreground">{t.confirmLater}</p>}
     </section>
   )
 }

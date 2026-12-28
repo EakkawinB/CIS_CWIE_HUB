@@ -18,6 +18,8 @@ os.environ["DATABASE_URL"] = (
 )
 os.environ["SECRET_KEY"] = "0123456789abcdef0123456789abcdef"
 os.environ["EMAIL_TRANSPORT"] = "resend"
+# Tests never send real mail: without this the key in .env would be used.
+os.environ["RESEND_API_KEY"] = ""
 # Many older tests mint tokens without a jti (create_access_token).
 os.environ["AUTH_LEGACY_TOKENS_ENABLED"] = "true"
 

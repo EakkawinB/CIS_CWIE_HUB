@@ -9,9 +9,11 @@ from app.database import get_db
 from app.schemas.application import (
     ApplicationSettings,
     ApplicationStatus,
+    CancelPlacementRequest,
     InterviewResultRequest,
     InterviewScheduleRequest,
     NotChosenRequest,
+    PlacementDatesRequest,
     StaffApplicationListResponse,
     StaffApplicationResponse,
     StepBackRequest,
@@ -19,6 +21,7 @@ from app.schemas.application import (
 from app.services.audit_service import record_audit
 from app.services.email_service import get_email_service
 from app.services.application_service import (
+    cancel_placement,
     get_application_settings,
     list_applications,
     offer_placement,
@@ -26,6 +29,7 @@ from app.services.application_service import (
     record_not_chosen,
     schedule_interview,
     set_application_settings,
+    set_placement_dates,
     step_back_application,
 )
 
@@ -146,6 +150,41 @@ async def set_step_back(
     return await _finish(
         db, current_user, http_request, result, notice, "application.step_back",
         **{"from": previous, "reason": data.reason},
+    )
+
+
+@router.patch(
+    "/applications/{application_id}/dates",
+    response_model=StaffApplicationResponse,
+)
+async def set_dates(
+    application_id: UUID,
+    data: PlacementDatesRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
+):
+    result, old = set_placement_dates(db, current_user, application_id, data.start_date, data.end_date)
+    return await _finish(
+        db, current_user, http_request, result, None, "application.dates",
+        old=old, new={"start_date": data.start_date.isoformat(), "end_date": data.end_date.isoformat()},
+    )
+
+
+@router.post(
+    "/applications/{application_id}/cancel-placement",
+    response_model=StaffApplicationResponse,
+)
+async def set_cancelled(
+    application_id: UUID,
+    data: CancelPlacementRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_permission(PERM_APPLICATION_DECIDE)),
+):
+    result, notice = cancel_placement(db, current_user, application_id, data.reason)
+    return await _finish(
+        db, current_user, http_request, result, notice, "application.cancel_placement", reason=data.reason
     )
 
 

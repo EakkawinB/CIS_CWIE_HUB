@@ -11,12 +11,14 @@ from app.schemas.application import (
     MatchingResponse,
 )
 from app.services.application_service import (
+    confirm_placement,
     create_application,
     decline_application,
     get_my_matching,
     withdraw_application,
 )
 from app.services.audit_service import record_audit
+from app.services.email_service import get_email_service
 
 
 router = APIRouter(tags=["Applications"])
@@ -41,6 +43,30 @@ def get_matching_status(
     current_user: dict = Depends(require_role("student")),
 ):
     return get_my_matching(db, current_user)
+
+
+@router.post("/applications/{application_id}/confirm", response_model=ApplicationResponse)
+async def confirm(
+    application_id: UUID,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_role("student")),
+):
+    result, notices = confirm_placement(db, current_user, application_id)
+    # Saved first: a mail that fails changes nothing.
+    sent = 0
+    for notice in notices:
+        sent += bool(await get_email_service().send_notice(*notice))
+    record_audit(
+        db,
+        current_user,
+        http_request,
+        "application.confirm",
+        target_type="student_application",
+        target_id=application_id,
+        details={"status": result.status, "closed_as_full": len(notices), "emails_sent": sent},
+    )
+    return result
 
 
 def _own_action(action, name: str, db: Session, current_user: dict, http_request: Request, application_id: UUID):

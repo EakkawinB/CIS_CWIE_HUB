@@ -146,6 +146,36 @@ test('declining an offer is confirmed first, then sends one request and reads th
   expect(sent).toEqual([`/applications/${OFFERED.application_id}/decline`])
 })
 
+const confirmable = (items: unknown[]) => ({ ...matching(items), confirm_enabled: true })
+
+test('confirming asks first, then sends one request and reads the list again', async ({ page }) => {
+  await signIn(page, { '/matching/me': confirmable([OFFERED, PASSED, PENDING]) })
+  await page.goto('/student?tab=matching')
+  const sent = await writes(page)
+  await expect(offer(page)).not.toContainText('ยังกดยืนยันในระบบไม่ได้')
+  await press(offer(page), 'ยืนยันที่ฝึก')
+  await expect(dialog(page)).toContainText('ยืนยันฝึกที่ บริษัท ตัวอย่าง?')
+  await expect(dialog(page)).toContainText('ใบสมัครอื่นอีก 2 ใบจะถูกถอนอัตโนมัติ ย้อนกลับไม่ได้')
+  await press(dialog(page), 'ยกเลิก')
+  await expect(dialog(page)).toHaveCount(0)
+  expect(sent).toEqual([])
+  await press(offer(page), 'ยืนยันที่ฝึก')
+  expect((await new AxeBuilder({ page }).include('[role=dialog]').analyze()).violations).toEqual([])
+  const again = readAgain(page)
+  await press(dialog(page), 'ยืนยันที่ฝึก')
+  await again
+  expect(sent).toEqual([`/applications/${OFFERED.application_id}/confirm`])
+})
+
+test('a refused confirmation says why', async ({ page }) => {
+  await signIn(page, { '/matching/me': confirmable([OFFERED]) })
+  await page.goto('/student?tab=matching')
+  await writes(page, 409, { detail: { code: 'start_passed', message: 'เลยวันเริ่มฝึกแล้ว' } })
+  await press(offer(page), 'ยืนยันที่ฝึก')
+  await press(dialog(page), 'ยืนยันที่ฝึก')
+  await expect(module_(page).getByRole('alert')).toContainText('เลยวันเริ่มฝึกแล้ว')
+})
+
 test('only an application still waiting can be withdrawn or declined from its row', async ({ page }) => {
   await open(page, [OFFERED, PASSED, PENDING, FULL, DECLINED])
   await expect(item(page, 'Data Intern').getByRole('button', { name: 'ถอนใบสมัคร' })).toBeVisible()

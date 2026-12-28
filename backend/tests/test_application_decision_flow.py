@@ -12,6 +12,7 @@ Covered:
 
 import os
 import unittest
+from unittest import mock
 from datetime import date, datetime, timezone
 from uuid import UUID, uuid4
 
@@ -43,6 +44,7 @@ def _compile_jsonb_for_sqlite(type_, compiler, **kw):
 
 
 from app import models  # noqa: E402,F401  (registers every table on Base)
+from app.config import settings  # noqa: E402
 from app.core.security import create_access_token  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.models.advisor import Advisor  # noqa: E402
@@ -243,6 +245,8 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
                 position_id=position_id,
                 status="closed",
                 placed_at=datetime.now(timezone.utc),
+                closed_at=datetime.now(timezone.utc),
+                closed_by_staff_id=STAFF_ID,
             )
         )
         db.commit()
@@ -267,6 +271,53 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
             f"/staffs/applications/{application_id}/not-chosen",
             headers=self._headers(role, subject),
         )
+
+    # ------------------------------------------------------------------
+    # R35: confirm, change dates, cancel
+    # ------------------------------------------------------------------
+    def test_confirm_change_dates_and_cancel_over_http(self):
+        mail = mock.patch.object(staff_application_router, "get_email_service").start()
+        mail.return_value.send_notice = mock.AsyncMock(return_value=True)
+        self.addCleanup(mock.patch.stopall)
+        ids = self._seed(capacity=1)
+        db = self.SessionLocal()
+        position = db.get(Position, ids["position_id"])
+        position.start_date, position.end_date = date(2099, 6, 1), date(2099, 10, 1)
+        db.commit()
+        db.close()
+        application_id = self._add_application(1, ids["position_id"], status="interview_passed")
+        self.assertEqual(self._offer(application_id, "staff", STAFF_ID).status_code, 200)
+        staff, student = self._headers("staff", STAFF_ID), self._headers("student", "65010001")
+        base = f"/staffs/applications/{application_id}"
+        dates = {"start_date": "2099-06-07", "end_date": "2099-10-01"}
+        reason = {"reason": "บริษัทปิดโครงการ"}
+
+        self.assertEqual(self.client.patch(f"{base}/dates", json=dates, headers=student).status_code, 403)
+        self.assertEqual(self.client.post(f"{base}/cancel-placement", json=reason, headers=student).status_code, 403)
+        self.assertEqual(
+            self.client.post(f"/applications/{application_id}/confirm", headers=staff).status_code, 403
+        )
+        bad = self.client.patch(f"{base}/dates", json={**dates, "end_date": "2099-01-01"}, headers=staff)
+        self.assertEqual(bad.status_code, 422)
+        changed = self.client.patch(f"{base}/dates", json=dates, headers=staff)
+        self.assertEqual(changed.status_code, 200, changed.text)
+
+        with mock.patch.object(settings, "PLACEMENT_CONFIRM_ENABLED", True):
+            confirmed = self.client.post(f"/applications/{application_id}/confirm", headers=student)
+        self.assertEqual(confirmed.status_code, 200, confirmed.text)
+        self.assertEqual(confirmed.json()["status"], "confirmed")
+
+        blank = self.client.post(f"{base}/cancel-placement", json={"reason": " "}, headers=staff)
+        self.assertEqual(blank.status_code, 422)
+        cancelled = self.client.post(f"{base}/cancel-placement", json=reason, headers=staff)
+        self.assertEqual(cancelled.status_code, 200, cancelled.text)
+        self.assertEqual(cancelled.json()["status"], "withdrawn")
+
+        db = self.SessionLocal()
+        actions = [row.action_code for row in db.query(AuditLog).order_by(AuditLog.created_at)]
+        for action in ("application.dates", "application.confirm", "application.cancel_placement"):
+            self.assertIn(action, actions)
+        db.close()
 
     # ------------------------------------------------------------------
     # R13: only department staff decide

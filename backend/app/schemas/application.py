@@ -2,7 +2,7 @@ from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 
 ApplicationStatus = Literal[
@@ -15,7 +15,7 @@ ApplicationStatus = Literal[
     "declined",
     "withdrawn",
 ]
-InternshipStatus = Literal["placed", "closed"]
+InternshipStatus = Literal["placed", "closed", "cancelled"]
 
 
 def _stripped(value: str | None) -> str | None:
@@ -59,6 +59,25 @@ class NotChosenRequest(BaseModel):
 
 
 class StepBackRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class PlacementDatesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    start_date: date
+    end_date: date
+
+    @model_validator(mode="after")
+    def check_range(self):
+        if self.end_date < self.start_date:
+            raise ValueError("end_date must not be before start_date")
+        return self
+
+
+class CancelPlacementRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -123,6 +142,8 @@ class MatchingResponse(BaseModel):
     active_applications: list[ApplicationResponse] = Field(default_factory=list)
     internship: InternshipResponse | None = None
     application_history: list[ApplicationResponse] = Field(default_factory=list)
+    # False until confirming is open (R32): the button follows the server.
+    confirm_enabled: bool = False
 
 
 class StaffApplicationListResponse(BaseModel):

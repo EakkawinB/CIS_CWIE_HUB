@@ -18,6 +18,7 @@ from app.schemas.examination import (
     StaffRecordsResponse,
 )
 from app.services.coop_visit_service import list_staff_visits_for_internship
+from app.services.position_capacity import not_cancelled
 
 
 def _person_name(first_name: str | None, last_name: str | None) -> str:
@@ -213,7 +214,7 @@ def list_student_examinations(
     rows = (
         _exam_query(db)
         .join(Internship, Examination.internship_id == Internship.internship_id)
-        .filter(Internship.student_id == student.id)
+        .filter(Internship.student_id == student.id, not_cancelled())
         .order_by(Examination.exam_date.desc())
         .all()
     )

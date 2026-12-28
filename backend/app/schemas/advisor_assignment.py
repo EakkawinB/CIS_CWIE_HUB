@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 
-InternshipStatus = Literal["placed", "closed"]
+InternshipStatus = Literal["placed", "closed", "cancelled"]
 
 
 class AdvisorAssignmentCreate(BaseModel):

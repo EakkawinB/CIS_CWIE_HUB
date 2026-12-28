@@ -22,6 +22,7 @@ from app.schemas.company_proposal import (
     ProposalResponse,
     StaffProposalResponse,
 )
+from app.services.position_capacity import not_cancelled
 from app.services.audit_service import record_audit
 from app.services.registration_service import (
     ALLOWED_TRANSCRIPT_TYPES as PROOF_TYPES,
@@ -97,7 +98,7 @@ def _read_proof(db: Session, attachment: UploadFile) -> tuple[bytes, str]:
 
 def create(db: Session, current_user: dict, fields: ProposalFields, attachment: UploadFile | None) -> ProposalResponse:
     student = get_student_for_user(db, current_user)
-    if db.query(Internship.internship_id).filter(Internship.student_id == student.id).first():
+    if db.query(Internship.internship_id).filter(Internship.student_id == student.id, not_cancelled()).first():
         raise _refuse("has_internship", "คุณมีที่ฝึกแล้ว")
     if _pending(db, student.id):
         raise _refuse("pending_exists", "มีข้อเสนอที่รอตรวจอยู่แล้ว")

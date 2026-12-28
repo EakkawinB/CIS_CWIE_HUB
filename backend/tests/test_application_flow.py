@@ -142,7 +142,8 @@ class ApplicationFlowTests(unittest.TestCase):
     def internship(self, student_id, position_id, status="placed"):
         application_id = self.application(student_id, position_id, "confirmed")
         self.add(Internship(internship_id=uuid4(), application_id=application_id, student_id=student_id,
-                            position_id=position_id, status=status))
+                            position_id=position_id, status=status,
+                            **({"closed_at": datetime.now(timezone.utc), "closed_by_staff_id": uuid4()} if status == "closed" else {})))
         return application_id
 
     def as_student(self, code=ME):

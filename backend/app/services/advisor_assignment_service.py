@@ -19,6 +19,7 @@ from app.core.identity import (
     get_staff_for_user as resolve_staff_for_user,
     get_student_for_user as resolve_student_for_user,
 )
+from app.services.position_capacity import not_cancelled
 from app.schemas.advisor_assignment import (
     ActiveAdvisorResponse,
     AdvisorAssignmentResponse,
@@ -171,6 +172,7 @@ def list_assignments(
             joinedload(AdvisorStudentAssignment.advisor),
             joinedload(Internship.position).joinedload(Position.company),
         )
+        .filter(not_cancelled())
         .order_by(AdvisorStudentAssignment.assigned_at.desc())
         .all()
     )
@@ -202,7 +204,7 @@ def create_assignment(
         raise HTTPException(status_code=404, detail="Student not found")
 
     internship = _internship_query(db).filter(
-        Internship.student_id == student_id
+        Internship.student_id == student_id, not_cancelled()
     ).first()
     if internship is None:
         db.rollback()

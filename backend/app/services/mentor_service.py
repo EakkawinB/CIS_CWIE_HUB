@@ -21,6 +21,7 @@ from app.models.mentor import Mentor
 from app.models.position import Position
 from app.models.student import Student
 from app.models.timesheet import Timesheet
+from app.services.position_capacity import not_cancelled
 from app.schemas.evaluation import EvaluationCreate, EvaluationResponse
 from app.schemas.mentor import MentorStudentResponse
 from app.schemas.timesheet import (
@@ -446,6 +447,7 @@ def create_evaluation(
         )
         .filter(
             Internship.student_id == student.id,
+            not_cancelled(),
             Position.company_id == mentor.company_id,
         )
         .order_by(Internship.placed_at.desc())

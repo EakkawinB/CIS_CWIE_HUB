@@ -205,6 +205,8 @@ export interface MatchingResponseDto {
   active_applications: ApplicationResponseDto[];
   internship: InternshipResponseDto | null;
   application_history: ApplicationResponseDto[];
+  /** False until confirming is open: the button follows the server. */
+  confirm_enabled?: boolean;
 }
 
 export interface StaffApplicationListResponseDto {
@@ -243,6 +245,13 @@ export async function declineApplication(applicationId: string): Promise<Applica
 export async function withdrawApplication(applicationId: string): Promise<ApplicationResponseDto> {
   const response = await api.post<ApplicationResponseDto>(
     `/applications/${encodeURIComponent(applicationId)}/withdraw`
+  );
+  return response.data;
+}
+
+export async function confirmPlacement(applicationId: string): Promise<ApplicationResponseDto> {
+  const response = await api.post<ApplicationResponseDto>(
+    `/applications/${encodeURIComponent(applicationId)}/confirm`
   );
   return response.data;
 }
@@ -297,6 +306,21 @@ export const recordNotChosen = (applicationId: string, reason?: string) =>
 
 export const stepBackApplication = (applicationId: string, reason: string) =>
   staffAction(applicationId, 'step-back', { reason });
+
+/** One student's dates, while the offer waits for their confirmation. */
+export async function setPlacementDates(
+  applicationId: string,
+  data: { start_date: string; end_date: string }
+): Promise<StaffApplicationResponseDto> {
+  const response = await api.patch<StaffApplicationResponseDto>(
+    `/staffs/applications/${encodeURIComponent(applicationId)}/dates`,
+    data
+  );
+  return response.data;
+}
+
+export const cancelPlacement = (applicationId: string, reason: string) =>
+  staffAction(applicationId, 'cancel-placement', { reason });
 
 export function getApiErrorStatus(error: unknown): number | null {
   return axios.isAxiosError(error) ? error.response?.status ?? null : null;

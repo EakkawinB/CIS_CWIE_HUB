@@ -5,16 +5,21 @@ and landing paths. Open offers also count toward the offer limit and the staff
 "taken" figure.
 """
 
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.application import StudentApplication
 from app.models.internship import Internship
 
 
+def not_cancelled():
+    """Filter for internships that happened or will: a cancelled one is history (R35)."""
+    return Internship.status != "cancelled"
+
+
 def occupies_a_place():
     """Filter for internships that still use one of a position's places."""
-    return or_(Internship.status.is_(None), Internship.status != "closed")
+    return Internship.status.not_in(("closed", "cancelled"))
 
 
 def placed_count():

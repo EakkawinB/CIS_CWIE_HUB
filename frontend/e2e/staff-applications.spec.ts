@@ -327,3 +327,99 @@ for (const scheme of ['light', 'dark'] as const) {
     expect(result.violations).toEqual([])
   })
 }
+
+// 4d (R32, R35): one student's dates before they confirm, and a placement that falls through.
+const AHEAD = { start_date: '2099-06-01', end_date: '2099-10-30' }
+const TO_CONFIRM = application(1, 'มานี รักเรียน', 'placement_offered', AHEAD)
+const CONFIRMED = application(6, 'สมหญิง ตั้งใจ', 'confirmed', AHEAD)
+
+test('the dates of one offer are changed and sent', async ({ page }) => {
+  await open(page, { applications: [TO_CONFIRM] })
+  const sent = await writes(page, 200, TO_CONFIRM)
+  await detail(page).getByLabel('วันเริ่มฝึก').fill('2099-06-08')
+  const again = reread(page)
+  await action(page, 'บันทึกวัน').click()
+  await again
+  expect(sent).toEqual([
+    {
+      method: 'PATCH',
+      path: `/staffs/applications/${TO_CONFIRM.application_id}/dates`,
+      body: { start_date: '2099-06-08', end_date: '2099-10-30' },
+    },
+  ])
+})
+
+test('an end date before the start date is not sent', async ({ page }) => {
+  await open(page, { applications: [TO_CONFIRM] })
+  const sent = await writes(page)
+  await detail(page).getByLabel('วันสิ้นสุด').fill('2099-05-01')
+  await action(page, 'บันทึกวัน').click()
+  await expect(detail(page).getByRole('alert')).toContainText('วันสิ้นสุดต้องไม่ก่อนวันเริ่ม')
+  expect(sent).toEqual([])
+})
+
+test('dates cannot be saved while one is empty', async ({ page }) => {
+  await open(page, { applications: [application(1, 'มานี รักเรียน', 'placement_offered')] })
+  await expect(action(page, 'บันทึกวัน')).toBeDisabled()
+})
+
+test('cancelling a placement needs a reason, then sends it', async ({ page }) => {
+  await open(page, { applications: [CONFIRMED] })
+  await select(page, 'สมหญิง ตั้งใจ')
+  const sent = await writes(page, 200, { ...CONFIRMED, status: 'withdrawn', email_sent: false })
+  await expect(detail(page).getByLabel('วันเริ่มฝึก')).toBeDisabled()
+  await action(page, 'ยกเลิกที่ฝึก').click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('สมหญิง ตั้งใจ')
+  await dialog.getByRole('button', { name: 'ยกเลิกที่ฝึก', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toContainText('กรอกเหตุผล')
+  expect(sent).toEqual([])
+  await dialog.getByRole('textbox').fill('  บริษัทปิดโครงการ  ')
+  const again = reread(page)
+  await dialog.getByRole('button', { name: 'ยกเลิกที่ฝึก', exact: true }).click()
+  await again
+  await expect(dialog).toHaveCount(0)
+  await expect(module_(page).getByRole('alert')).toContainText('ส่งอีเมลแจ้ง สมหญิง ตั้งใจ ไม่สำเร็จ')
+  expect(sent).toEqual([
+    {
+      method: 'POST',
+      path: `/staffs/applications/${CONFIRMED.application_id}/cancel-placement`,
+      body: { reason: 'บริษัทปิดโครงการ' },
+    },
+  ])
+})
+
+test('a refused cancellation keeps the typed reason', async ({ page }) => {
+  await open(page, { applications: [CONFIRMED] })
+  await select(page, 'สมหญิง ตั้งใจ')
+  await writes(page, 409, { detail: { code: 'already_started', message: 'เริ่มฝึกแล้ว ยกเลิกไม่ได้' } })
+  await action(page, 'ยกเลิกที่ฝึก').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').fill('บริษัทปิดโครงการ')
+  await dialog.getByRole('button', { name: 'ยกเลิกที่ฝึก', exact: true }).click()
+  await expect(module_(page).getByRole('alert')).toContainText('เริ่มฝึกแล้ว ยกเลิกไม่ได้')
+  await action(page, 'ยกเลิกที่ฝึก').click()
+  await expect(dialog.getByRole('textbox')).toHaveValue('บริษัทปิดโครงการ')
+})
+
+test('a placement that has started cannot be cancelled', async ({ page }) => {
+  const started = application(6, 'สมหญิง ตั้งใจ', 'confirmed', { start_date: '2026-01-05', end_date: '2099-10-30' })
+  await open(page, { applications: [started] })
+  await select(page, 'สมหญิง ตั้งใจ')
+  await expect(action(page, 'ยกเลิกที่ฝึก')).toBeDisabled()
+  await expect(detail(page)).toContainText('เริ่มฝึกแล้ว ยกเลิกไม่ได้')
+})
+
+test('the placement controls pass axe at 360px in dark', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('cwie_theme', 'dark'))
+  await page.setViewportSize({ width: 360, height: 800 })
+  await open(page, { applications: [CONFIRMED] })
+  await select(page, 'สมหญิง ตั้งใจ')
+  await action(page, 'ยกเลิกที่ฝึก').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  // Waits for the dialog's fade, which axe would read as low contrast.
+  await page.waitForTimeout(500)
+  const result = await new AxeBuilder({ page }).include('[role="dialog"]').include('#staff-applications').analyze()
+  expect(result.violations).toEqual([])
+})

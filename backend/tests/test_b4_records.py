@@ -253,6 +253,7 @@ class B4RecordsTests(unittest.TestCase):
                 student_id=student_id,
                 position_id=position_id,
                 status=status,
+                **({"closed_at": datetime.now(timezone.utc), "closed_by_staff_id": uuid4()} if status == "closed" else {}),
             )
             db.add(internship)
             db.flush()
