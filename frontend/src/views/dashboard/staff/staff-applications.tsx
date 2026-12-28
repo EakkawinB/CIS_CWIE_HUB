@@ -6,6 +6,7 @@ import { Fragment, useId, useState, type FormEvent } from 'react'
 import { DashboardDialog, dashboardToast } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
 import {
+  documentsApi,
   offerPlacement,
   recordInterviewResult,
   recordNotChosen,
@@ -19,6 +20,7 @@ import {
 
 import { ApplicationBadge } from '../application-badge'
 import { applicationBadge, OPEN_STATUSES, refusalText } from '../application-status'
+import { openFile } from '../document-tools'
 import { field, filled, outline, table } from './guide-styles'
 import { StaffEndpointError } from './staff-module-primitives'
 
@@ -47,6 +49,8 @@ const TEXT = {
     choice: '2. ผลที่บริษัทเลือก (หลังผ่านสัมภาษณ์)',
     notChosen: 'บริษัทไม่รับ',
     offer: 'เสนอที่ฝึก',
+    openResume: 'เปิด Resume ของใบสมัคร',
+    resumeFailed: 'เปิดไฟล์ไม่ได้ กรุณาลองใหม่',
     choiceNote: 'เจ้าหน้าที่ลงตามที่บริษัทแจ้ง เสนอที่ฝึกได้ไม่เกินจำนวนที่รับ แต่ละขั้นส่งอีเมลให้นักศึกษา',
     noCapacity: 'ตำแหน่งนี้ยังไม่ได้ระบุจำนวนรับ แก้ที่แท็บบริษัทก่อนจึงเสนอที่ฝึกได้',
     confirmTitle: 'บันทึกผลสัมภาษณ์?',
@@ -104,6 +108,8 @@ const TEXT = {
     choice: "2. The company's choice (after the interview)",
     notChosen: 'Not chosen',
     offer: 'Offer placement',
+    openResume: 'Open the application resume',
+    resumeFailed: 'The file could not be opened. Please try again',
     choiceNote: "Staff record what the company tells them. Offers can't exceed the places. Each step emails the student",
     noCapacity: 'This position has no number of places. Set it in the companies tab before offering',
     confirmTitle: 'Record the interview result?',
@@ -356,6 +362,7 @@ function Applicant({
   // One text per kind of correction; kept after a refusal, so it does not have to be typed again.
   const [reasons, setReasons] = useState({ back: '', retract: '' })
   const [noReason, setNoReason] = useState(false)
+  const [resumeFailed, setResumeFailed] = useState(false)
 
   const waiting = application.status === 'pending_review'
   const passed = application.status === 'interview_passed'
@@ -481,6 +488,25 @@ function Applicant({
       </div>
       {passed && noCapacity ? <p className="mt-2 text-[13px] text-warning">{t.noCapacity}</p> : null}
       <p className="mt-2 text-xs text-muted-foreground">{t.choiceNote}</p>
+      {application.has_resume ? (
+        <div className="mt-3 flex justify-end">
+          <button
+            type="button"
+            onClick={() => {
+              setResumeFailed(false)
+              openFile(documentsApi.applicationResume(id)).catch(() => setResumeFailed(true))
+            }}
+            className={outline}
+          >
+            {t.openResume}
+          </button>
+        </div>
+      ) : null}
+      {resumeFailed ? (
+        <p role="alert" className="mt-2 text-right text-[13px] text-destructive">
+          {t.resumeFailed}
+        </p>
+      ) : null}
       {canStepBack ? (
         <div className="mt-3 flex justify-end">
           <button type="button" disabled={busy} onClick={() => openCorrection('back')} className={outline}>

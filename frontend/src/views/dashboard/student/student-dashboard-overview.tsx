@@ -3,7 +3,6 @@
 import { ArrowRight, BriefcaseBusiness, CheckCircle2, FileCheck2, FileText, GraduationCap, UserRound } from 'lucide-react'
 
 import {
-  DashboardBadge,
   DashboardButton,
   DashboardPanel,
   DashboardPanelTitle,
@@ -13,19 +12,32 @@ import {
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
-import type { DocumentResponseDto, ResumeResponseDto, StudentAdvisorDto, StudentProfileResponseDto } from '@/src/services/api'
+import { documentsApi, type ResumeResponseDto, type StudentAdvisorDto, type StudentProfileResponseDto } from '@/src/services/api'
 import type { CompanyBrowse } from '@/src/types/company'
 
+import { DocumentBadge } from '../document-status'
+import { LoadNotice, useLoaded } from '../document-tools'
 import type { StudentTab } from './student-types'
 
 const formatDocumentStatus = createEnumFormatter('documentStatus')
-const formatDocumentType = createEnumFormatter('documentType')
 
-export function StudentDashboardOverview({ profile, documents, resume, advisor, companies, onNavigate }: { profile: StudentProfileResponseDto; documents: DocumentResponseDto[]; resume: ResumeResponseDto | null; advisor: StudentAdvisorDto; companies: CompanyBrowse[]; onNavigate: (tab: StudentTab) => void }) {
+export function StudentDashboardOverview({ profile, resume, advisor, companies, onNavigate }: { profile: StudentProfileResponseDto; resume: ResumeResponseDto | null; advisor: StudentAdvisorDto; companies: CompanyBrowse[]; onNavigate: (tab: StudentTab) => void }) {
   const { language } = useLanguage(); const isThai = language === 'th'
   const displayName = `${profile.first_name || ''} ${profile.last_name || ''}`.trim()
   const profileFields = [profile.email,profile.first_name,profile.last_name,profile.phone,profile.major,profile.year,profile.gpax]
   const profileCompletion = Math.round((profileFields.filter((value)=>value!==null&&value!==undefined&&value!=='').length/profileFields.length)*100)
+  // What is left before the placement (R38): required ones first, so one sent back is not cut off.
+  const mine = useLoaded(documentsApi.mine)
+  const items = mine.data?.items ?? []
+  const handedIn = items
+    .filter((item) => item.kind === 'upload')
+    .sort((a, b) => Number(b.is_required && b.document?.status !== 'approved') - Number(a.is_required && a.document?.status !== 'approved'))
+  const left = mine.data?.missing_required ?? 0
+  const leftText = !items.some((item) => item.is_required)
+    ? '—'
+    : left > 0
+      ? isThai ? `เหลือ ${left} ฉบับ` : `${left} to go`
+      : isThai ? 'ครบแล้ว' : 'All done'
   const openPositions = companies.flatMap((company)=>company.positions.map((position)=>({...position,companyName:company.company_name})))
   const readiness=[{icon:UserRound,title:isThai?'ข้อมูลนักศึกษา':'Student profile',value:`${profileCompletion}%`,detail:isThai?'จากข้อมูลโปรไฟล์ที่กรอกไว้':'Based on your completed profile details',complete:profileCompletion===100},{icon:FileCheck2,title:'Resume',value:resume?formatDocumentStatus(resume.status,language):(isThai?'ยังไม่มี':'Not uploaded'),detail:resume?.uploaded_at?(isThai?'บันทึกล่าสุด':'Last updated'):(isThai?'ยังไม่พบ Resume':'No resume found'),complete:Boolean(resume)},{icon:GraduationCap,title:isThai?'อาจารย์ที่ปรึกษา':'Advisor',value:advisor.advisor_name||(isThai?'ยังไม่มีข้อมูล':'Not assigned'),detail:isThai?'อาจารย์ที่ปรึกษาของคุณ':'Your assigned advisor',complete:Boolean(advisor.advisor_name)}]
   const meta = [
@@ -45,7 +57,7 @@ export function StudentDashboardOverview({ profile, documents, resume, advisor, 
       <DashboardStats
         items={[
           { label: isThai ? 'ความครบถ้วนโปรไฟล์' : 'Profile completion', value: `${profileCompletion}%` },
-          { label: isThai ? 'เอกสาร' : 'Documents', value: documents.length, onClick: () => onNavigate('documents') },
+          { label: isThai ? 'เอกสาร' : 'Documents', value: leftText, onClick: () => onNavigate('documents') },
           { label: isThai ? 'ตำแหน่งที่เปิด' : 'Open positions', value: openPositions.length, onClick: () => onNavigate('companies') },
         ]}
       />
@@ -76,14 +88,16 @@ export function StudentDashboardOverview({ profile, documents, resume, advisor, 
             title={isThai ? 'สถานะเอกสาร' : 'Document status'}
             action={<DashboardButton variant="ghost" size="sm" onClick={() => onNavigate('documents')}>{isThai ? 'ดูทั้งหมด' : 'View all'}<ArrowRight className="size-4" /></DashboardButton>}
           />
-          {documents.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{isThai ? 'ยังไม่มีเอกสารในบัญชีของคุณ' : 'No documents are available for your account.'}</p>
+          {!mine.data ? (
+            <LoadNotice failed={mine.failed} onRetry={mine.reload} />
+          ) : handedIn.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{isThai ? 'ภาควิชายังไม่ได้กำหนดเอกสาร' : 'The department has not listed any document yet'}</p>
           ) : (
             <DashboardList
-              items={documents.slice(0, 4).map((document) => ({
-                title: document.document_type ? formatDocumentType(document.document_type, language) : isThai ? 'เอกสาร' : 'Document',
+              items={handedIn.slice(0, 4).map((item) => ({
+                title: item.name,
                 icon: FileText,
-                value: <DashboardBadge tone="neutral" label={formatDocumentStatus(document.status, language)} />,
+                value: <DocumentBadge status={item.document?.status ?? null} language={language} />,
               }))}
             />
           )}

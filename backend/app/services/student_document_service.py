@@ -112,12 +112,12 @@ def read_resume(db: Session, file: UploadFile) -> bytes:
     """A PDF within the upload limit (R12), for the profile and for one application."""
     limit = max_upload_mb(db) * 1024 * 1024
     if file.content_type != "application/pdf" or Path(file.filename or "").suffix.lower() != ".pdf":
-        raise HTTPException(status_code=400, detail="รองรับเฉพาะไฟล์ PDF")
+        raise _refuse("file", "รองรับเฉพาะไฟล์ PDF", 400)
     content = file.file.read(limit + 1)
     if len(content) > limit:
-        raise HTTPException(status_code=400, detail=f"ไฟล์ Resume ต้องมีขนาดไม่เกิน {limit // (1024 * 1024)} MB")
+        raise _refuse("file", f"ไฟล์ Resume ต้องมีขนาดไม่เกิน {limit // (1024 * 1024)} MB", 400)
     if not content.startswith(b"%PDF-") or b"%%EOF" not in content[-1024:]:
-        raise HTTPException(status_code=400, detail="ไฟล์ PDF ไม่ถูกต้อง")
+        raise _refuse("file", "ไฟล์ PDF ไม่ถูกต้อง", 400)
     return content
 
 

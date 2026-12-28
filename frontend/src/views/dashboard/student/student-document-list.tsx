@@ -9,13 +9,14 @@ import { useLanguage } from '@/lib/language-context'
 import type { MyDocumentItemDto } from '@/src/services/api'
 
 import { DocumentBadge, documentDay } from '../document-status'
+import { LoadNotice } from '../document-tools'
 import { filled, outline } from '../staff/guide-styles'
 
 const TEXT = {
   th: {
     title: 'เอกสารก่อนฝึก',
     left: (count: number) => (count > 0 ? `เหลือ ${count} ฉบับ` : 'ครบแล้ว'),
-    note: 'ต้องได้รับอนุมัติเอกสารบังคับครบก่อนจึงยืนยันที่ฝึกได้ · PDF, JPG หรือ PNG ไม่เกิน 10 MB',
+    note: (mb: number) => `ต้องได้รับอนุมัติเอกสารบังคับครบก่อนจึงยืนยันที่ฝึกได้ · PDF, JPG หรือ PNG ไม่เกิน ${mb} MB`,
     empty: 'ภาควิชายังไม่ได้กำหนดเอกสาร',
     required: 'บังคับ',
     optional: 'ไม่บังคับ',
@@ -29,7 +30,7 @@ const TEXT = {
   en: {
     title: 'Documents before the placement',
     left: (count: number) => (count > 0 ? `${count} to go` : 'All done'),
-    note: 'Every required document must be approved before you can confirm a placement · PDF, JPG or PNG, up to 10 MB',
+    note: (mb: number) => `Every required document must be approved before you can confirm a placement · PDF, JPG or PNG, up to ${mb} MB`,
     empty: 'The department has not listed any document yet',
     required: 'Required',
     optional: 'Optional',
@@ -46,13 +47,22 @@ export function StudentDocumentList({
   items,
   missing,
   busy,
+  failed,
+  problem,
+  maxMb,
+  onRetry,
   onUpload,
   onOpen,
   onTemplate,
 }: {
-  items: MyDocumentItemDto[]
+  /** null while the list is loading */
+  items: MyDocumentItemDto[] | null
   missing: number
   busy: boolean
+  failed: boolean
+  problem: string | null
+  maxMb: number
+  onRetry: () => void
   onUpload: (item: MyDocumentItemDto, file: File) => void
   onOpen: (item: MyDocumentItemDto) => void
   onTemplate: (item: MyDocumentItemDto) => void
@@ -62,13 +72,22 @@ export function StudentDocumentList({
   return (
     <section className="rounded-[14px] border border-border bg-card p-4" aria-labelledby="my-documents-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="my-documents-title" className="text-base font-bold text-foreground">
+        <h2 id="my-documents-title" className="text-base font-bold text-foreground">
           {t.title}
-        </h3>
-        {items.some((item) => item.is_required) ? <span className="text-sm font-semibold">{t.left(missing)}</span> : null}
+        </h2>
+        {items?.some((item) => item.is_required) ? <span className="text-sm font-semibold">{t.left(missing)}</span> : null}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">{t.note}</p>
-      {items.length === 0 ? (
+      <p className="mt-1 text-xs text-muted-foreground">{t.note(maxMb)}</p>
+      {problem ? (
+        <p role="alert" className="mt-3 rounded-lg bg-destructive-bg px-3 py-2 text-sm text-destructive">
+          {problem}
+        </p>
+      ) : null}
+      {items === null ? (
+        <div className="mt-3">
+          <LoadNotice failed={failed} onRetry={onRetry} />
+        </div>
+      ) : items.length === 0 ? (
         <p className="mt-3 text-sm text-muted-foreground">{t.empty}</p>
       ) : (
         <ul className="mt-2 divide-y divide-border">
@@ -135,6 +154,7 @@ function Row({
           <>
             <input
               ref={picker}
+              aria-label={`${t.upload} ${item.name}`}
               type="file"
               hidden
               accept=".pdf,.jpg,.jpeg,.png"

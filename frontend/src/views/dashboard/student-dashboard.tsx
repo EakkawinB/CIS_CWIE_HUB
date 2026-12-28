@@ -13,10 +13,8 @@ import {
   browseCompanies,
   getCurrentAuthMe,
   getMyAdvisor,
-  getMyDocuments,
   getMyResume,
   getMyStudentProfile,
-  type DocumentResponseDto,
   type ResumeResponseDto,
   type StudentAdvisorDto,
   type StudentProfileResponseDto,
@@ -41,7 +39,6 @@ import { usePageLoading } from '@/components/feedback/page-loading'
 
 type StudentDashboardData = {
   profile: StudentProfileResponseDto
-  documents: DocumentResponseDto[]
   resume: ResumeResponseDto | null
   advisor: StudentAdvisorDto
   companies: CompanyBrowse[]
@@ -85,14 +82,12 @@ export function StudentDashboardView() {
     try {
       const [
         profile,
-        documents,
         resume,
         advisor,
         companies,
         authMe,
       ] = await Promise.all([
         getMyStudentProfile(),
-        getMyDocuments(),
         getMyResume(),
         getMyAdvisor(),
         browseCompanies({ position_status: 'open' }),
@@ -105,7 +100,6 @@ export function StudentDashboardView() {
       const permissions = authUser.permissions ?? authMe.permissions ?? []
       setData({
         profile,
-        documents,
         resume,
         advisor,
         companies,
@@ -148,7 +142,6 @@ export function StudentDashboardView() {
         content = (
           <StudentDashboardOverview
             profile={data.profile}
-            documents={data.documents}
             resume={data.resume}
             advisor={data.advisor}
             companies={data.companies}
@@ -159,7 +152,6 @@ export function StudentDashboardView() {
       case 'documents':
         content = (
           <StudentDocumentsModule
-            documents={data.documents}
             resume={data.resume}
             onRefresh={loadDashboard}
           />
@@ -169,7 +161,7 @@ export function StudentDashboardView() {
         content = <StudentAnnouncementsModule />
         break
       case 'matching':
-        content = <StudentMatchingModule />
+        content = <StudentMatchingModule onOpenDocuments={() => setActiveTab('documents')} />
         break
       case 'timesheets':
         content = (

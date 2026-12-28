@@ -320,7 +320,7 @@ def _require_documents(db: Session, student_id: int) -> None:
 def confirm_placement(db: Session, current_user: dict, application_id: UUID) -> tuple[ApplicationResponse, list[Notice]]:
     """The student takes the offer: internship, weeks and every knock-on in one commit (R7, R10)."""
     if not settings.PLACEMENT_CONFIRM_ENABLED:
-        raise _refuse("confirm_closed", "ยังกดยืนยันในระบบไม่ได้ จะเปิดใช้พร้อมขั้นตอนเอกสาร")
+        raise _refuse("confirm_closed", "ภาควิชายังไม่เปิดให้ยืนยันที่ฝึกในระบบ")
     student = _get_student_for_user(db, current_user)
     mine = db.query(StudentApplication.position_id).filter(
         StudentApplication.application_id == application_id, StudentApplication.student_id == student.id

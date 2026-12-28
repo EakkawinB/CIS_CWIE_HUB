@@ -66,13 +66,6 @@ export async function browseCompanies(
   return response.data;
 }
 
-export interface DocumentResponseDto {
-  id: number;
-  document_type: string | null;
-  status: string;
-  uploaded_at: string | null;
-}
-
 export interface StudentProfileResponseDto {
   id: number;
   user_id: string | null;
@@ -120,10 +113,51 @@ export interface StaffDocumentDto extends StudentDocumentDto {
   can_undo: boolean;
 }
 
-export async function getMyDocuments(): Promise<DocumentResponseDto[]> {
-  const response = await api.get<DocumentResponseDto[]>('/documents/me');
-  return response.data;
+export interface MyDocumentsDto {
+  items: MyDocumentItemDto[];
+  missing_required: number;
 }
+
+export type DocumentTypeChanges = Partial<Pick<DocumentTypeDto, 'name' | 'is_required' | 'is_active'>> & {
+  description?: string;
+};
+
+type FileLink = { download_url: string };
+const typePath = (id: string) => `/staffs/document-types/${encodeURIComponent(id)}`;
+const reviewPath = (id: string) => `/staffs/student-documents/${encodeURIComponent(id)}`;
+const fileForm = (file: File, fields: Record<string, string> = {}) => {
+  const form = new FormData();
+  Object.entries(fields).forEach(([name, value]) => form.append(name, value));
+  form.append('file', file);
+  return form;
+};
+const multipart = { headers: { 'Content-Type': 'multipart/form-data' } };
+
+export const documentsApi = {
+  types: async () => (await api.get<DocumentTypeDto[]>('/staffs/document-types')).data,
+  createType: async (body: DocumentTypeChanges & { name: string; kind: DocumentKind }) =>
+    (await api.post<DocumentTypeDto>('/staffs/document-types', body)).data,
+  updateType: async (id: string, body: DocumentTypeChanges) =>
+    (await api.patch<DocumentTypeDto>(typePath(id), body)).data,
+  setTemplate: async (id: string, file: File) =>
+    (await api.post<DocumentTypeDto>(`${typePath(id)}/template`, fileForm(file), multipart)).data,
+  removeTemplate: async (id: string) => (await api.delete<DocumentTypeDto>(`${typePath(id)}/template`)).data,
+  review: async (status: StudentDocumentDto['status']) =>
+    (await api.get<StaffDocumentDto[]>('/staffs/student-documents', { params: { status } })).data,
+  reviewFile: async (id: string) => (await api.get<FileLink>(`${reviewPath(id)}/download`)).data,
+  approve: async (id: string, uploadedAt: string) =>
+    (await api.post<StaffDocumentDto>(`${reviewPath(id)}/approve`, { uploaded_at: uploadedAt })).data,
+  sendBack: async (id: string, uploadedAt: string, reason: string) =>
+    (await api.post<StaffDocumentDto>(`${reviewPath(id)}/reject`, { uploaded_at: uploadedAt, reason })).data,
+  mine: async () => (await api.get<MyDocumentsDto>('/me/documents')).data,
+  send: async (typeId: string, file: File) =>
+    (await api.post<MyDocumentItemDto>(`/me/documents/${encodeURIComponent(typeId)}`, fileForm(file), multipart)).data,
+  myFile: async (id: string) => (await api.get<FileLink>(`/me/documents/${encodeURIComponent(id)}/download`)).data,
+  myTemplate: async (typeId: string) =>
+    (await api.get<FileLink>(`/me/document-types/${encodeURIComponent(typeId)}/template`)).data,
+  applicationResume: async (applicationId: string) =>
+    (await api.get<FileLink>(`/staffs/applications/${encodeURIComponent(applicationId)}/resume`)).data,
+};
 
 export async function getMyStudentProfile(): Promise<StudentProfileResponseDto> {
   const response = await api.get<StudentProfileResponseDto>('/students/me');
@@ -239,6 +273,9 @@ export interface MatchingResponseDto {
   application_history: ApplicationResponseDto[];
   /** False until confirming is open: the button follows the server. */
   confirm_enabled?: boolean;
+  /** R38: false while the department has made no document required. */
+  documents_set_up?: boolean;
+  missing_documents?: string[];
 }
 
 export interface StaffApplicationListResponseDto {
@@ -254,16 +291,27 @@ export interface StaffApplicationResponseDto extends ApplicationResponseDto {
   company_name: string | null;
   position_name: string | null;
   rejection_reason: string | null;
+  has_resume?: boolean;
   /** After an action: false when the student could not be e-mailed. */
   email_sent: boolean | null;
 }
 
+/** `resume`: the one on the profile, a file for this application only, or none (R12). */
 export async function submitApplication(
-  positionId: string
+  positionId: string,
+  resume: File | 'profile' | null = null
 ): Promise<ApplicationResponseDto> {
-  const response = await api.post<ApplicationResponseDto>('/applications', {
-    position_id: positionId,
-  });
+  const response =
+    resume instanceof File
+      ? await api.post<ApplicationResponseDto>(
+          '/applications/with-resume',
+          fileForm(resume, { position_id: positionId }),
+          multipart
+        )
+      : await api.post<ApplicationResponseDto>('/applications', {
+          position_id: positionId,
+          use_profile_resume: resume === 'profile',
+        });
   return response.data;
 }
 

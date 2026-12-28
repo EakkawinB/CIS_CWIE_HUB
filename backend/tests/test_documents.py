@@ -462,7 +462,11 @@ class ResumeTests(DocumentTestCase):
             ("cv.pdf", b"%PDF-" + b"x" * (10 * MB) + b"%%EOF", "application/pdf"),
         ):
             with self.subTest(name=name, size=len(content)):
-                self.assertEqual(self.apply_with(content, name, kind).status_code, 400)
+                response = self.apply_with(content, name, kind)
+                self.assertEqual(response.status_code, 400)
+                # A code and a sentence, so the apply dialog can say what was wrong.
+                self.assertEqual(response.json()["detail"]["code"], "file")
+                self.assertTrue(response.json()["detail"]["message"])
         self.assertEqual((self.applications(), self.stored), ([], {}))
         self.assertEqual(self.apply_with(b"%PDF-" + b"x" * (6 * MB) + b"%%EOF").status_code, 201)
 

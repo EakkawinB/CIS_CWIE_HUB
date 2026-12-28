@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import type { StaffDocumentDto, StudentDocumentDto } from '@/src/services/api'
 
 import { DocumentBadge, documentDay } from '../document-status'
+import { LoadNotice } from '../document-tools'
 import { field, filled, outline, table } from './guide-styles'
 
 const TEXT = {
@@ -61,35 +62,55 @@ export function StaffDocumentReview({
   rows,
   view,
   busy,
+  failed,
+  problem,
+  onRetry,
   onView,
   onOpen,
   onApprove,
   onSendBack,
 }: {
-  rows: StaffDocumentDto[]
+  /** null while the list is loading */
+  rows: StaffDocumentDto[] | null
   view: View
   busy: boolean
+  failed: boolean
+  problem: string | null
+  onRetry: () => void
   onView: (view: View) => void
   onOpen: (row: StaffDocumentDto) => void
   onApprove: (row: StaffDocumentDto) => void
-  onSendBack: (row: StaffDocumentDto, reason: string) => void
+  /** The refusal to show, or null once it is sent back. */
+  onSendBack: (row: StaffDocumentDto, reason: string) => Promise<string | null>
 }) {
   const { language } = useLanguage()
   const t = TEXT[language]
   const [returning, setReturning] = useState<StaffDocumentDto | null>(null)
   const [reason, setReason] = useState('')
+  const [sending, setSending] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
   const close = () => {
     setReturning(null)
     setReason('')
+    setRefused(null)
+  }
+  const sendBack = async () => {
+    if (!returning) return
+    setSending(true)
+    setRefused(null)
+    const why = await onSendBack(returning, reason.trim())
+    setSending(false)
+    if (why) setRefused(why)
+    else close()
   }
   const undoing = returning?.status === 'approved'
 
   return (
     <section className="rounded-[14px] border border-border bg-card p-4" aria-labelledby="document-review-title">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 id="document-review-title" className="text-base font-bold text-foreground">
+        <h2 id="document-review-title" className="text-base font-bold text-foreground">
           {t.title}
-        </h3>
+        </h2>
         <div className="flex flex-wrap gap-1.5">
           {(['submitted', 'approved', 'rejected'] as const).map((name) => (
             <button key={name} type="button" aria-pressed={view === name} onClick={() => onView(name)} className={view === name ? filled : outline}>
@@ -98,7 +119,14 @@ export function StaffDocumentReview({
           ))}
         </div>
       </div>
-      {rows.length === 0 ? (
+      {problem ? (
+        <p role="alert" className="mb-3 rounded-lg bg-destructive-bg px-3 py-2 text-sm text-destructive">
+          {problem}
+        </p>
+      ) : null}
+      {rows === null ? (
+        <LoadNotice failed={failed} onRetry={onRetry} />
+      ) : rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t.empty[view]}</p>
       ) : (
         <div className="overflow-x-auto">
@@ -160,7 +188,7 @@ export function StaffDocumentReview({
       <DashboardDialog
         open={returning !== null}
         onOpenChange={(open) => {
-          if (!open) close()
+          if (!open && !sending) close()
         }}
         title={(undoing ? t.undoTitle : t.backTitle)(returning?.type_name ?? '', returning?.student_name ?? '')}
         description={t.body}
@@ -172,11 +200,8 @@ export function StaffDocumentReview({
             </button>
             <button
               type="button"
-              disabled={!reason.trim()}
-              onClick={() => {
-                if (returning) onSendBack(returning, reason.trim())
-                close()
-              }}
+              disabled={sending || !reason.trim()}
+              onClick={() => void sendBack()}
               className={filled}
             >
               {undoing ? t.undo : t.sendBack}
@@ -188,6 +213,11 @@ export function StaffDocumentReview({
           {t.reason}
           <textarea rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} className={field} />
         </label>
+        {refused ? (
+          <p role="alert" className="mt-2 text-[13px] text-destructive">
+            {refused}
+          </p>
+        ) : null}
       </DashboardDialog>
     </section>
   )

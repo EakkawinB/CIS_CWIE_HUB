@@ -115,12 +115,12 @@ test('a place that is not a web address stays text', async ({ page }) => {
   await expect(item(page, 'Data Intern').getByRole('link')).toHaveCount(0)
 })
 
-test('an offer says what confirming does; confirming waits for the documents step', async ({ page }) => {
+test('an offer says what confirming does; confirming stays closed until the department opens it', async ({ page }) => {
   await open(page)
   await expect(offer(page)).toContainText('ยืนยันฝึกที่ บริษัท ตัวอย่าง?')
   await expect(offer(page)).toContainText('ใบสมัครอื่นอีก 2 ใบจะถูกถอนอัตโนมัติ ย้อนกลับไม่ได้')
   await expect(offer(page).getByRole('button', { name: 'ยืนยันที่ฝึก' })).toBeDisabled()
-  await expect(offer(page)).toContainText('ยังกดยืนยันในระบบไม่ได้')
+  await expect(offer(page)).toContainText('ภาควิชายังไม่เปิดให้ยืนยันที่ฝึกในระบบ')
   await expect(offer(page).getByRole('button', { name: 'ปฏิเสธ' })).toBeEnabled()
 })
 
@@ -152,7 +152,7 @@ test('confirming asks first, then sends one request and reads the list again', a
   await signIn(page, { '/matching/me': confirmable([OFFERED, PASSED, PENDING]) })
   await page.goto('/student?tab=matching')
   const sent = await writes(page)
-  await expect(offer(page)).not.toContainText('ยังกดยืนยันในระบบไม่ได้')
+  await expect(offer(page)).not.toContainText('ภาควิชายังไม่เปิดให้ยืนยันที่ฝึกในระบบ')
   await press(offer(page), 'ยืนยันที่ฝึก')
   await expect(dialog(page)).toContainText('ยืนยันฝึกที่ บริษัท ตัวอย่าง?')
   await expect(dialog(page)).toContainText('ใบสมัครอื่นอีก 2 ใบจะถูกถอนอัตโนมัติ ย้อนกลับไม่ได้')
@@ -261,7 +261,8 @@ test('a refused application says why', async ({ page }) => {
   await openCompanies(page)
   await writes(page, 409, { detail: { code: 'limit_reached', message: 'สมัครพร้อมกันได้ครบจำนวนแล้ว' } })
   await applyButtons(page).nth(1).click()
-  await expect(companies(page).getByRole('alert')).toContainText('สมัครพร้อมกันได้ครบจำนวนแล้ว')
+  await dialog(page).getByRole('button', { name: 'ส่งใบสมัคร' }).click()
+  await expect(dialog(page).getByRole('alert')).toContainText('สมัครพร้อมกันได้ครบจำนวนแล้ว')
 })
 
 for (const scheme of ['light', 'dark'] as const) {

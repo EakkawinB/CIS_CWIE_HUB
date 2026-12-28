@@ -33,7 +33,10 @@ const TEXT = {
       others > 0 ? `ใบสมัครอื่นอีก ${others} ใบจะถูกถอนอัตโนมัติ ย้อนกลับไม่ได้` : 'ยืนยันแล้วย้อนกลับไม่ได้',
     decline: 'ปฏิเสธ',
     confirm: 'ยืนยันที่ฝึก',
-    confirmLater: 'ยังกดยืนยันในระบบไม่ได้ จะเปิดใช้พร้อมขั้นตอนเอกสาร',
+    confirmLater: 'ภาควิชายังไม่เปิดให้ยืนยันที่ฝึกในระบบ',
+    documentsNotSet: 'ภาควิชายังไม่ได้กำหนดเอกสารก่อนฝึก จึงยังยืนยันไม่ได้',
+    documentsMissing: (names: string) => `ยังยืนยันไม่ได้ เอกสารที่ยังไม่อนุมัติ: ${names}`,
+    toDocuments: 'ไปหน้าเอกสาร',
     empty: 'ยังไม่มีใบสมัคร',
     loading: 'กำลังโหลด…',
     loadFailed: 'โหลดข้อมูลไม่สำเร็จ',
@@ -63,7 +66,10 @@ const TEXT = {
         : 'This cannot be undone',
     decline: 'Decline',
     confirm: 'Confirm',
-    confirmLater: 'Confirming is not open in the system yet; it opens with the documents step',
+    confirmLater: 'The department has not opened confirming in the system yet',
+    documentsNotSet: 'The department has not listed the documents yet, so nothing can be confirmed',
+    documentsMissing: (names: string) => `You cannot confirm yet. Not approved: ${names}`,
+    toDocuments: 'Go to documents',
     empty: 'No applications yet',
     loading: 'Loading…',
     loadFailed: 'Could not load your data',
@@ -82,7 +88,7 @@ const TEXT = {
 
 type Text = (typeof TEXT)['th']
 
-export function StudentMatchingModule() {
+export function StudentMatchingModule({ onOpenDocuments }: { onOpenDocuments: () => void }) {
   const { language } = useLanguage()
   const t = TEXT[language]
   const [items, setItems] = useState<ApplicationResponseDto[] | null>(null)
@@ -93,6 +99,8 @@ export function StudentMatchingModule() {
   const [leaving, setLeaving] = useState<ApplicationResponseDto | null>(null)
   const [confirming, setConfirming] = useState<ApplicationResponseDto | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
+  // R38: what still stands between the student and the button.
+  const [documents, setDocuments] = useState<{ setUp: boolean; missing: string[] }>({ setUp: true, missing: [] })
 
   const load = useCallback(
     () =>
@@ -100,6 +108,7 @@ export function StudentMatchingModule() {
         .then((matching) => {
           setItems(matching.application_history)
           setConfirmOpen(matching.confirm_enabled === true)
+          setDocuments({ setUp: matching.documents_set_up !== false, missing: matching.missing_documents ?? [] })
           setLoadFailed(false)
         })
         .catch(() => setLoadFailed(true)),
@@ -204,6 +213,8 @@ export function StudentMatchingModule() {
                 busy={busy}
                 onDecline={() => setLeaving(offer)}
                 onConfirm={confirmOpen ? () => setConfirming(offer) : undefined}
+                documents={documents}
+                onOpenDocuments={onOpenDocuments}
               />
             ))}
           </>
@@ -302,6 +313,8 @@ function Offer({
   busy,
   onDecline,
   onConfirm,
+  documents,
+  onOpenDocuments,
 }: {
   t: Text
   application: ApplicationResponseDto
@@ -310,8 +323,11 @@ function Offer({
   onDecline: () => void
   /** Absent while confirming is not open (R32). */
   onConfirm?: () => void
+  documents: { setUp: boolean; missing: string[] }
+  onOpenDocuments: () => void
 }) {
   const headingId = useId()
+  const blocked = !documents.setUp || documents.missing.length > 0
   return (
     <section aria-labelledby={headingId} className="mt-2.5 rounded-[14px] border border-border bg-muted p-3">
       <h3 id={headingId} className="text-sm font-semibold">
@@ -322,11 +338,26 @@ function Offer({
         <button type="button" disabled={busy} onClick={onDecline} className={outline}>
           {t.decline}
         </button>
-        <button type="button" disabled={!onConfirm || busy} onClick={onConfirm} className={filled}>
+        <button type="button" disabled={!onConfirm || blocked || busy} onClick={onConfirm} className={filled}>
           {t.confirm}
         </button>
       </div>
-      {onConfirm ? null : <p className="mt-2 text-right text-xs text-muted-foreground">{t.confirmLater}</p>}
+      {blocked ? (
+        <p className="mt-2 rounded-lg bg-warning-bg px-3 py-2 text-[13px] text-warning">
+          {documents.setUp ? (
+            <>
+              {t.documentsMissing(documents.missing.join(', '))} ·{' '}
+              <button type="button" onClick={onOpenDocuments} className="font-semibold underline">
+                {t.toDocuments}
+              </button>
+            </>
+          ) : (
+            t.documentsNotSet
+          )}
+        </p>
+      ) : onConfirm ? null : (
+        <p className="mt-2 text-right text-xs text-muted-foreground">{t.confirmLater}</p>
+      )}
     </section>
   )
 }

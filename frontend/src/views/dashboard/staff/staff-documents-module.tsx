@@ -8,13 +8,19 @@ import {
   DashboardButton,
   DashboardInput,
   LoadingState,
+  dashboardToast,
 } from '@/components/dashboard/dashboard-primitives'
 import { createEnumFormatter } from '@/components/dashboard/enum-format'
 import { useLanguage } from '@/lib/language-context'
+import { refusalText } from '../application-status'
+import { openFile, useLoaded, useUploadLimit } from '../document-tools'
 import {
+  documentsApi,
   getStudentResumeDownloadForStaff,
   getStudentResumeForStaff,
+  type DocumentTypeDto,
   type ResumeResponseDto,
+  type StaffDocumentDto,
 } from '@/src/services/api'
 
 import {
@@ -22,10 +28,95 @@ import {
   StaffPanel,
   StaffPanelTitle,
 } from './staff-module-primitives'
+import { StaffDocumentReview } from './staff-document-review'
+import { StaffDocumentTypes, type DocumentTypeForm, type SaveRefusal } from './staff-document-types'
 import type { StaffWorkspaceData } from './staff-types'
 
 const formatDocumentStatus = createEnumFormatter('documentStatus')
 const formatDocumentType = createEnumFormatter('documentType')
+
+/** The files waiting for Department staff and the types they ask for (module 5). */
+function DocumentDesk() {
+  const { language } = useLanguage()
+  const failedText = language === 'th' ? 'ดำเนินการไม่สำเร็จ กรุณาลองใหม่' : 'That did not work. Please try again'
+  const [view, setView] = useState<StaffDocumentDto['status']>('submitted')
+  const review = useLoaded(() => documentsApi.review(view), view)
+  const types = useLoaded(documentsApi.types)
+  const maxMb = useUploadLimit()
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  const why = (failure: unknown) => refusalText(failure, language, failedText)
+
+  const approve = async (row: StaffDocumentDto) => {
+    setBusy(true)
+    setProblem(null)
+    try {
+      await documentsApi.approve(row.document_id, row.uploaded_at)
+      dashboardToast(language === 'th' ? 'อนุมัติเอกสารแล้ว' : 'Document approved')
+    } catch (failure) {
+      setProblem(why(failure))
+    }
+    // Also after a refusal: it usually means the list on screen is old.
+    review.reload()
+    setBusy(false)
+  }
+
+  const sendBack = async (row: StaffDocumentDto, reason: string) => {
+    setProblem(null)
+    try {
+      await documentsApi.sendBack(row.document_id, row.uploaded_at, reason)
+    } catch (failure) {
+      review.reload()
+      return why(failure)
+    }
+    dashboardToast(language === 'th' ? 'ส่งกลับให้นักศึกษาแก้แล้ว' : 'Sent back to the student')
+    review.reload()
+    return null
+  }
+
+  const save = async (current: DocumentTypeDto | null, form: DocumentTypeForm): Promise<SaveRefusal | null> => {
+    let saved: DocumentTypeDto | undefined
+    try {
+      const fields = { name: form.name.trim(), description: form.description.trim(), is_required: form.is_required }
+      saved = current
+        ? await documentsApi.updateType(current.document_type_id, { ...fields, is_active: form.is_active })
+        : await documentsApi.createType({ ...fields, kind: form.kind })
+      if (form.file) await documentsApi.setTemplate(saved.document_type_id, form.file)
+      else if (form.removeTemplate) await documentsApi.removeTemplate(saved.document_type_id)
+    } catch (failure) {
+      if (saved) types.reload()
+      return { error: why(failure), saved }
+    }
+    dashboardToast(language === 'th' ? 'บันทึกชนิดเอกสารแล้ว' : 'Document type saved')
+    types.reload()
+    return null
+  }
+
+  return (
+    <>
+      <StaffDocumentReview
+        rows={review.data}
+        view={view}
+        busy={busy}
+        failed={review.failed}
+        problem={problem}
+        onRetry={review.reload}
+        onView={(next) => {
+          setProblem(null)
+          setView(next)
+        }}
+        onOpen={(row) => {
+          setProblem(null)
+          openFile(documentsApi.reviewFile(row.document_id)).catch((failure) => setProblem(why(failure)))
+        }}
+        onApprove={(row) => void approve(row)}
+        onSendBack={sendBack}
+      />
+      <StaffDocumentTypes types={types.data} failed={types.failed} maxMb={maxMb} onRetry={types.reload} onSave={save} />
+    </>
+  )
+}
 
 export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
   const { language } = useLanguage()
@@ -72,8 +163,10 @@ export function StaffDocumentsModule({ data }: { data: StaffWorkspaceData }) {
     <div id="staff-documents-module" className="space-y-6">
       <StaffModuleHeader
         title={isThai ? 'เอกสารนักศึกษา' : 'Student Documents'}
-        description={isThai ? 'เปิดดู Resume ของนักศึกษาได้ แต่แก้ไขไฟล์ไม่ได้' : 'View student resumes. Files cannot be changed here.'}
+        description={isThai ? 'ตรวจเอกสารที่นักศึกษาส่ง และกำหนดเอกสารที่ต้องใช้' : 'Check what students hand in and set what they need.'}
       />
+
+      <DocumentDesk />
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.65fr)]">
         <StaffPanel>
