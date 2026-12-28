@@ -18,8 +18,10 @@ from app.schemas.application import (
     StaffApplicationResponse,
     StepBackRequest,
 )
+from app.schemas.student_document import DocumentLink
 from app.services.audit_service import record_audit
 from app.services.email_service import get_email_service
+from app.services.student_document_service import resume_link
 from app.services.application_service import (
     cancel_placement,
     get_application_settings,
@@ -55,6 +57,15 @@ def get_applications(
         student_id,
         position_id,
     )
+
+
+@router.get("/applications/{application_id}/resume", response_model=DocumentLink)
+def application_resume(
+    application_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_role("staff")),
+):
+    return resume_link(db, application_id)
 
 
 async def _finish(db, current_user, http_request, result, notice, action: str, **details):

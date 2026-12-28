@@ -52,10 +52,12 @@ from app.models.advisor_assignment import AdvisorStudentAssignment  # noqa: E402
 from app.models.application import StudentApplication  # noqa: E402
 from app.models.audit_log import AuditLog  # noqa: E402
 from app.models.company import Company  # noqa: E402
+from app.models.document_type import DocumentType  # noqa: E402
 from app.models.internship import Internship  # noqa: E402
 from app.models.position import Position  # noqa: E402
 from app.models.staff import Staff  # noqa: E402
 from app.models.student import Student  # noqa: E402
+from app.models.student_document import StudentDocument  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.routers import advisor as advisor_router  # noqa: E402
 from app.routers import application as application_router  # noqa: E402
@@ -283,6 +285,13 @@ class ApplicationDecisionFlowTests(unittest.TestCase):
         db = self.SessionLocal()
         position = db.get(Position, ids["position_id"])
         position.start_date, position.end_date = date(2099, 6, 1), date(2099, 10, 1)
+        # Confirming needs every required document approved (R38).
+        document_type = DocumentType(document_type_id=uuid4(), name="หนังสือส่งตัว", is_required=True)
+        student_row = db.query(Student).filter(Student.student_id == "65010001").one()
+        db.add_all([document_type, StudentDocument(
+            document_id=uuid4(), student_id=student_row.id, document_type_id=document_type.document_type_id,
+            academic_year_id=student_row.academic_year_id, file_path="student-documents/x.pdf",
+            status="approved", reviewed_at=datetime.now(timezone.utc))])
         db.commit()
         db.close()
         application_id = self._add_application(1, ids["position_id"], status="interview_passed")

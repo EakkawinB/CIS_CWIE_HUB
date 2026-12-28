@@ -32,6 +32,7 @@ from app.models.application import StudentApplication  # noqa: E402
 from app.models.company import Company  # noqa: E402
 from app.models.company_proposal import CompanyProposal  # noqa: E402
 from app.models.cwie_setting import CwieSetting  # noqa: E402
+from app.models.document_type import DocumentType  # noqa: E402
 from app.models.examination import Examination  # noqa: E402
 from app.models.internship import Internship  # noqa: E402
 from app.models.mentor import Mentor  # noqa: E402
@@ -39,6 +40,7 @@ from app.models.mentor_assignment import MentorAssignment  # noqa: E402
 from app.models.position import Position  # noqa: E402
 from app.models.staff import Staff  # noqa: E402
 from app.models.student import Student  # noqa: E402
+from app.models.student_document import StudentDocument  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.models.weekly_period import WeeklyPeriod  # noqa: E402
 from app.services import application_service as service  # noqa: E402
@@ -75,6 +77,9 @@ class PlacementTestCase(unittest.TestCase):
         self.company = self._company()
         self.position = self._position(self.company)
         self.students = {n: self._student(n) for n in (1, 2, 3)}
+        # One required document, approved for everyone: confirming needs it (R38).
+        self.required = self._document_type("หนังสือส่งตัว")
+        self.documents = {n: self._document(n, self.required) for n in (1, 2, 3)}
         self.db.commit()
 
     # -- seed helpers -----------------------------------------------------
@@ -94,6 +99,21 @@ class PlacementTestCase(unittest.TestCase):
                           email=f"s{number}@email.kmutnb.ac.th", academic_year_id=YEAR)
         self.db.add(student)
         return student
+
+    def _document_type(self, name, **values):
+        values.setdefault("is_required", True)
+        row = DocumentType(document_type_id=uuid4(), name=name, **values)
+        self.db.add(row)
+        return row
+
+    def _document(self, student, document_type, status="approved"):
+        row = StudentDocument(
+            document_id=uuid4(), student_id=student, document_type_id=document_type.document_type_id,
+            academic_year_id=YEAR, file_path=f"student-documents/{student}/x.pdf", status=status,
+            review_comment="x" if status == "rejected" else None,
+            reviewed_at=None if status == "submitted" else datetime.now(timezone.utc))
+        self.db.add(row)
+        return row
 
     def _apply(self, student=1, position=None, status="placement_offered", **values):
         if status == "placement_offered":
@@ -370,6 +390,58 @@ class DateTests(PlacementTestCase):
         application = self._apply()
         self.confirm(application)
         self.refused("wrong_status", lambda: self.change(application, START, END))
+
+
+class DocumentBlockTests(PlacementTestCase):
+    """R38: no confirming until every required document is approved."""
+
+    def matching(self):
+        return service.get_my_matching(self.db, self.as_student())
+
+    def refusal(self, application):
+        with self.assertRaises(HTTPException) as raised:
+            self.confirm(application)
+        self.db.rollback()
+        return raised.exception.detail
+
+    def test_each_unapproved_state_blocks_and_names_the_document(self):
+        application = self._apply()
+        document = self.documents[1]
+        for status in ("submitted", "rejected", None):
+            with self.subTest(status):
+                if status is None:
+                    self.db.delete(document)
+                else:
+                    document.status = status
+                    document.review_comment = "x" if status == "rejected" else None
+                    document.reviewed_at = None if status == "submitted" else datetime.now(timezone.utc)
+                self.db.commit()
+                detail = self.refusal(application)
+                self.assertEqual((detail["code"], detail["missing"]), ("documents_missing", ["หนังสือส่งตัว"]))
+                self.assertEqual(self.matching().missing_documents, ["หนังสือส่งตัว"])
+        self.assertEqual(self.status_of(application), "placement_offered")
+        self.assertEqual(self.db.query(Internship).count(), 0)
+
+    def test_with_no_required_type_set_up_nobody_confirms(self):
+        application = self._apply()
+        self.required.is_required = False
+        self.db.commit()
+        self.assertEqual(self.refusal(application)["code"], "documents_not_set")
+        self.assertFalse(self.matching().documents_set_up)
+
+    def test_optional_template_and_switched_off_types_do_not_block(self):
+        self._document_type("เสริม", is_required=False)
+        self._document_type("Timesheet", kind="template", is_required=False)
+        self._document_type("เลิกใช้", is_active=False)
+        self.db.commit()
+        self.assertEqual((self.matching().documents_set_up, self.matching().missing_documents), (True, []))
+        self.assertEqual(self.confirm(self._apply())[0].status, "confirmed")
+
+    def test_a_new_required_type_leaves_a_confirmed_placement_alone(self):
+        self.confirm(self._apply())
+        self._document_type("ใหม่")
+        self.db.commit()
+        self.assertEqual(self.db.query(Internship).one().status, "placed")
 
 
 class MatchingFlagTests(PlacementTestCase):

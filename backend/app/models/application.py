@@ -107,6 +107,8 @@ class StudentApplication(Base):
     end_date = Column(Date, nullable=True)
 
     rejection_reason = Column(Text, nullable=True)
+    # This application's own copy of a resume, if one was sent with it (R12).
+    resume_path = Column(String(500), nullable=True)
     outcome_recorded_by = Column(
         UUID(as_uuid=True),
         ForeignKey("staffs.staff_id"),

@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Request, status
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import require_role
@@ -17,8 +17,11 @@ from app.services.application_service import (
     get_my_matching,
     withdraw_application,
 )
+from app.core.identity import get_student_for_user
+from app.schemas.student_document import DocumentLink
 from app.services.audit_service import record_audit
 from app.services.email_service import get_email_service
+from app.services.student_document_service import read_resume, resume_link
 
 
 router = APIRouter(tags=["Applications"])
@@ -35,6 +38,30 @@ def submit_application(
     current_user: dict = Depends(require_role("student")),
 ):
     return create_application(db, current_user, data)
+
+
+@router.post(
+    "/applications/with-resume",
+    response_model=ApplicationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def submit_application_with_resume(
+    position_id: UUID = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_role("student")),
+):
+    content = read_resume(db, file)
+    return create_application(db, current_user, ApplicationCreate(position_id=position_id), resume=content)
+
+
+@router.get("/applications/{application_id}/resume", response_model=DocumentLink)
+def my_application_resume(
+    application_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_role("student")),
+):
+    return resume_link(db, application_id, get_student_for_user(db, current_user).id)
 
 
 @router.get("/matching/me", response_model=MatchingResponse)

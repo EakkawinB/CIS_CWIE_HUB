@@ -64,6 +64,10 @@ def upload_logo(path: str, content: bytes, content_type: str) -> str:
     return bucket.get_public_url(path)
 
 
+def copy_file(source_path: str, destination_path: str) -> None:
+    _create_storage_client().storage.from_(settings.SUPABASE_STORAGE_BUCKET).copy(source_path, destination_path)
+
+
 def delete_file(file_path: str) -> None:
     supabase = _create_storage_client()
 

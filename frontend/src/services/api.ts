@@ -88,6 +88,38 @@ export interface StudentProfileResponseDto {
   is_active: boolean | null;
 }
 
+// Documents before the placement (R12, R38).
+export type DocumentKind = 'upload' | 'template';
+
+export interface DocumentTypeDto {
+  document_type_id: string;
+  name: string;
+  description: string | null;
+  kind: DocumentKind;
+  is_required: boolean;
+  is_active: boolean;
+  template_name: string | null;
+}
+
+export interface StudentDocumentDto {
+  document_id: string;
+  status: 'submitted' | 'approved' | 'rejected';
+  uploaded_at: string;
+  review_comment: string | null;
+  reviewed_at: string | null;
+}
+
+export interface MyDocumentItemDto extends Omit<DocumentTypeDto, 'is_active'> {
+  document: StudentDocumentDto | null;
+}
+
+export interface StaffDocumentDto extends StudentDocumentDto {
+  student_code: string;
+  student_name: string;
+  type_name: string;
+  can_undo: boolean;
+}
+
 export async function getMyDocuments(): Promise<DocumentResponseDto[]> {
   const response = await api.get<DocumentResponseDto[]>('/documents/me');
   return response.data;

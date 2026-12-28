@@ -24,6 +24,7 @@ from app.routers import (
     position,
     application,
     document,
+    student_document,
     advisor_assignment,
     staff_application,
     registration,
@@ -140,6 +141,7 @@ app.include_router(company_proposal.router)
 app.include_router(application.router)
 app.include_router(staff_application.router)
 app.include_router(document.router)
+app.include_router(student_document.router)
 app.include_router(advisor_assignment.router)
 app.include_router(mentor_invitation.router)
 # The old public upload is off (module 3 replaced it): not mounted, so nothing reads its form.

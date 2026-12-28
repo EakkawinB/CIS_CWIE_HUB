@@ -24,6 +24,7 @@ from app.models.weekly_period import WeeklyPeriod
 from app.services.mentor_invitation_service import end_mentoring
 from app.services.position_capacity import not_cancelled, occupies_a_place, placed_count, places_taken
 from app.services.public_service import position_open_to, visible_company
+from app.services.student_document_service import discard_resume, document_gap, keep_resume
 from app.services.weekly_periods import plan_weeks
 from app.core.identity import (
     get_advisor_for_user as resolve_advisor_for_user,
@@ -205,6 +206,7 @@ def create_application(
     db: Session,
     current_user: dict,
     data: ApplicationCreate,
+    resume: bytes | None = None,
 ) -> ApplicationResponse:
     student = _get_student_for_user(db, current_user)
     db.query(Student).filter(Student.id == student.id).with_for_update().one()
@@ -243,12 +245,23 @@ def create_application(
         raise _refuse("limit_reached", f"สมัครพร้อมกันได้ไม่เกิน {limit} ใบ")
 
     application = StudentApplication(
+        application_id=uuid4(),
         student_id=student.id,
         position_id=position.position_id,
         status="pending_review",
     )
+    # ponytail: stored while the rows stay locked, so a refusal never leaves a file.
+    # Move it before the locks if applying to one position ever queues up.
+    if resume is not None or data.use_profile_resume:
+        application.resume_path = keep_resume(db, student.id, application.application_id, resume)
+    path = application.resume_path
     db.add(application)
-    _commit_application(db, application)
+    try:
+        _commit_application(db, application)
+    except Exception:
+        if path:
+            discard_resume(path)
+        raise
     return _to_application_response(application)
 
 
@@ -261,11 +274,14 @@ def get_my_matching(db: Session, current_user: dict) -> MatchingResponse:
     ).order_by(StudentApplication.applied_at.desc()).all()
     internship = _current_internship(db, student.id)
     items = [_to_application_response(item) for item in history]
+    documents_set_up, missing_documents = document_gap(db, student.id)
     return MatchingResponse(
         active_applications=[item for item in items if item.status in OPEN_APPLICATION_STATUSES],
         internship=internship,
         application_history=items,
         confirm_enabled=settings.PLACEMENT_CONFIRM_ENABLED,
+        documents_set_up=documents_set_up,
+        missing_documents=missing_documents,
     )
 
 
@@ -291,6 +307,16 @@ def decline_application(db: Session, current_user: dict, application_id: UUID) -
     return _move_own(db, current_user, application_id, "declined")
 
 
+def _require_documents(db: Session, student_id: int) -> None:
+    set_up, missing = document_gap(db, student_id)
+    if not set_up:
+        raise _refuse("documents_not_set", "ภาควิชายังไม่ได้กำหนดเอกสารก่อนฝึก จึงยังยืนยันไม่ได้")
+    if missing:
+        refusal = _refuse("documents_missing", "ยังยืนยันไม่ได้ เอกสารที่ยังไม่อนุมัติ: " + ", ".join(missing))
+        refusal.detail["missing"] = missing
+        raise refusal
+
+
 def confirm_placement(db: Session, current_user: dict, application_id: UUID) -> tuple[ApplicationResponse, list[Notice]]:
     """The student takes the offer: internship, weeks and every knock-on in one commit (R7, R10)."""
     if not settings.PLACEMENT_CONFIRM_ENABLED:
@@ -314,6 +340,8 @@ def confirm_placement(db: Session, current_user: dict, application_id: UUID) -> 
     if application is None:
         raise _refuse("wrong_status", "ใบสมัครอยู่ในสถานะที่ทำรายการนี้ไม่ได้")
     _move(application, "confirmed")
+    # Under the student's lock, which a review takes too.
+    _require_documents(db, student.id)
     if _has_internship(db, student.id):
         raise _refuse("has_internship", "คุณมีที่ฝึกแล้ว")
     if application.start_date is None or application.end_date is None:
@@ -466,6 +494,7 @@ def _to_application_response(
     application_data.update(
         company_name=getattr(company, "company_name", None),
         position_name=getattr(position, "position_name", None),
+        has_resume=bool(getattr(application, "resume_path", None)),
     )
     return ApplicationResponse(**application_data)
 

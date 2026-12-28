@@ -7,7 +7,6 @@ from fastapi import (
     status,
 )
 from datetime import datetime, timezone
-from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import func
@@ -25,6 +24,7 @@ from app.schemas.document import (
 from app.core.academic_year import order_by_current_academic_year
 from app.core.dependencies import require_role
 from app.core.identity import get_student_for_user
+from app.services.student_document_service import read_resume
 from app.services.storage_service import (
     create_signed_download_url,
     delete_file,
@@ -37,7 +37,6 @@ router = APIRouter(
 )
 
 RESUME_TYPE = "resume"
-MAX_RESUME_SIZE = 5 * 1024 * 1024
 SIGNED_URL_EXPIRES_IN_SECONDS = 60
 
 
@@ -129,28 +128,7 @@ def upload_resume(
     # An existing resume is replaced (new file stored, then old file removed).
     existing = _find_resume(db, student.id)
 
-    extension = Path(file.filename or "").suffix.lower()
-    if file.content_type != "application/pdf" or extension != ".pdf":
-        raise HTTPException(status_code=400, detail="รองรับเฉพาะไฟล์ PDF")
-
-    content = bytearray()
-    while True:
-        chunk = file.file.read(1024 * 1024)
-        if not chunk:
-            break
-        content.extend(chunk)
-        if len(content) > MAX_RESUME_SIZE:
-            raise HTTPException(
-                status_code=400,
-                detail="ไฟล์ Resume ต้องมีขนาดไม่เกิน 5 MiB"
-            )
-
-    file_content = bytes(content)
-    if (
-        not file_content.startswith(b"%PDF-")
-        or b"%%EOF" not in file_content[-1024:]
-    ):
-        raise HTTPException(status_code=400, detail="ไฟล์ PDF ไม่ถูกต้อง")
+    file_content = read_resume(db, file)
 
     storage_path = f"students/{student.id}/resumes/{uuid4()}.pdf"
     try:

@@ -15,6 +15,8 @@ from app.models.advisor import Advisor
 from app.models.job_field import JobField
 from app.models.position import Position
 from app.models.company_proposal import CompanyProposal
+from app.models.document_type import DocumentType
+from app.models.student_document import StudentDocument
 from app.models.advisor_student_assignment import AdvisorStudentAssignment
 from app.models.advisor_assignment import AdvisorStudentAssignment
 AdvisorAssignment = AdvisorStudentAssignment

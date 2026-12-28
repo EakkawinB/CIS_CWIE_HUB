@@ -26,6 +26,8 @@ class ApplicationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     position_id: UUID
+    # Keep a copy of the profile resume with this application (R12).
+    use_profile_resume: bool = False
 
 
 class InterviewScheduleRequest(BaseModel):
@@ -104,6 +106,7 @@ class ApplicationResponse(BaseModel):
     interview_location: str | None = None
     start_date: date | None = None
     end_date: date | None = None
+    has_resume: bool = False
     applied_at: datetime
     created_at: datetime
     updated_at: datetime
@@ -144,6 +147,9 @@ class MatchingResponse(BaseModel):
     application_history: list[ApplicationResponse] = Field(default_factory=list)
     # False until confirming is open (R32): the button follows the server.
     confirm_enabled: bool = False
+    # What confirming still waits for (R38).
+    documents_set_up: bool = False
+    missing_documents: list[str] = Field(default_factory=list)
 
 
 class StaffApplicationListResponse(BaseModel):
