@@ -2,7 +2,8 @@
 
 // Staff check what a student typed and send the invitation (R5). docs/ui-guide.html p-invites.
 // Not drawn in the guide, approved by Night (R37): ending a mentor, cancelling a sent
-// invitation (a mistyped address must not keep a working link) and the new-link mark.
+// invitation behind a confirm box (a mistyped address must not keep a working link) and
+// the new-link mark.
 import { useCallback, useEffect, useState } from 'react'
 import { Mail } from 'lucide-react'
 
@@ -40,6 +41,10 @@ const TEXT = {
     mailSent: 'ส่งคำเชิญแล้ว',
     mailFailed: 'ส่งอีเมลไม่สำเร็จ คำเชิญกลับไปเป็น "รอตรวจ"',
     cancelledDone: 'ยกเลิกคำเชิญแล้ว',
+    withdrawTitle: (mentor: string) => `ยกเลิกคำเชิญที่ส่งถึง ${mentor}?`,
+    withdrawBody: 'ลิงก์ในอีเมลที่ส่งไปแล้วจะใช้ไม่ได้ทันที',
+    withdraw: 'ยกเลิกคำเชิญ',
+    back: 'กลับ',
     end: 'จบการดูแล',
     endTitle: (mentor: string, student: string) => `จบการดูแลของ ${mentor} กับ ${student}?`,
     endBody: 'ชั่วโมงที่พี่เลี้ยงอนุมัติแล้วยังอยู่ นักศึกษากรอกพี่เลี้ยงคนใหม่ได้',
@@ -71,6 +76,10 @@ const TEXT = {
     mailSent: 'Invitation sent',
     mailFailed: 'The email did not go out. The invitation is waiting for review again',
     cancelledDone: 'Invitation cancelled',
+    withdrawTitle: (mentor: string) => `Cancel the invitation sent to ${mentor}?`,
+    withdrawBody: 'The link in the email that was sent stops working at once',
+    withdraw: 'Cancel invitation',
+    back: 'Go back',
     end: 'End mentoring',
     endTitle: (mentor: string, student: string) => `End ${mentor}'s mentoring of ${student}?`,
     endBody: 'Approved hours stay. The student can enter a new mentor',
@@ -107,6 +116,7 @@ export function StaffMentorInvitations({
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [ending, setEnding] = useState<InvitationRowDto | null>(null)
+  const [withdrawing, setWithdrawing] = useState<InvitationRowDto | null>(null)
   const [reason, setReason] = useState('')
 
   const load = useCallback(
@@ -224,7 +234,7 @@ export function StaffMentorInvitations({
                             </button>
                           </>
                         ) : row.status === 'sent' ? (
-                          <button type="button" disabled={busy} className={outline} onClick={() => void cancel(row)}>
+                          <button type="button" disabled={busy} className={outline} onClick={() => setWithdrawing(row)}>
                             {t.cancel}
                           </button>
                         ) : row.status === 'expired' ? (
@@ -254,6 +264,34 @@ export function StaffMentorInvitations({
         )}
         <p className="mt-2 text-xs text-muted-foreground">{t.note}</p>
       </div>
+
+      <DashboardDialog
+        open={withdrawing !== null}
+        onOpenChange={(open) => !open && setWithdrawing(null)}
+        title={withdrawing ? t.withdrawTitle(withdrawing.mentor_name) : ''}
+        closeLabel={t.close}
+        footer={
+          <>
+            <button type="button" className={outline} onClick={() => setWithdrawing(null)}>
+              {t.back}
+            </button>
+            <button
+              type="button"
+              className={filled}
+              disabled={busy}
+              onClick={() => {
+                const row = withdrawing
+                setWithdrawing(null)
+                if (row) void cancel(row)
+              }}
+            >
+              {t.withdraw}
+            </button>
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">{t.withdrawBody}</p>
+      </DashboardDialog>
 
       <DashboardDialog
         open={ending !== null}

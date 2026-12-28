@@ -194,10 +194,19 @@ test.describe('staff invite mentors', () => {
     expect(sent.map((s) => s.path)).toEqual(['/staffs/mentor-invitations/p/send'])
   })
 
-  test('a sent invitation can be withdrawn, so a wrong address cannot use it', async ({ page }) => {
+  test('withdrawing a sent invitation asks first, because the link stops working', async ({ page }) => {
     await staff(page, 'mentors', { '/staffs/mentor-invitations': INVITATIONS })
     const sent = await writes(page, () => ({ status: 204 }))
-    await row(page, 'ดารา').getByRole('button', { name: 'ยกเลิก' }).click()
+    const open = () => row(page, 'ดารา').getByRole('button', { name: 'ยกเลิก' }).click()
+    const box = page.getByRole('dialog')
+    await open()
+    await expect(box).toContainText('ลิงก์ในอีเมลที่ส่งไปแล้วจะใช้ไม่ได้ทันที')
+    expect(await violations(page, '[role=dialog]')).toEqual([])
+    await box.getByRole('button', { name: 'กลับ' }).click()
+    await expect(box).toHaveCount(0)
+    expect(sent).toEqual([])
+    await open()
+    await box.getByRole('button', { name: 'ยกเลิกคำเชิญ' }).click()
     await expect.poll(() => sent.map((s) => s.path)).toEqual(['/staffs/mentor-invitations/s/cancel'])
   })
 
