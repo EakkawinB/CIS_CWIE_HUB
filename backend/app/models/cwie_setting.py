@@ -41,6 +41,10 @@ class CwieSetting(Base):
             name="ck_cwie_settings_diary_deadline_days",
         ),
         CheckConstraint(
+            "advisor_student_quota >= 1",
+            name="ck_cwie_settings_advisor_student_quota",
+        ),
+        CheckConstraint(
             "registration_opens_at < registration_closes_at",
             name="ck_cwie_settings_registration_window",
         ),
@@ -72,6 +76,8 @@ class CwieSetting(Base):
     max_concurrent_applications = Column(Integer, nullable=True)
     # A week's work is due this many days after its Sunday (R10): 1 is the following Monday.
     diary_deadline_days = Column(Integer, nullable=False, default=1, server_default="1")
+    # Students per advisor before Staff are warned (R8, R32); NULL means no warning.
+    advisor_student_quota = Column(Integer, nullable=True)
     # NULL means registration is closed (R3).
     registration_opens_at = Column(DateTime(timezone=True), nullable=True)
     registration_closes_at = Column(DateTime(timezone=True), nullable=True)

@@ -45,6 +45,7 @@ class Mentor(Base):
     last_name = Column(String(100), nullable=False)
 
     phone = Column(String(50))
+    job_title = Column(String(150))
 
     # External company this mentor supervises. Nullable because existing
     # mentors were created before the company link existed; a mentor without

@@ -16,6 +16,7 @@ from app.routers import (
     student,
     advisor,
     mentor,
+    mentor_invitation,
     staff,
     company,
     job_field,
@@ -140,6 +141,7 @@ app.include_router(application.router)
 app.include_router(staff_application.router)
 app.include_router(document.router)
 app.include_router(advisor_assignment.router)
+app.include_router(mentor_invitation.router)
 # The old public upload is off (module 3 replaced it): not mounted, so nothing reads its form.
 if settings.PUBLIC_REGISTRATION_ENABLED:
     app.include_router(registration.router)

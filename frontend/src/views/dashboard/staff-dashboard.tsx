@@ -11,7 +11,9 @@ import { navigationByRole } from '@/components/dashboard/navigation'
 import { useLanguage } from '@/lib/language-context'
 import {
   getActiveAdvisors,
+  changeAdvisor,
   getAdvisorAssignments,
+  mentorInvitationsApi,
   getAllCompanies,
   getAllPositions,
   getCurrentAuthMe,
@@ -22,11 +24,9 @@ import {
   getStaffApplications,
 } from '@/src/services/api'
 
-import {
-  StaffAdvisorsModule,
-  StaffMentorsModule,
-  StaffStudentsModule,
-} from './staff/staff-directory-modules'
+import { StaffAdvisors } from './staff/staff-advisors'
+import { StaffStudentsModule } from './staff/staff-directory-modules'
+import { StaffMentorInvitations } from './staff/staff-mentor-invitations'
 import { StaffCompanyProposals } from './staff/staff-company-proposals'
 import { StaffCompaniesModule, type SaveRecord } from './staff/staff-companies-module'
 import { restoreCompany, saveCompany, saveJobField, savePosition } from './staff/staff-companies-save'
@@ -182,6 +182,29 @@ export function StaffDashboardView() {
     )
   }, [language])
 
+  // Only these three lists change with an assignment.
+  const reloadAdvisors = useCallback(async () => {
+    const [assignments, activeAdvisors, eligibleStudents] = await Promise.all([
+      capture('advisor assignments', getAdvisorAssignments(), language),
+      capture('active advisors', getActiveAdvisors(), language),
+      capture('eligible students', getEligibleAdvisorStudents(), language),
+    ])
+    setData((current) =>
+      current && {
+        ...current,
+        assignments: assignments.value,
+        activeAdvisors: activeAdvisors.value,
+        eligibleStudents: eligibleStudents.value,
+        errors: {
+          ...current.errors,
+          assignments: assignments.error,
+          activeAdvisors: activeAdvisors.error,
+          eligibleStudents: eligibleStudents.error,
+        },
+      }
+    )
+  }, [language])
+
   const andReload = (save: SaveRecord): SaveRecord => async (id, values) => {
     const warning = await save(id, values)
     await reloadCatalog()
@@ -241,10 +264,19 @@ export function StaffDashboardView() {
         )
         break
       case 'mentors':
-        content = <StaffMentorsModule />
+        content = <StaffMentorInvitations onEndAssignment={mentorInvitationsApi.endAssignment} />
         break
       case 'advisors':
-        content = <StaffAdvisorsModule data={data} onRefresh={loadDashboard} />
+        content = (
+          <StaffAdvisors
+            students={data.eligibleStudents ?? []}
+            assignments={data.assignments ?? []}
+            advisors={data.activeAdvisors ?? []}
+            error={data.errors.eligibleStudents ?? data.errors.assignments ?? data.errors.activeAdvisors}
+            onChanged={reloadAdvisors}
+            onChangeAdvisor={changeAdvisor}
+          />
+        )
         break
       case 'documents':
         content = <StaffDocumentsModule data={data} />

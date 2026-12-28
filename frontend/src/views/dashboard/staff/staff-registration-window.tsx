@@ -7,6 +7,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react'
 
 import { dashboardToast } from '@/components/dashboard/dashboard-primitives'
 import { ApiError, applicationSettingsApi, registrationReviewApi, type RegistrationWindowSetting } from '@/lib/api'
+import { advisorQuotaApi } from '@/src/services/api'
 import { useLanguage } from '@/lib/language-context'
 
 const TEXT = {
@@ -62,6 +63,36 @@ const LIMIT_TEXT = {
     range: 'Enter a whole number from 1 to 1000, or leave it empty',
     saved: 'Saved',
   },
+}
+
+// Not drawn in the guide; approved by Night (R37).
+const QUOTA_TEXT = {
+  th: {
+    heading: 'อาจารย์ที่ปรึกษา',
+    label: 'จำนวนนักศึกษาสูงสุดต่ออาจารย์หนึ่งคน',
+    note: 'เว้นว่าง = ไม่เตือน เกินโควตาระบบเตือน แต่ยังยืนยันมอบหมายต่อได้',
+    range: 'กรอกจำนวนเต็ม 1–1000 หรือเว้นว่าง',
+    saved: 'บันทึกแล้ว',
+  },
+  en: {
+    heading: 'Advisors',
+    label: 'Most students for one advisor',
+    note: 'Empty = no warning. Over the quota warns, and you may still assign',
+    range: 'Enter a whole number from 1 to 1000, or leave it empty',
+    saved: 'Saved',
+  },
+}
+
+const APPLICATION_LIMIT = {
+  text: LIMIT_TEXT,
+  load: async () => (await applicationSettingsApi.get()).max_concurrent_applications,
+  save: (value: number | null) => applicationSettingsApi.save({ max_concurrent_applications: value }),
+}
+
+const ADVISOR_QUOTA = {
+  text: QUOTA_TEXT,
+  load: async () => (await advisorQuotaApi.get()).advisor_student_quota,
+  save: (value: number | null) => advisorQuotaApi.save(value),
 }
 
 // The date field shows the browser's own format; this line shows the app's (R8: BE in Thai).
@@ -173,14 +204,24 @@ export function StaffRegistrationWindow() {
           </form>
         )}
       </div>
-      <ApplicationLimit />
+      <NumberSetting {...APPLICATION_LIMIT} />
+      <NumberSetting {...ADVISOR_QUOTA} />
     </div>
   )
 }
 
-function ApplicationLimit() {
+/** One optional whole number: empty means the rule is off. */
+function NumberSetting({
+  text,
+  load,
+  save: store,
+}: {
+  text: typeof LIMIT_TEXT
+  load: () => Promise<number | null>
+  save: (value: number | null) => Promise<unknown>
+}) {
   const { language } = useLanguage()
-  const t = LIMIT_TEXT[language]
+  const t = text[language]
   const words = TEXT[language]
   const headingId = useId()
   // Null until loaded; empty text means no limit.
@@ -191,14 +232,13 @@ function ApplicationLimit() {
 
   useEffect(() => {
     let cancelled = false
-    applicationSettingsApi
-      .get()
-      .then((loaded) => !cancelled && setValue(String(loaded.max_concurrent_applications ?? '')))
+    load()
+      .then((loaded) => !cancelled && setValue(String(loaded ?? '')))
       .catch(() => !cancelled && setLoadFailed(true))
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [load])
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -208,7 +248,7 @@ function ApplicationLimit() {
     setSaving(true)
     setProblem(null)
     try {
-      await applicationSettingsApi.save({ max_concurrent_applications: typed ? Number(typed) : null })
+      await store(typed ? Number(typed) : null)
       dashboardToast(t.saved)
     } catch {
       setProblem('failed')

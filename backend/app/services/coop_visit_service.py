@@ -264,7 +264,8 @@ def list_advisor_visits(
     assigned_student_ids = db.query(
         AdvisorStudentAssignment.student_id
     ).filter(
-        AdvisorStudentAssignment.advisor_id == advisor.advisor_id
+        AdvisorStudentAssignment.advisor_id == advisor.advisor_id,
+        AdvisorStudentAssignment.status == "active",
     )
     query = (
         _visit_query(db)

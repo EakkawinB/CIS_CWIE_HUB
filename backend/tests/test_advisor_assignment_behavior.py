@@ -53,7 +53,7 @@ class QueryStub:
     def order_by(self, *args):
         return self
 
-    def with_for_update(self):
+    def with_for_update(self, **kwargs):
         return self
 
     def first(self):
@@ -149,6 +149,11 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
                 advisor_assignment_service,
                 "_internship_query",
                 return_value=QueryStub(first=self.internship),
+            ),
+            patch.object(
+                advisor_assignment_service,
+                "_advisor_quota",
+                return_value=None,  # no quota set; test_advisor_changes covers it
             ),
         ):
             return advisor_assignment_service.create_assignment(
@@ -266,7 +271,7 @@ class AdvisorAssignmentBehaviorTests(unittest.TestCase):
         db.commit.side_effect = IntegrityError(
             "insert",
             {},
-            UniqueViolation("uq_advisor_student_assignments_student_id"),
+            UniqueViolation("uq_advisor_student_assignments_active_student"),
         )
         with self.assertRaises(HTTPException) as raised:
             self._create(db)

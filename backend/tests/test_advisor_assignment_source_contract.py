@@ -18,7 +18,7 @@ class AdvisorAssignmentSourceContractTests(unittest.TestCase):
         for path in paths:
             ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
-    def test_model_and_migration_enforce_one_assignment_per_student(self):
+    def test_model_and_migration_enforce_one_active_assignment_per_student(self):
         model_source = (
             BACKEND_ROOT / "app/models/advisor_assignment.py"
         ).read_text(encoding="utf-8")
@@ -26,9 +26,13 @@ class AdvisorAssignmentSourceContractTests(unittest.TestCase):
             BACKEND_ROOT
             / "alembic/versions/e2b7c91d4a80_add_advisor_student_assignments.py"
         ).read_text(encoding="utf-8")
-        constraint_name = "uq_advisor_student_assignments_student_id"
+        # R36: ended rows are history, so e7a2c5f9b318 narrows the rule to active ones.
+        constraint_name = "uq_advisor_student_assignments_active_student"
+        changes_source = (
+            BACKEND_ROOT / "alembic/versions/e7a2c5f9b318_advisor_changes_and_mentor_invitations.py"
+        ).read_text(encoding="utf-8")
         self.assertIn(constraint_name, model_source)
-        self.assertIn(constraint_name, migration_source)
+        self.assertIn(constraint_name, changes_source)
         self.assertIn("advisor_student_assignments_pkey", model_source)
         self.assertIn("advisor_student_assignments_pkey", migration_source)
         self.assertNotIn('UniqueConstraint(\n            "advisor_id"', model_source)
@@ -117,12 +121,14 @@ class AdvisorAssignmentSourceContractTests(unittest.TestCase):
         self.assertIn("status.HTTP_409_CONFLICT", source)
         self.assertIn("db.rollback()", source)
 
-    def test_no_assignment_mutation_routes_exist(self):
+    def test_assignments_are_never_edited_or_deleted(self):
         source = (
             BACKEND_ROOT / "app/routers/advisor_assignment.py"
         ).read_text(encoding="utf-8")
         self.assertNotIn("@router.patch", source)
-        self.assertNotIn("@router.put", source)
+        # R36: an advisor is changed by ending the row and adding one; PUT is for the quota setting only.
+        self.assertEqual(source.count("@router.put"), 1)
+        self.assertIn('@router.put("/staffs/advisor-assignments/settings"', source)
         self.assertNotIn("@router.delete", source)
 
     def test_frontend_declares_all_six_api_calls(self):

@@ -101,6 +101,9 @@ class Settings(BaseSettings):
     # A student confirming a placement waits for the documents of module 5 (R32).
     PLACEMENT_CONFIRM_ENABLED: bool = False
 
+    # How long an emailed mentor invitation link works (R5).
+    MENTOR_INVITATION_DAYS: int = Field(default=7, ge=1, le=90)
+
     # KMUTNB ICIT SSO (OAuth 2.0 authorization-code flow).
     # The client secret stays on the server; the browser only ever sees the
     # authorization URL and the short-lived app JWT handed back by /auth/sso/callback.

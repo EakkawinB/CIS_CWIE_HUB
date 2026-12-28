@@ -35,6 +35,7 @@ from app.models.audit_log import AuditLog  # noqa: E402
 from app.models.company import Company  # noqa: E402
 from app.models.internship import Internship  # noqa: E402
 from app.models.mentor import Mentor  # noqa: E402
+from app.models.mentor_assignment import MentorAssignment  # noqa: E402
 from app.models.position import Position  # noqa: E402
 from app.models.student import Student  # noqa: E402
 from app.models.user import User  # noqa: E402
@@ -247,6 +248,16 @@ class MentorScopeTests(unittest.TestCase):
                 )
             )
         db.add_all(internships)
+        db.flush()
+        # Mentor A looks after the Company A students, mentor B after student 2 (R13).
+        db.add_all(
+            MentorAssignment(
+                assignment_id=uuid4(),
+                internship_id=internship.internship_id,
+                mentor_id=MENTOR_B_ID if internship.student_id == 2 else MENTOR_A_ID,
+            )
+            for internship in internships
+        )
         db.commit()
         db.close()
 
@@ -282,7 +293,7 @@ class MentorScopeTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # mentor students
     # ------------------------------------------------------------------
-    def test_mentor_students_are_company_scoped_and_placed(self):
+    def test_mentor_students_are_assignment_scoped_and_placed(self):
         response = self.client.get(
             "/mentors/me/students", headers=self._mentor_headers()
         )
@@ -420,7 +431,7 @@ class MentorScopeTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # mentor timesheet review
     # ------------------------------------------------------------------
-    def test_mentor_timesheets_are_company_scoped_and_filterable(self):
+    def test_mentor_timesheets_are_assignment_scoped_and_filterable(self):
         first = self._submit()
         self.assertEqual(first.status_code, 201, first.text)
         second = self._submit("65010002")
@@ -583,7 +594,7 @@ class MentorScopeTests(unittest.TestCase):
         self.assertEqual(other.status_code, 200, other.text)
         self.assertEqual(other.json(), [])
 
-    def test_mentor_evaluation_is_company_scoped(self):
+    def test_mentor_evaluation_is_assignment_scoped(self):
         other_company = self.client.post(
             "/mentors/me/evaluations",
             json=self._evaluation_payload(student_id=2),
@@ -592,7 +603,7 @@ class MentorScopeTests(unittest.TestCase):
         self.assertEqual(other_company.status_code, 403, other_company.text)
         self.assertEqual(
             other_company.json()["detail"],
-            "Student is not under your company",
+            "Not your assigned student",
         )
 
         inactive = self.client.post(

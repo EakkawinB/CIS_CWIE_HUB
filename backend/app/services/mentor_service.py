@@ -1,9 +1,9 @@
 """Mentor-scoped CWIE data: students, timesheets, and evaluations.
 
-Scope rule: a mentor is responsible for the company attached to their
-``mentors.company_id``. Students are visible through a placed internship whose
-position belongs to that company. Every endpoint re-checks this server-side;
-the frontend is never trusted for scope.
+Scope rule (R5, R12, R13): a mentor sees only the placements in their own active
+``mentor_assignments``. One person has a ``mentors`` row per year, so the rows
+are matched by account. Every endpoint re-checks this server-side; the frontend
+is never trusted for scope.
 """
 
 from datetime import datetime, timezone
@@ -18,6 +18,7 @@ from app.core.identity import get_mentor_for_user, get_student_for_user
 from app.models.evaluation import Evaluation
 from app.models.internship import Internship
 from app.models.mentor import Mentor
+from app.models.mentor_assignment import MentorAssignment
 from app.models.position import Position
 from app.models.student import Student
 from app.models.timesheet import Timesheet
@@ -41,6 +42,13 @@ def _position_company(internship: Internship | None):
     position = internship.position if internship is not None else None
     company = position.company if position is not None else None
     return position, company
+
+
+def _my_internships(db: Session, mentor: Mentor):
+    """Subquery: the placements this person mentors now."""
+    return db.query(MentorAssignment.internship_id).join(
+        Mentor, Mentor.mentor_id == MentorAssignment.mentor_id
+    ).filter(Mentor.user_id == mentor.user_id, MentorAssignment.status == "active")
 
 
 def _timesheet_query(db: Session):
@@ -115,10 +123,8 @@ def list_mentor_students(
     db: Session,
     current_user: dict,
 ) -> list[MentorStudentResponse]:
-    """Students placed at the mentor's company in the current academic year."""
+    """The mentor's assigned students of the current academic year."""
     mentor = get_mentor_for_user(db, current_user)
-    if mentor.company_id is None:
-        return []
     year = current_academic_year(db)
     if year is None:
         return []
@@ -126,13 +132,12 @@ def list_mentor_students(
     rows = (
         db.query(Internship)
         .join(Student, Student.id == Internship.student_id)
-        .join(Position, Position.position_id == Internship.position_id)
         .options(
             joinedload(Internship.student),
             joinedload(Internship.position).joinedload(Position.company),
         )
         .filter(
-            Position.company_id == mentor.company_id,
+            Internship.internship_id.in_(_my_internships(db, mentor)),
             Internship.status == "placed",
             Student.academic_year_id == year.year_id,
             Student.is_active.is_(True),
@@ -170,10 +175,8 @@ def list_mentor_timesheets(
     current_user: dict,
     status_filter: str | None = None,
 ) -> list[TimesheetResponse]:
-    """Timesheets of students under the mentor's company (read-only list)."""
+    """Timesheets of the mentor's assigned students (read-only list)."""
     mentor = get_mentor_for_user(db, current_user)
-    if mentor.company_id is None:
-        return []
     year = current_academic_year(db)
     if year is None:
         return []
@@ -185,9 +188,8 @@ def list_mentor_timesheets(
             Timesheet.internship_id == Internship.internship_id,
         )
         .join(Student, Timesheet.student_id == Student.id)
-        .join(Position, Internship.position_id == Position.position_id)
         .filter(
-            Position.company_id == mentor.company_id,
+            Internship.internship_id.in_(_my_internships(db, mentor)),
             Student.academic_year_id == year.year_id,
             Student.is_active.is_(True),
         )
@@ -330,13 +332,8 @@ def review_timesheet(
     timesheet_id: UUID,
     data: TimesheetReview,
 ) -> TimesheetResponse:
-    """Approve or reject a pending timesheet under the mentor's company."""
+    """Approve or reject a pending timesheet of an assigned student."""
     mentor = get_mentor_for_user(db, current_user)
-    if mentor.company_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Mentor is not assigned to a company",
-        )
 
     locked = (
         db.query(Timesheet)
@@ -352,8 +349,8 @@ def review_timesheet(
         .filter(Timesheet.timesheet_id == timesheet_id)
         .one()
     )
-    position, _company = _position_company(row.internship)
-    if position is None or position.company_id != mentor.company_id:
+    mine = _my_internships(db, mentor).filter(MentorAssignment.internship_id == row.internship_id)
+    if mine.first() is None:
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -395,7 +392,10 @@ def list_mentor_evaluations(
     mentor = get_mentor_for_user(db, current_user)
     rows = (
         _evaluation_query(db)
-        .filter(Evaluation.mentor_id == mentor.mentor_id)
+        .filter(
+            Evaluation.mentor_id == mentor.mentor_id,
+            Evaluation.internship_id.in_(_my_internships(db, mentor)),
+        )
         .order_by(Evaluation.created_at.desc())
         .all()
     )
@@ -407,13 +407,8 @@ def create_evaluation(
     current_user: dict,
     data: EvaluationCreate,
 ) -> EvaluationResponse:
-    """Create one evaluation for a student under the mentor's company."""
+    """Create one evaluation for an assigned student."""
     mentor = get_mentor_for_user(db, current_user)
-    if mentor.company_id is None:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Mentor is not assigned to a company",
-        )
     year = current_academic_year(db)
     if year is None:
         raise HTTPException(
@@ -441,14 +436,13 @@ def create_evaluation(
 
     internship = (
         db.query(Internship)
-        .join(Position, Internship.position_id == Position.position_id)
         .options(
             joinedload(Internship.position).joinedload(Position.company),
         )
         .filter(
             Internship.student_id == student.id,
             not_cancelled(),
-            Position.company_id == mentor.company_id,
+            Internship.internship_id.in_(_my_internships(db, mentor)),
         )
         .order_by(Internship.placed_at.desc())
         .first()
@@ -457,7 +451,7 @@ def create_evaluation(
         db.rollback()
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Student is not under your company",
+            detail="Not your assigned student",
         )
 
     existing = (

@@ -21,6 +21,8 @@ AdvisorAssignment = AdvisorStudentAssignment
 
 from app.models.internship import Internship
 from app.models.weekly_period import WeeklyPeriod
+from app.models.mentor_invitation import MentorInvitation
+from app.models.mentor_assignment import MentorAssignment
 from app.models.application import StudentApplication
 from app.models.registration import RegistrationRequest
 from app.models.student_registration import StudentRegistration

@@ -21,6 +21,7 @@ from app.models.staff import Staff
 from app.models.student import Student
 from app.models.user import User
 from app.models.weekly_period import WeeklyPeriod
+from app.services.mentor_invitation_service import end_mentoring
 from app.services.position_capacity import not_cancelled, occupies_a_place, placed_count, places_taken
 from app.services.public_service import position_open_to, visible_company
 from app.services.weekly_periods import plan_weeks
@@ -408,6 +409,7 @@ def cancel_placement(
     internship.cancel_reason = reason
     internship.closed_at = datetime.now(timezone.utc)
     internship.closed_by_staff_id = staff.staff_id
+    end_mentoring(db, internship.internship_id, staff.staff_id, "ยกเลิกที่ฝึก")
     application.status = "withdrawn"
     _record_staff(application, staff)
     _commit_application(db, application)
@@ -656,7 +658,8 @@ def list_advisor_applications(
     assigned_student_ids = db.query(
         AdvisorStudentAssignment.student_id
     ).filter(
-        AdvisorStudentAssignment.advisor_id == advisor.advisor_id
+        AdvisorStudentAssignment.advisor_id == advisor.advisor_id,
+        AdvisorStudentAssignment.status == "active",
     )
     applications = db.query(StudentApplication).join(
         Student, Student.id == StudentApplication.student_id

@@ -13,9 +13,12 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.core.rbac import ROLE_ADVISOR, ROLE_STAFF, normalize_role
+from app.core.rbac import ROLE_ADVISOR, ROLE_MENTOR, ROLE_STAFF, normalize_role
 from app.models.advisor import Advisor
 from app.models.advisor_assignment import AdvisorStudentAssignment
+from app.models.internship import Internship
+from app.models.mentor import Mentor
+from app.models.mentor_assignment import MentorAssignment
 from app.models.student import Student
 from app.models.user import User
 
@@ -48,6 +51,20 @@ def can_view_phone(
     role = normalize_role(active_role)
     if role == ROLE_STAFF:
         return True
+    if role == ROLE_MENTOR:
+        return (
+            db.query(MentorAssignment)
+            .join(Mentor, Mentor.mentor_id == MentorAssignment.mentor_id)
+            .join(Internship, Internship.internship_id == MentorAssignment.internship_id)
+            .join(Student, Student.id == Internship.student_id)
+            .filter(
+                Mentor.user_id == viewer.user_id,
+                MentorAssignment.status == "active",
+                Student.user_id == target.user_id,
+            )
+            .first()
+            is not None
+        )
     if role == ROLE_ADVISOR:
         advisor = (
             db.query(Advisor).filter(Advisor.user_id == viewer.user_id).first()
@@ -59,6 +76,7 @@ def can_view_phone(
             .join(Student, Student.id == AdvisorStudentAssignment.student_id)
             .filter(
                 AdvisorStudentAssignment.advisor_id == advisor.advisor_id,
+                AdvisorStudentAssignment.status == "active",
                 Student.user_id == target.user_id,
             )
             .first()

@@ -92,6 +92,7 @@ def _advisor_can_access(
         .filter(
             AdvisorStudentAssignment.advisor_id == advisor_id,
             AdvisorStudentAssignment.student_id == student_id,
+            AdvisorStudentAssignment.status == "active",
             Student.academic_year_id == year_id,
             Student.is_active.is_(True),
         )
@@ -239,7 +240,8 @@ def list_advisor_diaries(
     assigned_student_ids = db.query(
         AdvisorStudentAssignment.student_id
     ).filter(
-        AdvisorStudentAssignment.advisor_id == advisor.advisor_id
+        AdvisorStudentAssignment.advisor_id == advisor.advisor_id,
+        AdvisorStudentAssignment.status == "active",
     )
     query = (
         _diary_query(db)

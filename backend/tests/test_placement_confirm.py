@@ -35,6 +35,7 @@ from app.models.cwie_setting import CwieSetting  # noqa: E402
 from app.models.examination import Examination  # noqa: E402
 from app.models.internship import Internship  # noqa: E402
 from app.models.mentor import Mentor  # noqa: E402
+from app.models.mentor_assignment import MentorAssignment  # noqa: E402
 from app.models.position import Position  # noqa: E402
 from app.models.staff import Staff  # noqa: E402
 from app.models.student import Student  # noqa: E402
@@ -139,6 +140,8 @@ class AfterCancellationReaderTests(PlacementTestCase):
         self.old = self._placement(1, "cancelled")
         self.placed = self._placement(1, "placed")
         self._placement(2, "cancelled")
+        self.db.add(MentorAssignment(
+            assignment_id=uuid4(), internship_id=self.placed.internship_id, mentor_id=mentor.mentor_id))
         for student in (1, 2):
             self.db.add(AdvisorStudentAssignment(
                 assignment_id=uuid4(), student_id=student, advisor_id=advisor.advisor_id))
@@ -168,6 +171,9 @@ class AfterCancellationReaderTests(PlacementTestCase):
             "advisor queue": service.list_advisor_applications(self.db, self.advisor),
             "mentor": mentor_service.list_mentor_students(self.db, self.mentor),
         }
+        # The advisor stays with a student whose placement was cancelled, so Staff see that row too.
+        self.assertEqual(sorted((row.student_id, row.internship_status or "") for row in lists.pop("assignments")),
+                         [(1, "placed"), (2, "")])
         for name, rows in lists.items():
             with self.subTest(name):
                 self.assertEqual(len(rows), 1, rows)

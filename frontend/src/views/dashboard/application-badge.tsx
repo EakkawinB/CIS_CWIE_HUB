@@ -1,5 +1,5 @@
 // docs/ui-guide.html .badge, for an application's status.
-import { Check, Clock } from 'lucide-react'
+import { Check, Clock, type LucideIcon } from 'lucide-react'
 
 import type { DashboardTone } from '@/components/dashboard/dashboard-primitives'
 import { cn } from '@/lib/utils'
@@ -12,8 +12,17 @@ const TONES: Partial<Record<DashboardTone, string>> = {
   neutral: 'bg-muted text-muted-foreground',
 }
 
-export function ApplicationBadge({ label, tone, icon = false }: { label: string; tone: DashboardTone; icon?: boolean }) {
-  const Icon = tone === 'success' ? Check : tone === 'warning' ? Clock : null
+export function ApplicationBadge({
+  label,
+  tone,
+  icon = false,
+}: {
+  label: string
+  tone: DashboardTone
+  /** True for the tone's own mark, or the mark to draw. */
+  icon?: boolean | LucideIcon
+}) {
+  const Icon = typeof icon !== 'boolean' ? icon : tone === 'success' ? Check : tone === 'warning' ? Clock : null
   return (
     <span
       className={cn(

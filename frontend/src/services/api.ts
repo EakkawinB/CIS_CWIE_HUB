@@ -342,6 +342,10 @@ export interface ActiveAdvisorDto {
   advisor_id: string;
   advisor_name: string;
   department: string | null;
+  /** Students of the current year this advisor has now. */
+  student_count: number;
+  /** Null means Staff set no quota. */
+  quota: number | null;
 }
 
 export interface AdvisorAssignmentDto {
@@ -353,7 +357,8 @@ export interface AdvisorAssignmentDto {
   advisor_name: string;
   company_name: string;
   position_name: string;
-  internship_status: string;
+  /** Null when the placement was cancelled: the advisor stays with the student. */
+  internship_status: string | null;
   start_date: string | null;
   end_date: string | null;
   assigned_at: string;
@@ -400,16 +405,113 @@ export async function getAdvisorAssignments(): Promise<AdvisorAssignmentDto[]> {
   return response.data;
 }
 
-export async function createAdvisorAssignment(
-  studentId: number,
-  advisorId: string
-): Promise<AdvisorAssignmentDto> {
-  const response = await api.post<AdvisorAssignmentDto>(
-    '/staffs/advisor-assignments',
-    { student_id: studentId, advisor_id: advisorId }
-  );
-  return response.data;
+/** All of them or none. Over the quota answers 409 `over_quota` until confirmed. */
+export async function assignAdvisor(
+  studentIds: number[],
+  advisorId: string,
+  overQuotaConfirmed = false
+): Promise<void> {
+  await api.post('/staffs/advisor-assignments/bulk', {
+    student_ids: studentIds,
+    advisor_id: advisorId,
+    over_quota_confirmed: overQuotaConfirmed,
+  });
 }
+
+export async function changeAdvisor(
+  assignmentId: string,
+  advisorId: string,
+  reason: string,
+  overQuotaConfirmed = false
+): Promise<void> {
+  await api.post(`/staffs/advisor-assignments/${assignmentId}/change`, {
+    advisor_id: advisorId,
+    reason,
+    over_quota_confirmed: overQuotaConfirmed,
+  });
+}
+
+export const advisorQuotaApi = {
+  get: async () =>
+    (await api.get<{ advisor_student_quota: number | null }>('/staffs/advisor-assignments/settings')).data,
+  save: async (advisor_student_quota: number | null) => {
+    await api.put('/staffs/advisor-assignments/settings', { advisor_student_quota });
+  },
+};
+
+export type InvitationStatus = 'pending_review' | 'sent' | 'accepted' | 'expired' | 'cancelled';
+
+export interface InvitationRowDto {
+  invitation_id: string;
+  mentor_name: string;
+  email: string;
+  job_title: string;
+  student_name: string;
+  student_code: string | null;
+  company_name: string;
+  status: InvitationStatus;
+  expires_at: string | null;
+  resend_requested_at: string | null;
+  /** The assignment this invitation created, while it is still active. */
+  assignment_id: string | null;
+  email_sent: boolean | null;
+}
+
+export const mentorInvitationsApi = {
+  list: async () => (await api.get<InvitationRowDto[]>('/staffs/mentor-invitations')).data,
+  send: async (id: string) =>
+    (await api.post<InvitationRowDto>(`/staffs/mentor-invitations/${id}/send`)).data,
+  cancel: async (id: string) => {
+    await api.post(`/staffs/mentor-invitations/${id}/cancel`);
+  },
+  endAssignment: async (assignmentId: string, reason: string) => {
+    await api.post(`/staffs/mentor-assignments/${assignmentId}/end`, { reason });
+  },
+};
+
+export interface MentorDetailsDto {
+  first_name: string;
+  last_name: string;
+  job_title: string;
+  email: string;
+}
+
+export interface StudentMentorDto {
+  /** False until the student has a confirmed placement. */
+  eligible: boolean;
+  mentor: { name: string; job_title: string | null; email: string } | null;
+  invitation: (MentorDetailsDto & { status: InvitationStatus; expires_at: string | null }) | null;
+}
+
+export const studentMentorApi = {
+  get: async () => (await api.get<StudentMentorDto>('/students/me/mentor')).data,
+  submit: async (details: MentorDetailsDto) =>
+    (await api.post<StudentMentorDto>('/students/me/mentor', details)).data,
+};
+
+export interface InvitationViewDto {
+  state: 'open' | 'expired' | 'used' | 'invalid';
+  mentor_name: string | null;
+  email: string | null;
+  student_name: string | null;
+  student_code: string | null;
+  company_name: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  advisor_name: string | null;
+}
+
+/** The emailed link's calls: no sign-in, and the token only ever in the body. */
+export const invitationLinkApi = {
+  view: async (token: string) =>
+    (await api.post<InvitationViewDto>('/public/mentor-invitations/view', { token })).data,
+  accept: async (token: string) => {
+    await api.post('/public/mentor-invitations/accept', { token });
+  },
+  askForNewLink: async (token: string) => {
+    await api.post('/public/mentor-invitations/new-link', { token });
+  },
+};
 
 export async function getMyAdvisorStudents(): Promise<AdvisorStudentDto[]> {
   const response = await api.get<AdvisorStudentDto[]>('/advisors/me/students');

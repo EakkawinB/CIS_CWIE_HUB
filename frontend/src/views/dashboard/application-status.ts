@@ -74,7 +74,7 @@ export function interviewTime(iso: string, language: Language) {
 
 // The server explains a refusal in Thai; these are the same reasons in English.
 const REFUSALS_EN: Record<string, string> = {
-  wrong_status: 'This application has moved to another status',
+  wrong_status: 'This has already moved to another status',
   already_open: 'There is already an application in progress for this position',
   closed: 'This position is no longer taking applications',
   has_internship: 'A placement has already been confirmed',
@@ -93,6 +93,16 @@ const REFUSALS_EN: Record<string, string> = {
   company_not_active: 'Choose a company that is in business',
   job_field: 'Choose a job field that is still in use',
   attachment: 'Attach a PDF, JPG or PNG within the size limit',
+  no_current_year: 'No current academic year is set',
+  no_placement: 'There is no confirmed placement for this',
+  has_mentor: 'This student already has a mentor. Ask department staff to change it',
+  invitation_open: 'Mentor details were already sent',
+  email_taken: 'This email belongs to a student, advisor or staff account',
+  invalid: 'This link does not work',
+  used: 'This link was already used',
+  expired: 'This link has expired',
+  otp_required: 'Confirm a one-time code for this email first',
+  retry: 'That could not be saved. Please try again',
 }
 
 export function refusalText(error: unknown, language: Language, fallback: string) {

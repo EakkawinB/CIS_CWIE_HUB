@@ -17,7 +17,7 @@ class UserSession(Base):
     __table_args__ = (
         UniqueConstraint("token_id", name="uq_user_sessions_token_id"),
         CheckConstraint(
-            "login_method IN ('sso', 'otp', 'dev')",
+            "login_method IN ('sso', 'otp', 'dev', 'invitation')",
             name="ck_user_sessions_login_method",
         ),
         CheckConstraint(

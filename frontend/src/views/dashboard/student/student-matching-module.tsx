@@ -17,6 +17,7 @@ import {
 import { ApplicationBadge } from '../application-badge'
 import { applicationBadge, interviewTime, isWebLink, OPEN_STATUSES, refusalText } from '../application-status'
 import { filled, outline } from '../staff/guide-styles'
+import { StudentMentor } from './student-mentor'
 
 const TEXT = {
   th: {
@@ -258,6 +259,8 @@ export function StudentMatchingModule() {
           {confirming?.position_name} · {confirming?.company_name}
         </p>
       </DashboardDialog>
+      {/* Read again once a placement is confirmed. */}
+      <StudentMentor key={items?.some((item) => item.status === 'confirmed') ? 'placed' : 'open'} />
     </div>
   )
 }
