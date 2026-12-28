@@ -464,8 +464,10 @@ class AuditHookSourceTests(unittest.TestCase):
                 "assignment.create",
             ],
             "app/routers/mentor.py": [
-                "timesheet.review",
                 "evaluation.submit",
+            ],
+            "app/routers/weekly_diary.py": [
+                "timesheet.review",
             ],
             "app/routers/admin.py": [
                 "admin.user.suspend",

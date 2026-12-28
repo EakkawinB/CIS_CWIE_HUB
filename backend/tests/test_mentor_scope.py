@@ -275,21 +275,6 @@ class MentorScopeTests(unittest.TestCase):
     def _mentor_headers(self, mentor_id=MENTOR_A_ID):
         return self._headers("mentor", mentor_id)
 
-    def _timesheet(self, code="65010001", start="2026-01-05", end="2026-01-11"):
-        return {
-            "week_start_date": start,
-            "week_end_date": end,
-            "total_hours": 40,
-            "description": "Weekly work",
-        }
-
-    def _submit(self, code="65010001", start="2026-01-05", end="2026-01-11"):
-        return self.client.post(
-            "/students/me/timesheets",
-            json=self._timesheet(code, start, end),
-            headers=self._student_headers(code),
-        )
-
     # ------------------------------------------------------------------
     # mentor students
     # ------------------------------------------------------------------
@@ -325,228 +310,6 @@ class MentorScopeTests(unittest.TestCase):
                     headers=self._headers(role, subject),
                 )
                 self.assertEqual(response.status_code, 403, response.text)
-
-    # ------------------------------------------------------------------
-    # student timesheet submission
-    # ------------------------------------------------------------------
-    def test_student_can_submit_and_list_own_timesheet(self):
-        created = self._submit()
-        self.assertEqual(created.status_code, 201, created.text)
-        body = created.json()
-        self.assertEqual(body["student_id"], 1)
-        self.assertEqual(body["company_name"], "Company A")
-        self.assertEqual(body["position_name"], "Position A")
-        self.assertEqual(body["status"], "pending")
-        self.assertIsNone(body["reviewed_by"])
-
-        listing = self.client.get(
-            "/students/me/timesheets", headers=self._student_headers()
-        )
-        self.assertEqual(listing.status_code, 200, listing.text)
-        self.assertEqual(len(listing.json()), 1)
-        self.assertEqual(listing.json()[0]["timesheet_id"], body["timesheet_id"])
-
-    def test_timesheet_duplicate_and_overlap_are_409(self):
-        first = self._submit()
-        self.assertEqual(first.status_code, 201, first.text)
-
-        duplicate = self._submit()
-        self.assertEqual(duplicate.status_code, 409, duplicate.text)
-        self.assertIn("overlaps", duplicate.json()["detail"])
-
-        overlap = self._submit(start="2026-01-08", end="2026-01-14")
-        self.assertEqual(overlap.status_code, 409, overlap.text)
-
-    def test_rejected_timesheet_can_be_resubmitted_for_same_week(self):
-        """B4: a rejected week is editable by resubmitting."""
-        from app.models.timesheet import Timesheet
-
-        first = self._submit()
-        self.assertEqual(first.status_code, 201, first.text)
-        db = self.SessionLocal()
-        row = db.query(Timesheet).one()
-        row.status = "rejected"
-        row.review_note = "fix hours"
-        db.commit()
-        db.close()
-
-        again = self._submit()
-        self.assertEqual(again.status_code, 201, again.text)
-        self.assertEqual(again.json()["status"], "pending")
-
-        db = self.SessionLocal()
-        self.assertEqual(db.query(Timesheet).count(), 1)
-        self.assertEqual(db.query(Timesheet).one().status, "pending")
-        db.close()
-
-        dup = self._submit()
-        self.assertEqual(dup.status_code, 409, dup.text)
-
-    def test_timesheet_validation_is_422(self):
-        for payload in (
-            {
-                "week_start_date": "2026-01-11",
-                "week_end_date": "2026-01-05",
-                "total_hours": 40,
-            },
-            {
-                "week_start_date": "2026-01-05",
-                "week_end_date": "2026-01-11",
-                "total_hours": 0,
-            },
-            {
-                "week_start_date": "2026-01-05",
-                "week_end_date": "2026-01-11",
-                "total_hours": 169,
-            },
-        ):
-            with self.subTest(payload=payload):
-                response = self.client.post(
-                    "/students/me/timesheets",
-                    json=payload,
-                    headers=self._student_headers(),
-                )
-                self.assertEqual(response.status_code, 422, response.text)
-
-    def test_student_without_placed_internship_cannot_submit(self):
-        response = self._submit("65010005")
-        self.assertEqual(response.status_code, 409, response.text)
-        self.assertEqual(response.json()["detail"], "No active internship for this student")
-
-    def test_timesheet_submit_is_student_only(self):
-        for role, subject in (
-            ("mentor", MENTOR_A_ID),
-            ("advisor", uuid4()),
-            ("staff", uuid4()),
-            ("admin", uuid4()),
-        ):
-            with self.subTest(role=role):
-                response = self.client.post(
-                    "/students/me/timesheets",
-                    json=self._timesheet(),
-                    headers=self._headers(role, subject),
-                )
-                self.assertEqual(response.status_code, 403, response.text)
-
-    # ------------------------------------------------------------------
-    # mentor timesheet review
-    # ------------------------------------------------------------------
-    def test_mentor_timesheets_are_assignment_scoped_and_filterable(self):
-        first = self._submit()
-        self.assertEqual(first.status_code, 201, first.text)
-        second = self._submit("65010002")
-        self.assertEqual(second.status_code, 201, second.text)
-
-        mentor_a = self.client.get(
-            "/mentors/me/timesheets", headers=self._mentor_headers()
-        )
-        self.assertEqual(mentor_a.status_code, 200, mentor_a.text)
-        self.assertEqual(
-            [row["student_id"] for row in mentor_a.json()], [1]
-        )
-
-        mentor_b = self.client.get(
-            "/mentors/me/timesheets",
-            headers=self._mentor_headers(MENTOR_B_ID),
-        )
-        self.assertEqual(mentor_b.status_code, 200, mentor_b.text)
-        self.assertEqual(
-            [row["student_id"] for row in mentor_b.json()], [2]
-        )
-
-        approved = self.client.patch(
-            f"/mentors/me/timesheets/{first.json()['timesheet_id']}",
-            json={"status": "approved", "review_note": "Good"},
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(approved.status_code, 200, approved.text)
-
-        pending = self.client.get(
-            "/mentors/me/timesheets?status=pending",
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(pending.status_code, 200, pending.text)
-        self.assertEqual(pending.json(), [])
-
-        approved_filter = self.client.get(
-            "/mentors/me/timesheets?status=approved",
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(approved_filter.status_code, 200, approved_filter.text)
-        self.assertEqual(len(approved_filter.json()), 1)
-
-    def test_mentor_review_approve_reject_and_idor(self):
-        first = self._submit()
-        timesheet_id = first.json()["timesheet_id"]
-
-        other_mentor = self.client.patch(
-            f"/mentors/me/timesheets/{timesheet_id}",
-            json={"status": "approved"},
-            headers=self._mentor_headers(MENTOR_B_ID),
-        )
-        self.assertEqual(other_mentor.status_code, 403, other_mentor.text)
-        self.assertEqual(
-            other_mentor.json()["detail"], "Not your assigned student"
-        )
-
-        approved = self.client.patch(
-            f"/mentors/me/timesheets/{timesheet_id}",
-            json={"status": "approved", "review_note": "Good"},
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(approved.status_code, 200, approved.text)
-        self.assertEqual(approved.json()["status"], "approved")
-        self.assertEqual(approved.json()["reviewed_by"], str(MENTOR_A_ID))
-        self.assertIsNotNone(approved.json()["reviewed_at"])
-
-        again = self.client.patch(
-            f"/mentors/me/timesheets/{timesheet_id}",
-            json={"status": "rejected", "review_note": "late"},
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(again.status_code, 409, again.text)
-        self.assertEqual(
-            again.json()["detail"], "Timesheet has already been reviewed"
-        )
-
-        second = self._submit(start="2026-01-12", end="2026-01-18")
-        rejected = self.client.patch(
-            f"/mentors/me/timesheets/{second.json()['timesheet_id']}",
-            json={"status": "rejected", "review_note": "Missing details"},
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(rejected.status_code, 200, rejected.text)
-        self.assertEqual(rejected.json()["status"], "rejected")
-        self.assertEqual(rejected.json()["review_note"], "Missing details")
-
-        missing = self.client.patch(
-            f"/mentors/me/timesheets/{uuid4()}",
-            json={"status": "approved"},
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(missing.status_code, 404, missing.text)
-
-        invalid = self.client.patch(
-            f"/mentors/me/timesheets/{second.json()['timesheet_id']}",
-            json={"status": "pending"},
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(invalid.status_code, 422, invalid.text)
-
-    def test_student_cannot_use_mentor_timesheet_endpoints(self):
-        first = self._submit()
-        timesheet_id = first.json()["timesheet_id"]
-        headers = self._student_headers()
-
-        listing = self.client.get("/mentors/me/timesheets", headers=headers)
-        self.assertEqual(listing.status_code, 403, listing.text)
-
-        review = self.client.patch(
-            f"/mentors/me/timesheets/{timesheet_id}",
-            json={"status": "approved"},
-            headers=headers,
-        )
-        self.assertEqual(review.status_code, 403, review.text)
 
     # ------------------------------------------------------------------
     # evaluations
@@ -662,15 +425,7 @@ class MentorScopeTests(unittest.TestCase):
                 )
                 self.assertEqual(response.status_code, 422, response.text)
 
-    def test_review_and_evaluation_write_audit_logs(self):
-        submitted = self._submit()
-        reviewed = self.client.patch(
-            f"/mentors/me/timesheets/{submitted.json()['timesheet_id']}",
-            json={"status": "approved", "review_note": "ok"},
-            headers=self._mentor_headers(),
-        )
-        self.assertEqual(reviewed.status_code, 200, reviewed.text)
-
+    def test_an_evaluation_writes_an_audit_log(self):
         created = self.client.post(
             "/mentors/me/evaluations",
             json=self._evaluation_payload(period="final"),
@@ -679,20 +434,13 @@ class MentorScopeTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201, created.text)
 
         db = self.SessionLocal()
-        review_logs = (
-            db.query(AuditLog)
-            .filter(AuditLog.action_code == "timesheet.review")
-            .all()
-        )
         evaluation_logs = (
             db.query(AuditLog)
             .filter(AuditLog.action_code == "evaluation.submit")
             .all()
         )
-        self.assertEqual(len(review_logs), 1)
         self.assertEqual(len(evaluation_logs), 1)
-        self.assertEqual(review_logs[0].actor_role, "mentor")
-        self.assertNotIn("otp", review_logs[0].details or {})
+        self.assertEqual(evaluation_logs[0].actor_role, "mentor")
         self.assertNotIn("otp", evaluation_logs[0].details or {})
         db.close()
 

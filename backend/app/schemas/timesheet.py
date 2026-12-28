@@ -2,66 +2,44 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field
+
+TimesheetStatus = Literal["draft", "submitted", "approved", "revision_requested"]
 
 
-TimesheetStatus = Literal["pending", "approved", "rejected"]
-ReviewStatus = Literal["approved", "rejected"]
-
-
-class TimesheetCreate(BaseModel):
+class TimesheetSubmit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    week_start_date: date
-    week_end_date: date
-    total_hours: float = Field(gt=0, le=168)
-    description: str | None = None
-
-    @model_validator(mode="after")
-    def validate_week(self):
-        if self.week_end_date < self.week_start_date:
-            raise ValueError("week_end_date must not be before week_start_date")
-        return self
-
-    @field_validator("description")
-    @classmethod
-    def normalize_description(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        normalized = value.strip()
-        return normalized or None
+    reported_hours: float = Field(ge=0, le=168)
 
 
-class TimesheetReview(BaseModel):
+class TimesheetDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    status: ReviewStatus
-    review_note: str | None = None
-
-    @field_validator("review_note")
-    @classmethod
-    def normalize_note(cls, value: str | None) -> str | None:
-        if value is None:
-            return None
-        normalized = value.strip()
-        return normalized or None
+    decision: Literal["approved", "revision_requested"]
+    # Left out, the student's figure is confirmed.
+    approved_hours: float | None = Field(default=None, ge=0, le=168)
+    note: str | None = Field(default=None, max_length=5000)
+    # The version the mentor read.
+    updated_at: datetime
 
 
 class TimesheetResponse(BaseModel):
     timesheet_id: UUID
-    student_id: int
-    student_code: str | None = None
-    student_name: str
-    internship_id: UUID
-    company_name: str
-    position_name: str
-    week_start_date: date
-    week_end_date: date
-    total_hours: float
-    description: str | None = None
     status: TimesheetStatus
-    review_note: str | None = None
-    reviewed_by: UUID | None = None
-    reviewed_at: datetime | None = None
-    created_at: datetime
+    reported_hours: float | None
+    approved_hours: float | None
+    submitted_at: datetime | None
+    late: bool
+    review_note: str | None
     updated_at: datetime
+
+
+class TimesheetReviewRow(TimesheetResponse):
+    student_code: str
+    student_name: str
+    company_name: str
+    week_no: int
+    start_date: date
+    end_date: date
+    due_at: datetime

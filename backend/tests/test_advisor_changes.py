@@ -2,7 +2,6 @@
 
 import unittest
 from datetime import date, datetime, timezone
-from decimal import Decimal
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -15,6 +14,7 @@ from app.models.coop_visit import CoopVisit
 from app.models.internship import Internship
 from app.models.user import User
 from app.models.weekly_diary import WeeklyDiary
+from app.models.weekly_period import WeeklyPeriod
 from app.schemas.advisor_assignment import AdvisorQuota
 from app.services import advisor_assignment_service as advisors
 from app.services import application_service, coop_visit_service, phone_service, weekly_diary_service
@@ -123,9 +123,13 @@ class OldAdvisorAccessTests(AdvisorTestCase):
         self.db.add(CoopVisit(
             visit_id=uuid4(), internship_id=internship.internship_id, student_id=1, visitor_role="staff",
             visitor_id=STAFF, visit_date=date.today(), status="scheduled", created_by_staff_id=STAFF))
+        period = WeeklyPeriod(period_id=uuid4(), internship_id=internship.internship_id, week_no=1, start_date=START,
+                              end_date=START, student_deadline_at=datetime.now(timezone.utc))
+        self.db.add(period)
         self.db.add(WeeklyDiary(
-            diary_id=uuid4(), student_id=1, internship_id=internship.internship_id, week_start_date=START,
-            week_end_date=START, work_content="w", total_hours=Decimal("1.00")))
+            diary_id=uuid4(), student_id=1, internship_id=internship.internship_id, period_id=period.period_id,
+            work_content="w", status="submitted", submitted_at=datetime.now(timezone.utc),
+            updated_at=datetime.now(timezone.utc)))
         self.db.commit()
         self.first = self.assign([1])[0]
 
@@ -136,8 +140,8 @@ class OldAdvisorAccessTests(AdvisorTestCase):
             "students": len(advisors.list_my_advisor_students(self.db, user)),
             "applications": len(application_service.list_advisor_applications(self.db, user)),
             "visits": len(coop_visit_service.list_advisor_visits(self.db, user)),
-            "diaries": len(weekly_diary_service.list_advisor_diaries(self.db, user)),
-            "diary access": int(weekly_diary_service._advisor_can_access(self.db, advisor.advisor_id, 1)),
+            "diaries": len(weekly_diary_service.list_for_advisor(self.db, user, None)),
+            "diary access": weekly_diary_service._assigned(self.db, advisor.advisor_id).count(),
             "phone": int(phone_service.can_view_phone(self.db, account, "advisor", self.student_user)),
         }
 

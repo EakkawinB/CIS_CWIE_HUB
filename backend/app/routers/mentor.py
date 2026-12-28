@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.schemas.mentor import MentorProfileResponse, MentorStudentResponse
-from app.schemas.timesheet import TimesheetResponse, TimesheetReview
 from app.schemas.evaluation import EvaluationCreate, EvaluationResponse
 from app.core.dependencies import require_permission, require_role
 from app.core.identity import get_mentor_for_user
@@ -14,8 +13,6 @@ from app.core.rbac import (
     PERM_MENTOR_EVALUATION_READ,
     PERM_MENTOR_EVALUATION_SUBMIT,
     PERM_MENTOR_STUDENTS_READ,
-    PERM_MENTOR_TIMESHEETS_READ,
-    PERM_MENTOR_TIMESHEETS_REVIEW,
 )
 from app.services import mentor_service
 from app.services.audit_service import record_audit
@@ -55,51 +52,6 @@ def get_my_students(
     db: Session = Depends(get_db),
 ):
     return mentor_service.list_mentor_students(db, current_user)
-
-
-@router.get(
-    "/me/timesheets",
-    response_model=list[TimesheetResponse],
-)
-def get_my_timesheets(
-    status_filter: Literal["pending", "approved", "rejected"] | None = Query(
-        default=None, alias="status"
-    ),
-    current_user=Depends(require_permission(PERM_MENTOR_TIMESHEETS_READ)),
-    db: Session = Depends(get_db),
-):
-    return mentor_service.list_mentor_timesheets(
-        db, current_user, status_filter
-    )
-
-
-@router.patch(
-    "/me/timesheets/{timesheet_id}",
-    response_model=TimesheetResponse,
-)
-def review_timesheet(
-    timesheet_id: UUID,
-    data: TimesheetReview,
-    http_request: Request,
-    current_user=Depends(require_permission(PERM_MENTOR_TIMESHEETS_REVIEW)),
-    db: Session = Depends(get_db),
-):
-    result = mentor_service.review_timesheet(
-        db, current_user, timesheet_id, data
-    )
-    record_audit(
-        db,
-        current_user,
-        http_request,
-        "timesheet.review",
-        target_type="timesheet",
-        target_id=result.timesheet_id,
-        details={
-            "status": result.status,
-            "student_id": result.student_id,
-        },
-    )
-    return result
 
 
 @router.get(

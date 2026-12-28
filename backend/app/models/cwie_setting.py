@@ -41,6 +41,10 @@ class CwieSetting(Base):
             name="ck_cwie_settings_diary_deadline_days",
         ),
         CheckConstraint(
+            "min_total_hours >= 0",
+            name="ck_cwie_settings_min_total_hours",
+        ),
+        CheckConstraint(
             "advisor_student_quota >= 1",
             name="ck_cwie_settings_advisor_student_quota",
         ),
@@ -74,8 +78,10 @@ class CwieSetting(Base):
     max_earned_credits = Column(Integer, nullable=True)
     # Open applications a student may hold at once (R7); NULL means no limit.
     max_concurrent_applications = Column(Integer, nullable=True)
-    # A week's work is due this many days after its Sunday (R10): 1 is the following Monday.
-    diary_deadline_days = Column(Integer, nullable=False, default=1, server_default="1")
+    # A week's work is due this many days after its Sunday; 0 is that Sunday itself (R39).
+    diary_deadline_days = Column(Integer, nullable=False, default=0, server_default="0")
+    # Empty until staff set it (R10).
+    min_total_hours = Column(Integer, nullable=True)
     # Students per advisor before Staff are warned (R8, R32); NULL means no warning.
     advisor_student_quota = Column(Integer, nullable=True)
     # NULL means registration is closed (R3).

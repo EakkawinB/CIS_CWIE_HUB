@@ -369,7 +369,7 @@ def confirm_placement(db: Session, current_user: dict, application_id: UUID) -> 
         CwieSetting.academic_year_id == student.academic_year_id
     ).scalar()
     for week_no, first, last, due in plan_weeks(
-        application.start_date, application.end_date, 1 if deadline_days is None else deadline_days
+        application.start_date, application.end_date, 0 if deadline_days is None else deadline_days
     ):
         db.add(WeeklyPeriod(
             internship_id=internship.internship_id, week_no=week_no, start_date=first, end_date=last,

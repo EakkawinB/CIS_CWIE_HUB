@@ -230,6 +230,14 @@ class ConfirmTests(PlacementTestCase):
         self.db.connection().exec_driver_sql("PRAGMA foreign_keys=ON")
         self.assertEqual(self.confirm(application)[0].status, "confirmed")
 
+    def test_with_no_setting_a_week_is_due_on_its_sunday(self):
+        self.confirm(self._apply())
+        first = self.db.query(WeeklyPeriod).order_by(WeeklyPeriod.week_no).first()
+        sunday = first.start_date + timedelta(days=6 - first.start_date.weekday())
+        deadline = first.student_deadline_at.replace(tzinfo=first.student_deadline_at.tzinfo or timezone.utc)
+        self.assertEqual(deadline.astimezone(BANGKOK).replace(tzinfo=None),
+                         datetime.combine(sunday, datetime.min.time()).replace(hour=23, minute=59))
+
     def test_the_deadline_uses_this_years_setting(self):
         self.db.add(CwieSetting(cwie_setting_id=uuid4(), academic_year_id=YEAR, diary_deadline_days=2))
         self.confirm(self._apply())

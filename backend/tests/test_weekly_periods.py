@@ -13,6 +13,10 @@ def due(year, month, day):
 
 
 class PlanWeeksTests(unittest.TestCase):
+    def test_with_no_days_added_each_week_is_due_on_its_own_sunday(self):
+        weeks = plan_weeks(date(2027, 1, 6), date(2027, 1, 12), 0)
+        self.assertEqual([week[3] for week in weeks], [due(2027, 1, 10), due(2027, 1, 17)])
+
     def test_first_and_last_weeks_are_cut_and_due_the_following_monday(self):
         # Wednesday 6 Jan 2027 to Tuesday 19 Jan 2027.
         self.assertEqual(
