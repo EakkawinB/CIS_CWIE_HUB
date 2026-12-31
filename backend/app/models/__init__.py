@@ -32,7 +32,7 @@ from app.models.timesheet import Timesheet
 from app.models.evaluation import Evaluation
 from app.models.audit_log import AuditLog
 from app.models.weekly_diary import WeeklyDiary
-from app.models.coop_visit import CoopVisit
+from app.models.coop_visit import CoopVisit, CoopVisitFile
 from app.models.examination import Examination
 from app.models.announcement import Announcement
 from app.models.system_setting import SystemSetting

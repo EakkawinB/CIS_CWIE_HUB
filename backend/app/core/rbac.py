@@ -70,6 +70,10 @@ PERM_ADVISOR_FEEDBACK_SUBMIT = "advisor.feedback.submit"
 PERM_ADVISOR_DIARIES_READ = "advisor.diaries.read"
 PERM_ADVISOR_DIARIES_REVIEW = "advisor.diaries.review"
 PERM_ADVISOR_COOP_VISITS_READ = "advisor.coop_visits.read"
+PERM_ADVISOR_COOP_VISITS_MANAGE = "advisor.coop_visits.manage"
+PERM_STUDENT_COOP_VISITS_READ = "student.coop_visits.read"
+PERM_STUDENT_COOP_VISITS_RESPOND = "student.coop_visits.respond"
+PERM_MENTOR_COOP_VISITS_READ = "mentor.coop_visits.read"
 
 PERM_MENTOR_DASHBOARD_ACCESS = "mentor.dashboard.access"
 PERM_MENTOR_PROFILE_READ = "mentor.profile.read"
@@ -120,6 +124,8 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_STUDENT_ANNOUNCEMENTS_READ,
             PERM_STUDENT_FEEDBACK_SUBMIT,
             PERM_STUDENT_TIMESHEETS_SUBMIT,
+            PERM_STUDENT_COOP_VISITS_READ,
+            PERM_STUDENT_COOP_VISITS_RESPOND,
             PERM_STUDENT_TIMESHEETS_READ,
             PERM_STUDENT_DIARIES_SUBMIT,
             PERM_STUDENT_DIARIES_READ,
@@ -138,6 +144,7 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_ADVISOR_DIARIES_READ,
             PERM_ADVISOR_DIARIES_REVIEW,
             PERM_ADVISOR_COOP_VISITS_READ,
+            PERM_ADVISOR_COOP_VISITS_MANAGE,
         }
     ),
     ROLE_MENTOR: frozenset(
@@ -150,6 +157,7 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_MENTOR_EVALUATION_READ,
             PERM_MENTOR_TIMESHEETS_READ,
             PERM_MENTOR_TIMESHEETS_REVIEW,
+            PERM_MENTOR_COOP_VISITS_READ,
         }
     ),
     ROLE_STAFF: frozenset(

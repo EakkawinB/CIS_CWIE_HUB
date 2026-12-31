@@ -1,6 +1,7 @@
 from sqlalchemy import (
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -52,6 +53,18 @@ class CwieSetting(Base):
             "registration_opens_at < registration_closes_at",
             name="ck_cwie_settings_registration_window",
         ),
+        CheckConstraint(
+            "(visit_round1_starts_on IS NULL AND visit_round1_ends_on IS NULL) OR "
+            "(visit_round1_starts_on IS NOT NULL AND visit_round1_ends_on IS NOT NULL "
+            "AND visit_round1_ends_on >= visit_round1_starts_on)",
+            name="ck_cwie_settings_visit_round1",
+        ),
+        CheckConstraint(
+            "(visit_round2_starts_on IS NULL AND visit_round2_ends_on IS NULL) OR "
+            "(visit_round2_starts_on IS NOT NULL AND visit_round2_ends_on IS NOT NULL "
+            "AND visit_round2_ends_on >= visit_round2_starts_on)",
+            name="ck_cwie_settings_visit_round2",
+        ),
         UniqueConstraint(
             "academic_year_id",
             name="uq_cwie_settings_academic_year_id",
@@ -84,6 +97,11 @@ class CwieSetting(Base):
     min_total_hours = Column(Integer, nullable=True)
     # Students per advisor before Staff are warned (R8, R32); NULL means no warning.
     advisor_student_quota = Column(Integer, nullable=True)
+    # When each visit round should happen; outside it the advisor gives a reason (R40). Empty = no warning.
+    visit_round1_starts_on = Column(Date, nullable=True)
+    visit_round1_ends_on = Column(Date, nullable=True)
+    visit_round2_starts_on = Column(Date, nullable=True)
+    visit_round2_ends_on = Column(Date, nullable=True)
     # NULL means registration is closed (R3).
     registration_opens_at = Column(DateTime(timezone=True), nullable=True)
     registration_closes_at = Column(DateTime(timezone=True), nullable=True)

@@ -17,7 +17,7 @@ from app.schemas.examination import (
     ExaminationUpdate,
     StaffRecordsResponse,
 )
-from app.services.coop_visit_service import list_staff_visits_for_internship
+from app.services.coop_visit_service import visits_of
 from app.services.position_capacity import not_cancelled
 
 
@@ -232,6 +232,6 @@ def get_staff_records(
         raise HTTPException(status_code=404, detail="Internship not found")
     return StaffRecordsResponse(
         internship_id=internship.internship_id,
-        visits=list_staff_visits_for_internship(db, internship_id),
+        visits=visits_of(db, internship_id),
         examinations=list_examinations_for_internship(db, internship_id),
     )

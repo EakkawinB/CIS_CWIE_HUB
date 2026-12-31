@@ -1,4 +1,4 @@
-"""Offline tests for Batch B4 weekly diaries, visits, and examinations."""
+"""Offline tests for Batch B4 weekly diaries and examinations; visits are in test_visits.py."""
 
 import os
 import unittest
@@ -36,12 +36,11 @@ from app.models.position import Position  # noqa: E402
 from app.models.staff import Staff  # noqa: E402
 from app.models.student import Student  # noqa: E402
 from app.models.user import User  # noqa: E402
-from app.routers import coop_visit, examination, weekly_diary  # noqa: E402
+from app.routers import examination, weekly_diary  # noqa: E402
 
 
 test_app = FastAPI()
 test_app.include_router(weekly_diary.router)
-test_app.include_router(coop_visit.router)
 test_app.include_router(examination.router)
 
 CURRENT_YEAR_ID = UUID("c0000000-0000-4000-8000-000000000004")
@@ -315,140 +314,6 @@ class B4RecordsTests(unittest.TestCase):
         return rows
 
     # ------------------------------------------------------------------
-    # visits
-    # ------------------------------------------------------------------
-    def _visit(self, internship_id=None, visitor_role="staff", visitor_id=STAFF_ID, **overrides):
-        data = {
-            "internship_id": str(internship_id or self.internships["one"]),
-            "visitor_role": visitor_role,
-            "visitor_id": str(visitor_id),
-            "visit_date": "2026-01-15",
-            "summary": "Visited the workplace.",
-            "recommendation": "Continue the current plan.",
-            "status": "completed",
-        }
-        data.update(overrides)
-        return data
-
-    def test_staff_visit_crud_and_audit(self):
-        created = self.client.post(
-            "/staffs/visits",
-            json=self._visit(),
-            headers=self._staff_headers(),
-        )
-        self.assertEqual(created.status_code, 201, created.text)
-        visit_id = created.json()["visit_id"]
-        self.assertEqual(created.json()["visitor_name"], "Staff B4")
-        self.assertEqual(created.json()["company_name"], "B4 Company A")
-
-        advisor_visit = self.client.post(
-            "/staffs/visits",
-            json=self._visit(
-                visitor_role="advisor", visitor_id=ADVISOR_A_ID
-            ),
-            headers=self._staff_headers(),
-        )
-        self.assertEqual(advisor_visit.status_code, 201, advisor_visit.text)
-        self.assertEqual(
-            advisor_visit.json()["visitor_name"], "Advisor A"
-        )
-
-        listing = self.client.get(
-            "/staffs/visits?status=completed",
-            headers=self._staff_headers(),
-        )
-        self.assertEqual(listing.status_code, 200, listing.text)
-        self.assertEqual(len(listing.json()), 2)
-
-        updated = self.client.patch(
-            f"/staffs/visits/{visit_id}",
-            json={"summary": "Updated summary", "status": "completed"},
-            headers=self._staff_headers(),
-        )
-        self.assertEqual(updated.status_code, 200, updated.text)
-        self.assertEqual(updated.json()["summary"], "Updated summary")
-
-        deleted = self.client.delete(
-            f"/staffs/visits/{visit_id}", headers=self._staff_headers()
-        )
-        self.assertEqual(deleted.status_code, 200, deleted.text)
-        self.assertTrue(deleted.json()["success"])
-
-        self.assertEqual(len(self._audit("visit.create")), 2)
-        self.assertEqual(len(self._audit("visit.update")), 1)
-        self.assertEqual(len(self._audit("visit.delete")), 1)
-
-    def test_visit_validation_and_rbac(self):
-        invalid_visitor = self.client.post(
-            "/staffs/visits",
-            json=self._visit(visitor_role="advisor", visitor_id=uuid4()),
-            headers=self._staff_headers(),
-        )
-        self.assertEqual(invalid_visitor.status_code, 404, invalid_visitor.text)
-
-        closed = self.client.post(
-            "/staffs/visits",
-            json=self._visit(internship_id=self.internships["closed"]),
-            headers=self._staff_headers(),
-        )
-        self.assertEqual(closed.status_code, 409, closed.text)
-
-        missing_update = self.client.patch(
-            f"/staffs/visits/{uuid4()}",
-            json={"summary": "x"},
-            headers=self._staff_headers(),
-        )
-        self.assertEqual(missing_update.status_code, 404, missing_update.text)
-
-        for role, subject, email in (
-            ("student", "65010001", "65010001@example.test"),
-            ("advisor", ADVISOR_A_ID, "advisor-a-b4@example.test"),
-            ("mentor", uuid4(), "mentor@example.test"),
-            ("admin", uuid4(), "admin@example.test"),
-        ):
-            with self.subTest(role=role):
-                response = self.client.get(
-                    "/staffs/visits",
-                    headers=self._headers(role, subject, email),
-                )
-                self.assertEqual(response.status_code, 403, response.text)
-
-    def test_advisor_visits_are_placed_and_assigned_only(self):
-        self.client.post(
-            "/staffs/visits",
-            json=self._visit(),
-            headers=self._staff_headers(),
-        )
-        self.client.post(
-            "/staffs/visits",
-            json=self._visit(
-                internship_id=self.internships["two"],
-                visitor_role="advisor",
-                visitor_id=ADVISOR_B_ID,
-            ),
-            headers=self._staff_headers(),
-        )
-
-        advisor_a = self.client.get(
-            "/advisors/me/visits", headers=self._advisor_headers()
-        )
-        self.assertEqual(advisor_a.status_code, 200, advisor_a.text)
-        self.assertEqual(
-            [row["student_id"] for row in advisor_a.json()], [1]
-        )
-
-        advisor_b = self.client.get(
-            "/advisors/me/visits",
-            headers=self._advisor_headers(
-                ADVISOR_B_ID, "advisor-b-b4@example.test"
-            ),
-        )
-        self.assertEqual(advisor_b.status_code, 200, advisor_b.text)
-        self.assertEqual(
-            [row["student_id"] for row in advisor_b.json()], [2]
-        )
-
-    # ------------------------------------------------------------------
     # examinations
     # ------------------------------------------------------------------
     def _exam(self, internship_id=None, **overrides):
@@ -552,17 +417,9 @@ class B4RecordsTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 403, response.text)
 
     def test_student_cannot_use_staff_examination_endpoints(self):
-        for path, method in (
-            ("/staffs/examinations", "post"),
-            ("/staffs/visits", "post"),
-        ):
-            with self.subTest(path=path):
-                response = getattr(self.client, method)(
-                    path,
-                    json=self._exam() if "examinations" in path else self._visit(),
-                    headers=self._student_headers(),
-                )
-                self.assertEqual(response.status_code, 403, response.text)
+        response = self.client.post(
+            "/staffs/examinations", json=self._exam(), headers=self._student_headers())
+        self.assertEqual(response.status_code, 403, response.text)
 
 
 class B4AuditHookSourceTests(unittest.TestCase):
@@ -574,9 +431,11 @@ class B4AuditHookSourceTests(unittest.TestCase):
                 "diary.review",
             ],
             "app/routers/coop_visit.py": [
-                "visit.create",
-                "visit.update",
-                "visit.delete",
+                "visit.schedule",
+                "visit.change",
+                "visit.cancel",
+                "visit.report.submit",
+                "visit.reopen",
             ],
             "app/routers/examination.py": [
                 "examination.schedule",

@@ -121,8 +121,8 @@ class OldAdvisorAccessTests(AdvisorTestCase):
         self.student_user = student_user
         internship = self.db.query(Internship).filter(Internship.student_id == 1).one()
         self.db.add(CoopVisit(
-            visit_id=uuid4(), internship_id=internship.internship_id, student_id=1, visitor_role="staff",
-            visitor_id=STAFF, visit_date=date.today(), status="scheduled", created_by_staff_id=STAFF))
+            visit_id=uuid4(), internship_id=internship.internship_id, round_no=1,
+            visit_at=datetime.now(timezone.utc), location="ออนไลน์"))
         period = WeeklyPeriod(period_id=uuid4(), internship_id=internship.internship_id, week_no=1, start_date=START,
                               end_date=START, student_deadline_at=datetime.now(timezone.utc))
         self.db.add(period)
@@ -139,7 +139,7 @@ class OldAdvisorAccessTests(AdvisorTestCase):
         return {
             "students": len(advisors.list_my_advisor_students(self.db, user)),
             "applications": len(application_service.list_advisor_applications(self.db, user)),
-            "visits": len(coop_visit_service.list_advisor_visits(self.db, user)),
+            "visits": len(coop_visit_service.list_for_advisor(self.db, user)),
             "diaries": len(weekly_diary_service.list_for_advisor(self.db, user, None)),
             "diary access": weekly_diary_service._assigned(self.db, advisor.advisor_id).count(),
             "phone": int(phone_service.can_view_phone(self.db, account, "advisor", self.student_user)),

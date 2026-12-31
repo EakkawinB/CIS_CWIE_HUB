@@ -31,6 +31,7 @@ from app.models.advisor_assignment import AdvisorStudentAssignment  # noqa: E402
 from app.models.application import StudentApplication  # noqa: E402
 from app.models.company import Company  # noqa: E402
 from app.models.company_proposal import CompanyProposal  # noqa: E402
+from app.models.coop_visit import CoopVisit  # noqa: E402
 from app.models.cwie_setting import CwieSetting  # noqa: E402
 from app.models.document_type import DocumentType  # noqa: E402
 from app.models.examination import Examination  # noqa: E402
@@ -377,6 +378,15 @@ class CancelTests(PlacementTestCase):
     def test_a_cancelled_placement_is_not_shown_as_current(self):
         self.cancel()
         self.assertIsNone(service.get_my_matching(self.db, self.as_student()).internship)
+
+    def test_open_visits_go_with_the_placement(self):
+        internship = self.db.query(Internship).one()
+        self.db.add(CoopVisit(visit_id=uuid4(), internship_id=internship.internship_id, round_no=1,
+                              visit_at=datetime.now(timezone.utc), location="ออนไลน์"))
+        self.db.commit()
+        self.cancel()
+        visit = self.db.query(CoopVisit).one()
+        self.assertEqual((visit.status, visit.cancel_reason), ("cancelled", "ยกเลิกที่ฝึก"))
 
     def test_not_after_it_started(self):
         internship = self.db.query(Internship).one()

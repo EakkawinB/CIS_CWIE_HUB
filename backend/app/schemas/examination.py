@@ -4,7 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.schemas.coop_visit import CoopVisitResponse
+from app.schemas.coop_visit import AdvisorVisit
 
 
 ExaminationStatus = Literal["scheduled", "completed", "cancelled"]
@@ -86,5 +86,5 @@ class ExaminationResponse(BaseModel):
 
 class StaffRecordsResponse(BaseModel):
     internship_id: UUID
-    visits: list[CoopVisitResponse] = Field(default_factory=list)
+    visits: list[AdvisorVisit] = Field(default_factory=list)
     examinations: list[ExaminationResponse] = Field(default_factory=list)
