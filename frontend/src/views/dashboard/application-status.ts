@@ -118,6 +118,17 @@ const REFUSALS_EN: Record<string, string> = {
   no_file: 'Attach a file before sending',
   reason_required: 'Please give a reason',
   week_has_work: 'That week already has a diary or a timesheet, so it cannot be shortened or removed',
+  outside_placement: 'The visit must be inside the internship dates',
+  round_order: 'Round 1 comes first and round 2 must be later. Cancel round 2 before round 1',
+  outside_window: 'This date is outside the round window. Please give a reason',
+  already_scheduled: 'This round is already scheduled',
+  no_request: 'No request to move is waiting',
+  too_early: 'The report can be sent after the appointment time',
+  incomplete: "Fill in the findings and the student's progress before sending",
+  too_late: 'The appointment time has passed, so it cannot be moved',
+  already_requested: 'Only one request per round',
+  not_completed: 'Only a sent report can be reopened',
+  too_many_files: 'At most 5 files can be attached',
 }
 
 export function refusalText(error: unknown, language: Language, fallback: string) {

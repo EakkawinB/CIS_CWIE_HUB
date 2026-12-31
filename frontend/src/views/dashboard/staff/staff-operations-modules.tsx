@@ -33,6 +33,7 @@ import {
   StaffPanelTitle,
 } from './staff-module-primitives'
 import { StaffRegistrationWindow } from './staff-registration-window'
+import { StaffVisitWindows } from './staff-visit-windows'
 
 const formatExaminationStatus = createEnumFormatter('examinationStatus')
 
@@ -222,6 +223,7 @@ export function StaffSettingsModule() {
   return (
     <div id="staff-settings-module">
       <StaffRegistrationWindow />
+      <StaffVisitWindows />
     </div>
   )
 }

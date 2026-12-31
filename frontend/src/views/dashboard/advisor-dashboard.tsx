@@ -19,13 +19,13 @@ import {
 
 import { AdvisorDashboardOverview } from './advisor/advisor-dashboard-overview'
 import {
-  AdvisorCoopVisitModule,
   AdvisorDocumentsModule,
   AdvisorExaminationModule,
 } from './advisor/advisor-empty-modules'
 import { AdvisorDiaryReviewModule } from './advisor/advisor-diary-review'
 import { AdvisorProfileModule } from './advisor/advisor-profile-module'
 import { AdvisorStudentsModule } from './advisor/advisor-students-module'
+import { AdvisorVisitsModule } from './advisor/advisor-visits'
 import type { AdvisorTab } from './advisor/advisor-types'
 import { usePageLoading } from '@/components/feedback/page-loading'
 
@@ -114,7 +114,7 @@ export function AdvisorDashboardView() {
         content = <AdvisorDiaryReviewModule />
         break
       case 'coop-visit':
-        content = <AdvisorCoopVisitModule students={data.students} />
+        content = <AdvisorVisitsModule />
         break
       case 'examination':
         content = <AdvisorExaminationModule students={data.students} />

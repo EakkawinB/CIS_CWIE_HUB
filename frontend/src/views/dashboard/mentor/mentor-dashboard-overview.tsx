@@ -13,6 +13,7 @@ import { useLanguage } from '@/lib/language-context'
 import type { MentorProfileResponseDto } from '@/src/services/api'
 
 import type { MentorTab } from './mentor-types'
+import { MentorVisitCard } from './mentor-visit-card'
 
 
 export function MentorDashboardOverview({ profile, authEmail, studentsCount, pendingTimesheetsCount, evaluationsCount, moduleErrors, onNavigate }: { profile: MentorProfileResponseDto; authEmail: string; studentsCount: number; pendingTimesheetsCount: number; evaluationsCount: number; moduleErrors: { students: string | null; timesheets: string | null; evaluations: string | null }; onNavigate: (tab: MentorTab) => void }) {
@@ -52,6 +53,8 @@ export function MentorDashboardOverview({ profile, authEmail, studentsCount, pen
           ]}
         />
       </DashboardPanel>
+
+      <MentorVisitCard />
 
       <DashboardStats
         items={[

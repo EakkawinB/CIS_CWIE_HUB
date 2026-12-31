@@ -28,6 +28,7 @@ import { StaffAdvisors } from './staff/staff-advisors'
 import { StaffStudentsModule } from './staff/staff-directory-modules'
 import { StaffMentorInvitations } from './staff/staff-mentor-invitations'
 import { StaffWorkLog } from './staff/staff-work-log'
+import { StaffVisits } from './staff/staff-visits'
 import { StaffCompanyProposals } from './staff/staff-company-proposals'
 import { StaffCompaniesModule, type SaveRecord } from './staff/staff-companies-module'
 import { restoreCompany, saveCompany, saveJobField, savePosition } from './staff/staff-companies-save'
@@ -266,6 +267,9 @@ export function StaffDashboardView() {
         break
       case 'work-log':
         content = <StaffWorkLog />
+        break
+      case 'visits':
+        content = <StaffVisits />
         break
       case 'mentors':
         content = <StaffMentorInvitations onEndAssignment={mentorInvitationsApi.endAssignment} />

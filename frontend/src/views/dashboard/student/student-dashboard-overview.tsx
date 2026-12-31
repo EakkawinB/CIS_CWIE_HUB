@@ -18,6 +18,7 @@ import type { CompanyBrowse } from '@/src/types/company'
 import { DocumentBadge } from '../document-status'
 import { LoadNotice, useLoaded } from '../document-tools'
 import type { StudentTab } from './student-types'
+import { StudentVisitCard } from './student-visit-card'
 
 const formatDocumentStatus = createEnumFormatter('documentStatus')
 
@@ -81,6 +82,8 @@ export function StudentDashboardOverview({ profile, resume, advisor, companies, 
           })}
         />
       </DashboardPanel>
+
+      <StudentVisitCard />
 
       <div className="grid gap-5 lg:grid-cols-2">
         <DashboardPanel>

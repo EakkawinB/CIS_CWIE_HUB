@@ -1,6 +1,6 @@
 'use client'
 
-import { Award, Calendar, FileText } from 'lucide-react'
+import { Award, FileText } from 'lucide-react'
 
 import { DashboardNotAvailable } from '@/components/dashboard/dashboard-primitives'
 import { useLanguage } from '@/lib/language-context'
@@ -17,11 +17,6 @@ export function AdvisorDocumentsModule({ students }: { students: AdvisorStudentD
       <DashboardNotAvailable icon={FileText} title={isThai ? 'ยังไม่มีข้อมูลเอกสารของอาจารย์' : 'No advisor document records'} description={isThai ? `ยังไม่มีเอกสารของนักศึกษา ${students.length} คนที่อยู่ในความดูแล` : `No documents are available for the ${students.length} supervised students.`} />
     </div>
   )
-}
-
-export function AdvisorCoopVisitModule({ students }: { students: AdvisorStudentDto[] }) {
-  const { language } = useLanguage(); const isThai = language === 'th'
-  return <div id="advisor-coop-visit-module" className="space-y-6"><AdvisorModuleHeader title={isThai ? 'การนิเทศงานสหกิจศึกษา' : 'Co-op Supervision Visits'} description={isThai ? 'รอบนิเทศและตารางจะแสดงเมื่อมีข้อมูลให้แสดงผล' : 'Visit rounds and schedules will appear when available.'} /><DashboardNotAvailable icon={Calendar} title={isThai ? 'ยังไม่มีตารางนิเทศ' : 'No visit schedule'} description={isThai ? `ยังไม่มีตารางนิเทศสำหรับนักศึกษาที่อยู่ในความดูแล ${students.length} คน` : `No visit schedule is available for ${students.length} supervised students.`} /></div>
 }
 
 export function AdvisorExaminationModule({ students }: { students: AdvisorStudentDto[] }) {

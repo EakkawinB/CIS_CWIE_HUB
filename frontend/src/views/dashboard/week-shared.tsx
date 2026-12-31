@@ -126,7 +126,7 @@ export const StateBadge = ({ label, tone }: Badge) => (
 )
 
 /** The heading every weekly page has, with its content in the guide's card. */
-export function WeekPage({ id, crumb, title, children }: { id: string; crumb: string; title: string; children: ReactNode }) {
+export function WeekPage({ id, crumb, title, children }: { id: string; crumb: ReactNode; title: string; children: ReactNode }) {
   return (
     <div id={id}>
       <p className="text-xs text-muted-foreground">{crumb} /</p>
