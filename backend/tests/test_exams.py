@@ -482,6 +482,15 @@ class SlotTests(ExamTestCase):
         self.assertEqual(self.rows(ExamSlot), [])
 
 
+    def test_changes_to_a_published_time_keep_the_old_one(self):  # (R12)
+        session = self.published()
+        slot_id = self.my_slot()["slot_id"]
+        self.ok(self.edit(self.sessions()[0], start_time="12:00"))
+        self.ok(self.move_slot(slot_id, session))
+        details = {row.action_code: row.details for row in self.rows(AuditLog)}
+        self.assertEqual(details["exam.session_update"]["old"]["start_time"], "13:00:00")
+        self.assertEqual(details["exam.slot_update"]["old"]["start_time"], "13:00:00")
+
     def test_a_move_sees_a_cancel_that_landed_first(self):
         session = self.published()
         slot_id = self.my_slot()["slot_id"]

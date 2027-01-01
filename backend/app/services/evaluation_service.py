@@ -13,6 +13,7 @@ from uuid import UUID
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.academic_year import current_academic_year
 from app.core.grading import part_pct, round_pct
 from app.core.identity import get_advisor_for_user, get_mentor_for_user
 from app.core.round_phase import BANGKOK
@@ -48,6 +49,17 @@ def _now() -> datetime:
 
 def _name(person) -> str:
     return f"{person.first_name or ''} {person.last_name or ''}".strip()
+
+
+def _is_current(db: Session, academic_year_id: UUID) -> bool:
+    year = current_academic_year(db)
+    return year is not None and year.year_id == academic_year_id
+
+
+def _require_current(db: Session, academic_year_id: UUID) -> None:
+    """R12: a past year is read-only, whatever its window or a reopened draft says."""
+    if not _is_current(db, academic_year_id):
+        raise refuse("year_closed", "รอบปีนี้ปิดแล้ว แก้ไม่ได้")
 
 
 def _percent(row, criteria) -> Decimal | None:
@@ -167,7 +179,8 @@ def _form(db: Session, kind: str, internship: Internship, row) -> EvaluationForm
     return EvaluationForm(
         internship_id=internship.internship_id, student_code=internship.student.student_id,
         student_name=_name(internship.student), status=row and row.status, comment=row and row.comment,
-        percent=_shown(_percent(row, criteria)), can_edit=_can_edit(row, window.is_open), window=window,
+        percent=_shown(_percent(row, criteria)),
+        can_edit=_is_current(db, year_id) and _can_edit(row, window.is_open), window=window,
         criteria=_criteria_out(criteria, row))
 
 
@@ -201,6 +214,7 @@ def save(db: Session, current_user: dict, kind: str, internship_id: UUID,
         raise not_found()
     internship = _placement(db, internship_id)
     year_id = internship.student.academic_year_id
+    _require_current(db, year_id)
     grading_service.lock_rubrics(db, year_id)
     model, score_model = KINDS[kind]
     row = _find(db, kind, internship_id, mine[internship_id], lock=True)
@@ -276,7 +290,8 @@ def _sheet(db: Session, slot: ExamSlot, seat: ExamCommittee) -> CommitteeSheet:
     return CommitteeSheet(
         slot_id=slot.slot_id, student_code=student.student_id, student_name=_name(student),
         round_name=session.round.name, status=row and row.status, percent=_shown(_percent(row, criteria)),
-        can_score=_started(slot) and (row is None or row.status == "draft"),
+        can_score=(_is_current(db, session.round.academic_year_id) and _started(slot)
+                   and (row is None or row.status == "draft")),
         criteria=_criteria_out(criteria, row), round_result=None if result is None else float(result))
 
 
@@ -288,6 +303,7 @@ def committee_save(db: Session, current_user: dict, slot_id: UUID,
                    data: CommitteeInput) -> tuple[CommitteeSheet, UUID]:
     slot, _ = _my_seat(db, current_user, slot_id)
     year_id = slot.session.round.academic_year_id
+    _require_current(db, year_id)
     grading_service.lock_rubrics(db, year_id)
     db.query(ExamSession.exam_session_id).filter(
         ExamSession.exam_session_id == slot.exam_session_id).with_for_update().all()
@@ -373,8 +389,7 @@ def reopen(db: Session, kind: str, evaluation_id: UUID, reason: str | None) -> t
     if row is None:
         raise not_found()
     internship_id = db.get(ExamSlot, row.slot_id).internship_id if kind == "committee" else row.internship_id
-    if db.get(Internship, internship_id).student.academic_year_id != grading_service._year(db).year_id:
-        raise not_found()  # a past year is read-only (R12)
+    _require_current(db, db.get(Internship, internship_id).student.academic_year_id)
     reason = require_note(reason)
     if row.status != "submitted":
         raise refuse("not_submitted", "ยังไม่ได้ส่ง จึงไม่ต้องเปิดให้แก้")

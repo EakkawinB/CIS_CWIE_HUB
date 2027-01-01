@@ -22,11 +22,13 @@ from app.services.audit_service import record_audit
 router = APIRouter(tags=["Evaluation"])
 
 
-def _audit_save(db, current_user, request, kind, evaluation_id, submitted: bool) -> None:
-    # Drafts are the evaluator's own notes; only the submission is an event (R12).
+def _audit_save(db, current_user, request, kind, evaluation_id, submitted: bool, form) -> None:
+    # Drafts are the evaluator's own notes. Each submission keeps what was sent, so a
+    # corrected one leaves the earlier version behind (R12).
     if submitted:
         record_audit(db, current_user, request, "evaluation.submit", target_type=f"{kind}_evaluation",
-                     target_id=evaluation_id)
+                     target_id=evaluation_id,
+                     details=form.model_dump(mode="json", include={"criteria", "comment"}))
 
 
 @router.get("/mentors/me/final-evaluations", response_model=EvaluationList)
@@ -46,7 +48,7 @@ def mentor_save(internship_id: UUID, data: EvaluationInput, request: Request,
                 current_user=Depends(require_permission(PERM_MENTOR_EVALUATION_SUBMIT)),
                 db: Session = Depends(get_db)):
     form, evaluation_id = evaluation_service.save(db, current_user, "mentor", internship_id, data)
-    _audit_save(db, current_user, request, "mentor", evaluation_id, data.submit)
+    _audit_save(db, current_user, request, "mentor", evaluation_id, data.submit, form)
     return form
 
 
@@ -67,7 +69,7 @@ def advisor_save(internship_id: UUID, data: EvaluationInput, request: Request,
                  current_user=Depends(require_permission(PERM_ADVISOR_EVALUATION_REVIEW)),
                  db: Session = Depends(get_db)):
     form, evaluation_id = evaluation_service.save(db, current_user, "advisor", internship_id, data)
-    _audit_save(db, current_user, request, "advisor", evaluation_id, data.submit)
+    _audit_save(db, current_user, request, "advisor", evaluation_id, data.submit, form)
     return form
 
 
@@ -82,7 +84,7 @@ def committee_save(slot_id: UUID, data: CommitteeInput, request: Request,
                    current_user=Depends(require_permission(PERM_EXAM_COMMITTEE)),
                    db: Session = Depends(get_db)):
     sheet, evaluation_id = evaluation_service.committee_save(db, current_user, slot_id, data)
-    _audit_save(db, current_user, request, "committee", evaluation_id, data.submit)
+    _audit_save(db, current_user, request, "committee", evaluation_id, data.submit, sheet)
     return sheet
 
 

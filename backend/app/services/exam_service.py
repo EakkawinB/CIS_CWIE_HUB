@@ -433,7 +433,8 @@ def create_session(db: Session, data: SessionCreate) -> StaffSession:
     return _staff_session(db, session)
 
 
-def update_session(db: Session, session_id: UUID, data: SessionChange) -> tuple[StaffSession, list[Notice]]:
+def update_session(db: Session, session_id: UUID,
+                   data: SessionChange) -> tuple[StaffSession, list[Notice], dict]:
     session = _session(db, session_id)
     _require_open(session)
     require_same_version(session, data.updated_at)
@@ -448,6 +449,7 @@ def update_session(db: Session, session_id: UUID, data: SessionChange) -> tuple[
         if data.exam_date != session.exam_date:
             _check_round_order(db, slot.internship_id, session.round, _starts(data.exam_date, slot.start_time))
     before = (session.room_id, session.exam_date, session.start_time, session.end_time)
+    old = dict(zip(("room_id", "exam_date", "start_time", "end_time"), map(str, before)))
     after = (data.room_id, data.exam_date, data.start_time, data.end_time)
     session.room_id, session.exam_date, session.start_time, session.end_time = after
     session.updated_at = _now()
@@ -455,7 +457,7 @@ def update_session(db: Session, session_id: UUID, data: SessionChange) -> tuple[
     # (Q21) editable until scores exist; everyone hears of it.
     notices = (_everyone(db, session, CHANGED, "ตารางสอบมีการเปลี่ยนแปลง")
                if session.status == "published" and before != after else [])
-    return _staff_session(db, session), notices
+    return _staff_session(db, session), notices, old
 
 
 def change_committee(db: Session, session_id: UUID, data: CommitteeChange,
@@ -569,7 +571,7 @@ def _slot(db: Session, slot_id: UUID) -> ExamSlot:
     return slot
 
 
-def move_slot(db: Session, slot_id: UUID, data: SlotChange) -> tuple[StaffSession, list[Notice]]:
+def move_slot(db: Session, slot_id: UUID, data: SlotChange) -> tuple[StaffSession, list[Notice], dict]:
     source_id = _slot(db, slot_id).exam_session_id
     # Locked in id order, so two staff moving in opposite directions cannot block each other.
     sessions = {one: _session(db, one) for one in sorted({source_id, data.session_id}, key=str)}
@@ -586,6 +588,7 @@ def move_slot(db: Session, slot_id: UUID, data: SlotChange) -> tuple[StaffSessio
         raise refuse("target_not_published", "นักศึกษาเห็นนัดนี้แล้ว ย้ายไปได้เฉพาะรอบสอบที่ประกาศแล้ว")
     _check_slot_time(target, data.start_time, data.end_time, slot_id)
     _check_round_order(db, slot.internship_id, target.round, _starts(target.exam_date, data.start_time))
+    old = {"session_id": str(source_id), "start_time": str(slot.start_time), "end_time": str(slot.end_time)}
     changed = (source_id, slot.start_time, slot.end_time) != (data.session_id, data.start_time, data.end_time)
     slot.exam_session_id = data.session_id
     slot.start_time, slot.end_time, slot.updated_at = data.start_time, data.end_time, _now()
@@ -594,7 +597,7 @@ def move_slot(db: Session, slot_id: UUID, data: SlotChange) -> tuple[StaffSessio
     _commit(db)
     notices = ([_student_notice(slot, target, CHANGED, "นัดสอบของคุณเปลี่ยนแปลง")]
                if target.status == "published" and changed else [])
-    return _staff_session(db, target), notices
+    return _staff_session(db, target), notices, old
 
 
 def cancel_slot(db: Session, slot_id: UUID,

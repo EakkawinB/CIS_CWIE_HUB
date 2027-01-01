@@ -170,27 +170,34 @@ def create_criterion(db: Session, data: CriterionInput) -> Criterion:
     return _criterion_out(row)
 
 
-def update_criterion(db: Session, criterion_id: UUID, data: CriterionChange) -> Criterion:
+def _kept(row: EvaluationCriterion) -> dict:
+    """What the audit row remembers of a criterion."""
+    return {"name": row.name, "max_score": float(row.max_score), "sort_order": row.sort_order}
+
+
+def update_criterion(db: Session, criterion_id: UUID, data: CriterionChange) -> tuple[Criterion, dict]:
     row = _criterion(db, criterion_id)
     lock_rubrics(db, row.academic_year_id, editing=True)
     locked = rubric_locked(db, row.academic_year_id, row.evaluation_type, row.examination_round_id)
     if locked and data.max_score != row.max_score:
         raise refuse("rubric_locked", "มีคะแนนตามเกณฑ์นี้แล้ว เพิ่ม ลบ หรือแก้คะแนนเต็มไม่ได้")
     _require_new_name(db, row, data.name)
+    old = _kept(row)
     row.name, row.max_score, row.sort_order = data.name, data.max_score, data.sort_order
     row.updated_at = datetime.now(timezone.utc)
     _commit(db, "name_taken", "มีหัวข้อชื่อนี้แล้ว")
-    return _criterion_out(row, locked)
+    return _criterion_out(row, locked), {"old": old, "new": _kept(row)}
 
 
-def delete_criterion(db: Session, criterion_id: UUID) -> str:
+def delete_criterion(db: Session, criterion_id: UUID) -> dict:
     row = _criterion(db, criterion_id)
     lock_rubrics(db, row.academic_year_id, editing=True)
     _require_unscored(db, row.academic_year_id, row.evaluation_type, row.examination_round_id)
-    name = row.name
+    old = {**_kept(row), "evaluation_type": row.evaluation_type,
+           "round_id": row.examination_round_id and str(row.examination_round_id)}
     db.delete(row)
     _commit(db, "rubric_locked", "มีคะแนนตามเกณฑ์นี้แล้ว เพิ่ม ลบ หรือแก้คะแนนเต็มไม่ได้")
-    return name
+    return {"old": old}
 
 
 # -- evaluation window -------------------------------------------------------

@@ -116,9 +116,9 @@ def add_session(data: SessionCreate, request: Request, current_user=Depends(requ
 @router.put("/staffs/exam/sessions/{session_id}", response_model=StaffSession)
 async def change_session(session_id: UUID, data: SessionChange, request: Request, current_user=Depends(require_permission(PERM_STAFF_EXAMINATIONS_MANAGE)),
                          db: Session = Depends(get_db)):
-    result, notices = exam_service.update_session(db, session_id, data)
+    result, notices, old = exam_service.update_session(db, session_id, data)
     _audit(db, current_user, request, "session_update", "exam_session", session_id,
-           **data.model_dump(mode="json", exclude={"updated_at"}))
+           old=old, **data.model_dump(mode="json", exclude={"updated_at"}))
     result.email_failed = await _send(notices)
     return result
 
@@ -164,8 +164,8 @@ async def add_slot(session_id: UUID, data: SlotCreate, request: Request, current
 @router.put("/staffs/exam/slots/{slot_id}", response_model=StaffSession)
 async def change_slot(slot_id: UUID, data: SlotChange, request: Request, current_user=Depends(require_permission(PERM_STAFF_EXAMINATIONS_MANAGE)),
                       db: Session = Depends(get_db)):
-    result, notices = exam_service.move_slot(db, slot_id, data)
-    _audit(db, current_user, request, "slot_update", "exam_slot", slot_id, **data.model_dump(mode="json"))
+    result, notices, old = exam_service.move_slot(db, slot_id, data)
+    _audit(db, current_user, request, "slot_update", "exam_slot", slot_id, old=old, **data.model_dump(mode="json"))
     result.email_failed = await _send(notices)
     return result
 

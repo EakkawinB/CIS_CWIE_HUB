@@ -22,11 +22,11 @@ from app.core.round_phase import BANGKOK
 from app.database import get_db
 from app.main import app as main_app
 from app.models.academic_year import AcademicYear
+from app.models.audit_log import AuditLog
 from app.models.final_evaluation import AdvisorFinalEvaluation, MentorFinalEvaluation
 from app.models.internship import Internship
 from app.models.mentor_assignment import MentorAssignment
 from app.models.staff import Staff
-from app.models.student import Student
 from app.routers import evaluation as evaluation_router
 from app.routers import exam as exam_router
 from app.routers import grading as grading_router
@@ -209,6 +209,19 @@ class ScoringTestCase(EvaluationTestCase):
             row.closed_at, row.closed_by_staff_id = datetime.now(BANGKOK), self.rows(Staff)[0].staff_id
             db.commit()
 
+    def roll_over(self):
+        """The department starts the next year: everything in 2569 is now history."""
+        now = datetime.now(BANGKOK)
+        with self.SessionLocal() as db:
+            db.query(AcademicYear).update({AcademicYear.is_current: False})
+            db.commit()
+        self.add(AcademicYear(year_id=uuid4(), year_be=2570, year_ce=2027, semester=1, is_current=True,
+                              created_at=now, updated_at=now))
+
+    def audits(self, code):
+        return [row.details for row in sorted(self.rows(AuditLog), key=lambda row: row.created_at)
+                if row.action_code == code]
+
     def submit_mentor(self):
         return self.ok(self.send("mentor", (self.quality, 18), (self.duty, 24), submit=True))
 
@@ -325,13 +338,51 @@ class FinalEvaluationTests(ScoringTestCase):
     def test_a_past_year_is_read_only(self):  # (R12)
         self.submit_mentor()
         evaluation_id = self.overview()["mentor"]["evaluation_id"]
-        old_year, now = uuid4(), datetime.now(BANGKOK)
-        self.add(AcademicYear(year_id=old_year, year_be=2568, year_ce=2025, semester=1, is_current=False,
-                              created_at=now, updated_at=now))
-        with self.SessionLocal() as db:
-            db.get(Student, 1).academic_year_id = old_year
-            db.commit()
-        self.assertEqual(self.reopen("mentor", evaluation_id).status_code, 404)
+        self.ok(self.send("advisor", (self.report, 10)))
+        self.ok(self.reopen("mentor", evaluation_id))
+        self.roll_over()
+        for who in ("mentor", "advisor"):  # a reopened draft and an open window do not help
+            self.assertFalse(self.ok(self.form(who))["can_edit"], who)
+        self.assertRefused(self.send("mentor", (self.quality, 1)), "year_closed")
+        self.assertRefused(self.send("advisor", (self.report, 1)), "year_closed")
+        self.assertRefused(self.reopen("mentor", evaluation_id), "year_closed")
+
+    def test_every_submitted_version_stays_in_the_audit_log(self):  # (R12, R17)
+        self.submit_mentor()
+        self.ok(self.reopen("mentor", self.overview()["mentor"]["evaluation_id"]))
+        self.ok(self.send("mentor", (self.quality, 10), (self.duty, 15), comment="แก้แล้ว", submit=True))
+        first, second = self.audits("evaluation.submit")
+        self.assertEqual(([row["score"] for row in first["criteria"]], first["comment"]), ([18, 24], "ทำงานดี"))
+        self.assertEqual(([row["score"] for row in second["criteria"]], second["comment"]), ([10, 15], "แก้แล้ว"))
+
+    def test_rubric_changes_keep_what_was_there(self):  # (R17)
+        path = f"/staffs/evaluation-criteria/{self.quality['criterion_id']}"
+        self.staff()
+        self.ok(self.client.put(path, json={"name": "ผลงาน", "max_score": 25, "sort_order": 1}))
+        changed, = self.audits("grading.criterion_update")
+        self.assertEqual((changed["old"]["name"], changed["old"]["max_score"], changed["new"]["max_score"]),
+                         ("คุณภาพงาน", 20, 25))
+        self.client.delete(path)
+        removed, = self.audits("grading.criterion_delete")
+        self.assertEqual((removed["old"]["name"], removed["old"]["max_score"]), ("ผลงาน", 25))
+
+    def test_admin_reaches_no_staff_page(self):  # (R6, R14)
+        self.submit_mentor()
+        evaluation_id = self.overview()["mentor"]["evaluation_id"]
+        self.sign_in(STAFF, "admin")
+        for method, path, body in (
+            ("get", "/staffs/evaluations", None),
+            ("post", f"/staffs/evaluations/mentor/{evaluation_id}/reopen", {"reason": "x"}),
+            ("get", "/staffs/grading-scheme", None),
+            ("put", "/staffs/grading-scheme", {}),
+            ("get", "/staffs/evaluation-criteria", None),
+            ("post", "/staffs/evaluation-criteria", {}),
+            ("get", "/staffs/evaluation-window", None),
+            ("put", "/staffs/evaluation-window", {"opens_on": None, "closes_on": None}),
+            ("post", "/staffs/exam/rooms", {"room_code": "x", "capacity": 1}),
+        ):
+            response = self.client.request(method.upper(), path, json=body)
+            self.assertEqual(response.status_code, 403, (method, path))
 
     def test_scores_lock_their_rubric(self):  # (Q30)
         self.ok(self.send("mentor", (self.quality, 18)))
@@ -435,6 +486,11 @@ class CommitteeScoreTests(ScoringTestCase):
         self.ok(self.score(ADVISOR, 8, submit=False))
         self.assertRefused(self.criterion("committee", "อีกหัวข้อ", 5, self.round1), "rubric_locked")
         self.new_criterion("committee", "อีกหัวข้อ", 5, round2)
+
+    def test_a_past_years_slot_cannot_be_scored(self):  # (R12)
+        self.roll_over()
+        self.assertFalse(self.ok(self.sheet(ADVISOR))["can_score"])
+        self.assertRefused(self.score(ADVISOR, 8, 9), "year_closed")
 
     def test_staff_reopen_a_committee_score(self):
         self.ok(self.score(ADVISOR, 8, 9))

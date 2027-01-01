@@ -55,9 +55,9 @@ def add_criterion(data: CriterionInput, request: Request,
 def change_criterion(criterion_id: UUID, data: CriterionChange, request: Request,
                      current_user=Depends(require_permission(PERM_STAFF_EXAMINATIONS_MANAGE)),
                      db: Session = Depends(get_db)):
-    result = grading_service.update_criterion(db, criterion_id, data)
+    result, change = grading_service.update_criterion(db, criterion_id, data)
     record_audit(db, current_user, request, "grading.criterion_update", target_type="evaluation_criterion",
-                 target_id=criterion_id, details=data.model_dump(mode="json"))
+                 target_id=criterion_id, details=change)
     return result
 
 
@@ -65,9 +65,9 @@ def change_criterion(criterion_id: UUID, data: CriterionChange, request: Request
 def remove_criterion(criterion_id: UUID, request: Request,
                      current_user=Depends(require_permission(PERM_STAFF_EXAMINATIONS_MANAGE)),
                      db: Session = Depends(get_db)):
-    name = grading_service.delete_criterion(db, criterion_id)
+    removed = grading_service.delete_criterion(db, criterion_id)
     record_audit(db, current_user, request, "grading.criterion_delete", target_type="evaluation_criterion",
-                 target_id=criterion_id, details={"name": name})
+                 target_id=criterion_id, details=removed)
     return Response(status_code=204)
 
 
