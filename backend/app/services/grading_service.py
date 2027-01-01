@@ -15,6 +15,7 @@ from app.core.round_phase import BANGKOK
 from app.models.academic_year import AcademicYear
 from app.models.cwie_setting import CwieSetting
 from app.models.exam import ExaminationRound
+from app.models.final_evaluation import AdvisorScore, CommitteeScore, MentorScore
 from app.models.grading import EvaluationCriterion, GradeThreshold, GradingScheme
 from app.schemas.grading import (
     Criterion, CriterionChange, CriterionInput, EvaluationWindow, Scheme, SchemeInput,
@@ -89,6 +90,8 @@ def save_scheme(db: Session, data: SchemeInput) -> Scheme:
 
 # -- rubrics -----------------------------------------------------------------
 
+SCORES = {"mentor": MentorScore, "advisor": AdvisorScore, "committee": CommitteeScore}
+
 
 def _criterion_out(row: EvaluationCriterion, locked: bool = False) -> Criterion:
     return Criterion(
@@ -105,11 +108,30 @@ def rubric(db: Session, academic_year_id: UUID, evaluation_type: str,
     ).order_by(EvaluationCriterion.sort_order, EvaluationCriterion.name).all()
 
 
+def rubric_locked(db: Session, academic_year_id: UUID, evaluation_type: str, round_id: UUID | None) -> bool:
+    """(Q30) once anyone has scored against a rubric, only names and order change."""
+    score = SCORES[evaluation_type]
+    ids = [row.criterion_id for row in rubric(db, academic_year_id, evaluation_type, round_id)]
+    return db.query(score.id).filter(score.criterion_id.in_(ids)).first() is not None
+
+
+def _require_unscored(db: Session, academic_year_id: UUID, evaluation_type: str, round_id: UUID | None) -> None:
+    if rubric_locked(db, academic_year_id, evaluation_type, round_id):
+        raise refuse("rubric_locked", "มีคะแนนตามเกณฑ์นี้แล้ว เพิ่ม ลบ หรือแก้คะแนนเต็มไม่ได้")
+
+
 def list_criteria(db: Session) -> list[Criterion]:
     year = _year(db)
     rows = db.query(EvaluationCriterion).filter(EvaluationCriterion.academic_year_id == year.year_id).order_by(
         EvaluationCriterion.evaluation_type, EvaluationCriterion.sort_order, EvaluationCriterion.name)
-    return [_criterion_out(row) for row in rows]
+    locked = {}
+    result = []
+    for row in rows:
+        key = (row.evaluation_type, row.examination_round_id)
+        if key not in locked:
+            locked[key] = rubric_locked(db, year.year_id, *key)
+        result.append(_criterion_out(row, locked[key]))
+    return result
 
 
 def _require_new_name(db: Session, row: EvaluationCriterion, name: str) -> None:
@@ -140,6 +162,7 @@ def create_criterion(db: Session, data: CriterionInput) -> Criterion:
             raise not_found()
     row = EvaluationCriterion(
         academic_year_id=year.year_id, evaluation_type=data.evaluation_type, examination_round_id=data.round_id)
+    _require_unscored(db, year.year_id, data.evaluation_type, data.round_id)
     _require_new_name(db, row, data.name)
     row.name, row.max_score, row.sort_order = data.name, data.max_score, data.sort_order
     db.add(row)
@@ -150,19 +173,23 @@ def create_criterion(db: Session, data: CriterionInput) -> Criterion:
 def update_criterion(db: Session, criterion_id: UUID, data: CriterionChange) -> Criterion:
     row = _criterion(db, criterion_id)
     lock_rubrics(db, row.academic_year_id, editing=True)
+    locked = rubric_locked(db, row.academic_year_id, row.evaluation_type, row.examination_round_id)
+    if locked and data.max_score != row.max_score:
+        raise refuse("rubric_locked", "มีคะแนนตามเกณฑ์นี้แล้ว เพิ่ม ลบ หรือแก้คะแนนเต็มไม่ได้")
     _require_new_name(db, row, data.name)
     row.name, row.max_score, row.sort_order = data.name, data.max_score, data.sort_order
     row.updated_at = datetime.now(timezone.utc)
     _commit(db, "name_taken", "มีหัวข้อชื่อนี้แล้ว")
-    return _criterion_out(row)
+    return _criterion_out(row, locked)
 
 
 def delete_criterion(db: Session, criterion_id: UUID) -> str:
     row = _criterion(db, criterion_id)
     lock_rubrics(db, row.academic_year_id, editing=True)
+    _require_unscored(db, row.academic_year_id, row.evaluation_type, row.examination_round_id)
     name = row.name
     db.delete(row)
-    _commit(db, "rubric_locked", "มีคะแนนตามเกณฑ์นี้แล้ว ลบไม่ได้")
+    _commit(db, "rubric_locked", "มีคะแนนตามเกณฑ์นี้แล้ว เพิ่ม ลบ หรือแก้คะแนนเต็มไม่ได้")
     return name
 
 

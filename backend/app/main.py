@@ -34,6 +34,7 @@ from app.routers import (
     admin,
     weekly_diary,
     coop_visit,
+    evaluation,
     exam,
     grading,
     examination,
@@ -159,6 +160,7 @@ app.include_router(coop_visit.router)
 app.include_router(examination.router)
 app.include_router(exam.router)
 app.include_router(grading.router)
+app.include_router(evaluation.router)
 app.include_router(announcement.router)
 app.include_router(system.router)
 app.include_router(backup.router)

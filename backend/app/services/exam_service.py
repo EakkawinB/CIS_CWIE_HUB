@@ -23,6 +23,7 @@ from app.models.advisor import Advisor
 from app.models.advisor_assignment import AdvisorStudentAssignment
 from app.models.cwie_setting import CwieSetting
 from app.models.exam import ExamCommittee, ExamDocument, ExaminationRound, ExamSession, ExamSlot, Room
+from app.models.final_evaluation import CommitteeEvaluation, CommitteeScore
 from app.models.grading import EvaluationCriterion
 from app.models.internship import Internship
 from app.models.staff import Staff
@@ -208,6 +209,15 @@ def _members(session: ExamSession) -> list[ExamCommittee]:
 
 def _booked(session: ExamSession) -> list[ExamSlot]:
     return [row for row in session.slots if row.status == "scheduled"]
+
+
+def _require_unscored(db: Session, slot_ids: list[UUID]) -> None:
+    """(Q21) once a committee has put a score on a time, that time stays. Callers hold the session lock."""
+    if db.query(CommitteeScore.id).join(
+            CommitteeEvaluation,
+            CommitteeEvaluation.committee_evaluation_id == CommitteeScore.committee_evaluation_id).filter(
+            CommitteeEvaluation.slot_id.in_(slot_ids)).first():
+        raise refuse("scored", "มีคะแนนสอบแล้ว แก้เวลานี้ไม่ได้")
 
 
 def _complete(roles: list[str]) -> bool:
@@ -427,6 +437,7 @@ def update_session(db: Session, session_id: UUID, data: SessionChange) -> tuple[
     session = _session(db, session_id)
     _require_open(session)
     require_same_version(session, data.updated_at)
+    _require_unscored(db, [slot.slot_id for slot in _booked(session)])
     _free_room(db, data.room_id, session.room_id, data.exam_date, data.start_time, data.end_time, session_id)
     _free_people(db, [row.user_id for row in _members(session)], data.exam_date, data.start_time,
                  data.end_time, session_id)
@@ -441,7 +452,7 @@ def update_session(db: Session, session_id: UUID, data: SessionChange) -> tuple[
     session.room_id, session.exam_date, session.start_time, session.end_time = after
     session.updated_at = _now()
     _commit(db, "room_busy", "ห้องนี้มีรอบสอบอื่นในเวลานี้")
-    # (Q21) editable until scores exist (module 8b adds that check); everyone hears of it.
+    # (Q21) editable until scores exist; everyone hears of it.
     notices = (_everyone(db, session, CHANGED, "ตารางสอบมีการเปลี่ยนแปลง")
                if session.status == "published" and before != after else [])
     return _staff_session(db, session), notices
@@ -507,6 +518,7 @@ def cancel_session(db: Session, session_id: UUID,
     """A session never published just goes; a published one stays, with why (Q22)."""
     session = _session(db, session_id)
     _require_open(session)
+    _require_unscored(db, [slot.slot_id for slot in _booked(session)])
     if session.published_at is None:
         db.delete(session)
         _commit(db)
@@ -566,6 +578,7 @@ def move_slot(db: Session, slot_id: UUID, data: SlotChange) -> tuple[StaffSessio
     if slot.exam_session_id != source_id:  # moved by someone else before we got the lock
         raise refuse("changed", "ข้อมูลถูกแก้พร้อมกัน กรุณาโหลดใหม่")
     _lock_placements(db, [slot.internship_id])
+    _require_unscored(db, [slot_id])
     _require_open(target)
     if target.examination_round_id != slot.examination_round_id:
         raise refuse("other_round", "ย้ายได้เฉพาะรอบเดียวกัน")
@@ -590,6 +603,7 @@ def cancel_slot(db: Session, slot_id: UUID,
     slot = _slot(db, slot_id)
     if slot.exam_session_id != session.exam_session_id:
         raise refuse("changed", "ข้อมูลถูกแก้พร้อมกัน กรุณาโหลดใหม่")
+    _require_unscored(db, [slot_id])
     notices: list[Notice] = []
     if session.published_at is None:
         session.slots.remove(slot)

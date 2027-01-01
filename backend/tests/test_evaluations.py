@@ -4,24 +4,38 @@ Rules marked (Qn) are provisional: question n of the module 8 plan is still open
 Offline, on the same fixtures as the exam tests.
 """
 
+import re
 import unittest
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.routing import Match
 
-from tests.test_exams import ExamTestCase
-from tests.test_weeks import ADVISOR, STAFF
+from tests.test_exams import ExamTestCase, flat
+from tests.test_weeks import ADVISOR, ADVISOR2, ME, MENTOR, MENTOR2, OTHER, STAFF
 
 from app.core.dependencies import get_current_user
+from app.core.round_phase import BANGKOK
 from app.database import get_db
+from app.main import app as main_app
+from app.models.academic_year import AcademicYear
+from app.models.final_evaluation import AdvisorFinalEvaluation, MentorFinalEvaluation
+from app.models.internship import Internship
+from app.models.mentor_assignment import MentorAssignment
+from app.models.staff import Staff
+from app.models.student import Student
+from app.routers import evaluation as evaluation_router
 from app.routers import exam as exam_router
 from app.routers import grading as grading_router
+from app.services import evaluation_service
 
 eval_app = FastAPI()
 eval_app.include_router(exam_router.router)
 eval_app.include_router(grading_router.router)
+eval_app.include_router(evaluation_router.router)
 
 THRESHOLDS = {"A": 80, "B+": 75, "B": 70, "C+": 65, "C": 60, "D+": 55, "D": 50}
 
@@ -160,6 +174,287 @@ class WindowTests(EvaluationTestCase):
     def test_a_half_or_backwards_window_is_refused(self):
         self.assertRefused(self.window(0, None), "both_dates", 422)
         self.assertRefused(self.window(3, 1), "date_order", 422)
+
+
+class ScoringTestCase(EvaluationTestCase):
+    def setUp(self):
+        super().setUp()
+        self.quality = self.new_criterion("mentor", "คุณภาพงาน", 20, sort_order=1)
+        self.duty = self.new_criterion("mentor", "ความรับผิดชอบ", 30, sort_order=2)
+        self.report = self.new_criterion("advisor", "รายงาน", 40)
+        self.ok(self.window())
+
+    def scores(self, *pairs):
+        return [{"criterion_id": criterion["criterion_id"], "score": score} for criterion, score in pairs]
+
+    def send(self, who, *pairs, comment="ทำงานดี", submit=False, internship=None):
+        subject, role = {"mentor": (MENTOR, "mentor"), "mentor2": (MENTOR2, "mentor"),
+                         "advisor": (ADVISOR, "advisor"), "advisor2": (ADVISOR2, "advisor")}[who]
+        self.sign_in(subject, role)
+        return self.client.put(
+            f"/{role}s/me/final-evaluations/{internship or self.internship}",
+            json={"scores": self.scores(*pairs), "comment": comment, "submit": submit})
+
+    def form(self, who="mentor", internship=None):
+        subject, role = {"mentor": (MENTOR, "mentor"), "mentor2": (MENTOR2, "mentor"),
+                         "advisor": (ADVISOR, "advisor"), "advisor2": (ADVISOR2, "advisor")}[who]
+        self.sign_in(subject, role)
+        return self.client.get(f"/{role}s/me/final-evaluations/{internship or self.internship}")
+
+    def cancel_placement_row(self):
+        """The fields a real cancellation fills (the database refuses a half-cancelled row)."""
+        with self.SessionLocal() as db:
+            row = db.get(Internship, self.internship)
+            row.status, row.cancel_reason = "cancelled", "บริษัทถอนตัว"
+            row.closed_at, row.closed_by_staff_id = datetime.now(BANGKOK), self.rows(Staff)[0].staff_id
+            db.commit()
+
+    def submit_mentor(self):
+        return self.ok(self.send("mentor", (self.quality, 18), (self.duty, 24), submit=True))
+
+    def overview(self, code=ME):
+        self.staff()
+        rows = self.ok(self.client.get("/staffs/evaluations"))
+        return next(row for row in rows if row["student_code"] == code)
+
+    def reopen(self, kind, evaluation_id, reason="กรอกผิด"):
+        self.staff()
+        return self.client.post(f"/staffs/evaluations/{kind}/{evaluation_id}/reopen", json={"reason": reason})
+
+
+class FinalEvaluationTests(ScoringTestCase):
+    def test_a_mentor_saves_a_draft_then_submits_it(self):  # (Q6, Q32, Q33)
+        blank = self.ok(self.form())
+        self.assertEqual((blank["status"], blank["percent"], blank["can_edit"]), (None, None, True))
+        self.assertEqual([(row["name"], row["max_score"], row["score"]) for row in blank["criteria"]],
+                         [("คุณภาพงาน", 20, None), ("ความรับผิดชอบ", 30, None)])
+
+        draft = self.ok(self.send("mentor", (self.quality, 18), comment=None))
+        self.assertEqual((draft["status"], draft["percent"]), ("draft", None))
+        self.assertRefused(self.send("mentor", (self.quality, 18), submit=True), "incomplete", 422)
+        self.assertRefused(self.send("mentor", (self.quality, 18), (self.duty, 24), comment="  ", submit=True),
+                           "comment_required", 422)
+
+        done = self.submit_mentor()
+        self.assertEqual((done["status"], done["percent"], done["can_edit"], done["comment"]),
+                         ("submitted", 84, False, "ทำงานดี"))
+        self.assertRefused(self.send("mentor", (self.quality, 1), (self.duty, 1)), "already_submitted")
+        self.assertIn("evaluation.submit", self.actions())
+
+    def test_scores_stay_inside_the_rubric(self):
+        self.assertRefused(self.send("mentor", (self.quality, 20.5)), "score_range", 422)
+        self.assertEqual(self.send("mentor", (self.quality, -1)).status_code, 422)
+        self.assertEqual(self.send("mentor", (self.quality, 1.234)).status_code, 422)
+        self.assertRefused(self.send("mentor", (self.report, 10)), "unknown_criterion", 422)
+        self.assertEqual(self.send("mentor", (self.quality, 1), (self.quality, 2)).status_code, 422)
+
+    def test_nothing_is_saved_outside_the_window(self):  # (Q34)
+        self.ok(self.window(None, None))
+        self.assertFalse(self.ok(self.form())["can_edit"])
+        self.assertRefused(self.send("mentor", (self.quality, 10)), "window_closed")
+        self.ok(self.window(-9, -2))
+        self.assertRefused(self.send("advisor", (self.report, 10)), "window_closed")
+
+    def test_an_empty_rubric_cannot_be_submitted(self):
+        self.staff()
+        self.client.delete(f"/staffs/evaluation-criteria/{self.report['criterion_id']}")
+        self.assertRefused(self.send("advisor", submit=True), "rubric_empty")
+
+    def test_each_evaluator_reaches_only_their_own_students(self):
+        self.assertEqual(self.form("mentor2").status_code, 404)
+        self.assertEqual(self.form("advisor2").status_code, 404)
+        self.assertEqual(self.form("mentor", self.internship2).status_code, 404)
+        self.assertEqual(self.send("advisor", (self.report, 1), internship=self.internship2).status_code, 404)
+        self.sign_in(MENTOR, "mentor")
+        self.assertEqual(self.client.get("/advisors/me/final-evaluations").status_code, 403)
+        listed = self.ok(self.client.get("/mentors/me/final-evaluations"))
+        self.assertEqual([(row["student_code"], row["status"]) for row in listed["students"]], [(ME, None)])
+        self.assertTrue(listed["window"]["is_open"])
+
+    def test_mentor_and_advisor_never_see_each_other(self):  # (R12)
+        self.submit_mentor()
+        form = self.ok(self.form("advisor"))
+        self.assertEqual([row["name"] for row in form["criteria"]], ["รายงาน"])
+        self.assertEqual((form["status"], form["comment"], form["percent"]), (None, None, None))
+        self.assertNotIn("ทำงานดี", str(form))
+        self.ok(self.send("advisor", (self.report, 30), comment="ลับของอาจารย์", submit=True))
+        self.assertNotIn("ลับของอาจารย์", str(self.ok(self.form())))
+
+    def test_a_replacement_mentor_starts_blank(self):  # (Q37)
+        self.submit_mentor()
+        with self.SessionLocal() as db:
+            old = db.query(MentorAssignment).filter(MentorAssignment.internship_id == self.internship).one()
+            old.status, old.ended_at, old.end_reason = "ended", datetime.now(BANGKOK), "ย้ายงาน"
+            old.ended_by_staff_id = self.rows(Staff)[0].staff_id
+            db.commit()
+        self.add(MentorAssignment(assignment_id=uuid4(), internship_id=self.internship, mentor_id=self.mentor2_id))
+        self.assertEqual(self.form().status_code, 404)
+        self.assertEqual(self.ok(self.form("mentor2"))["status"], None)
+        self.assertEqual(self.overview()["mentor"]["status"], None)
+        with self.SessionLocal() as db:
+            placement = db.get(Internship, self.internship)
+            self.assertEqual(evaluation_service.counting(db, placement), (None, None))
+
+    def test_a_cancelled_placement_is_not_evaluated(self):
+        self.cancel_placement_row()
+        self.assertEqual(self.form("advisor").status_code, 404)
+        self.assertEqual(self.send("mentor", (self.quality, 1)).status_code, 404)
+
+    def test_staff_see_both_and_may_reopen(self):  # (Q35)
+        self.submit_mentor()
+        self.ok(self.send("advisor", (self.report, 30)))
+        row = self.overview()
+        self.assertEqual((row["mentor"]["status"], row["mentor"]["percent"], row["advisor"]["status"],
+                          row["advisor"]["percent"]), ("submitted", 84, "draft", None))
+        with self.SessionLocal() as db:
+            mentor, advisor = evaluation_service.counting(db, db.get(Internship, self.internship))
+            self.assertEqual((mentor.status, advisor.status), ("submitted", "draft"))
+
+        self.assertRefused(self.reopen("advisor", row["advisor"]["evaluation_id"]), "not_submitted")
+        self.assertRefused(self.reopen("mentor", row["mentor"]["evaluation_id"], "  "), "reason_required", 422)
+        self.assertEqual(self.reopen("mentor", uuid4()).status_code, 404)
+        self.ok(self.window(-9, -2))
+        self.ok(self.reopen("mentor", row["mentor"]["evaluation_id"]))
+        self.assertIn("evaluation.reopen", self.actions())
+        form = self.ok(self.form())
+        self.assertEqual((form["status"], form["can_edit"]), ("draft", True))
+        self.ok(self.send("mentor", (self.quality, 20), (self.duty, 30), submit=True))
+        self.assertEqual(self.overview()["mentor"]["percent"], 100)
+        self.assertFalse(self.ok(self.form())["can_edit"])
+
+    def test_a_past_year_is_read_only(self):  # (R12)
+        self.submit_mentor()
+        evaluation_id = self.overview()["mentor"]["evaluation_id"]
+        old_year, now = uuid4(), datetime.now(BANGKOK)
+        self.add(AcademicYear(year_id=old_year, year_be=2568, year_ce=2025, semester=1, is_current=False,
+                              created_at=now, updated_at=now))
+        with self.SessionLocal() as db:
+            db.get(Student, 1).academic_year_id = old_year
+            db.commit()
+        self.assertEqual(self.reopen("mentor", evaluation_id).status_code, 404)
+
+    def test_scores_lock_their_rubric(self):  # (Q30)
+        self.ok(self.send("mentor", (self.quality, 18)))
+        self.assertRefused(self.criterion("mentor", "ใหม่"), "rubric_locked")
+        path = f"/staffs/evaluation-criteria/{self.quality['criterion_id']}"
+        self.assertRefused(self.client.delete(path), "rubric_locked")
+        self.assertRefused(self.client.put(path, json={"name": "คุณภาพ", "max_score": 25}), "rubric_locked")
+        self.assertRefused(self.client.delete(f"/staffs/evaluation-criteria/{self.duty['criterion_id']}"),
+                           "rubric_locked")
+        renamed = self.ok(self.client.put(path, json={"name": "คุณภาพ", "max_score": 20, "sort_order": 5}))
+        self.assertTrue(renamed["locked"])
+        self.assertEqual({row["evaluation_type"]: row["locked"] for row in self.criteria()},
+                         {"mentor": True, "advisor": False})
+        self.new_criterion("advisor", "อีกหัวข้อ")  # the other rubric is still open
+
+
+class CommitteeScoreTests(ScoringTestCase):
+    def setUp(self):
+        super().setUp()
+        self.round1, self.room1 = self.new_round(1), self.new_room()
+        self.talk = self.new_criterion("committee", "นำเสนอ", 10, self.round1)
+        self.answer = self.new_criterion("committee", "ตอบคำถาม", 10, self.round1)
+        self.session1 = self.new_session(self.round1, self.room1)
+        self.new_slot(self.session1)
+        self.session1 = self.ok(self.publish(self.session1))
+        self.slot_id = self.session1["slots"][0]["slot_id"]
+        self.at(13, 0)
+
+    def at(self, hour, minute):
+        """Pretend it is this time on the exam day."""
+        moment = datetime.combine(self.day, time(hour, minute), BANGKOK)
+        patcher = patch.object(evaluation_service, "_now", lambda: moment)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def as_member(self, user):
+        self.sign_in(user, "advisor" if user in (ADVISOR, ADVISOR2) else "staff")
+
+    def score(self, user, talk=None, answer=None, submit=True, slot_id=None):
+        self.as_member(user)
+        pairs = [(criterion, value) for criterion, value in ((self.talk, talk), (self.answer, answer))
+                 if value is not None]
+        return self.client.put(f"/exam/committee/slots/{slot_id or self.slot_id}/score",
+                               json={"scores": self.scores(*pairs), "submit": submit})
+
+    def sheet(self, user, slot_id=None):
+        self.as_member(user)
+        return self.client.get(f"/exam/committee/slots/{slot_id or self.slot_id}/score")
+
+    def test_scoring_opens_when_the_slot_starts(self):  # (Q38)
+        self.at(12, 59)
+        self.assertFalse(self.ok(self.sheet(ADVISOR))["can_score"])
+        self.assertRefused(self.score(ADVISOR, 8, 9), "not_started")
+        self.at(13, 0)
+        done = self.ok(self.score(ADVISOR, 8, 9))
+        self.assertEqual((done["status"], done["percent"], done["can_score"]), ("submitted", 85, False))
+        self.assertRefused(self.score(ADVISOR, 1, 1), "already_submitted")
+
+    def test_only_the_committee_of_that_session_scores(self):
+        self.assertEqual(self.sheet(STAFF).status_code, 404)
+        self.assertEqual(self.score(STAFF, 1, 1).status_code, 404)
+        self.assertEqual(self.sheet(ADVISOR, uuid4()).status_code, 404)
+        self.assertRefused(self.score(ADVISOR, 8, submit=True), "incomplete", 422)
+
+    def test_members_never_see_each_other_and_the_chair_waits_for_all(self):  # (R12, Q43)
+        self.ok(self.score(ADVISOR, 8, 9))
+        member = self.ok(self.sheet(ADVISOR2))
+        self.assertEqual(([row["score"] for row in member["criteria"]], member["status"], member["round_result"]),
+                         ([None, None], None, None))
+        self.assertIsNone(self.ok(self.sheet(ADVISOR))["round_result"])
+        self.ok(self.score(ADVISOR2, 6, submit=False))
+        self.assertIsNone(self.ok(self.sheet(ADVISOR))["round_result"])
+        self.assertIsNone(self.overview()["rounds"][0]["percent"])
+        self.ok(self.score(ADVISOR2, 6, 6))
+        self.assertEqual(self.ok(self.sheet(ADVISOR))["round_result"], 72.5)
+        self.assertIsNone(self.ok(self.sheet(ADVISOR2))["round_result"])
+        shown = self.overview()["rounds"][0]
+        self.assertEqual((shown["percent"], [(row["committee_role"], row["percent"]) for row in shown["members"]]),
+                         (72.5, [("chair", 85), ("member", 60)]))
+
+    def test_a_removed_member_no_longer_counts(self):  # (Q42, R13)
+        self.ok(self.score(ADVISOR, 8, 9))
+        self.ok(self.score(ADVISOR2, 2, 2))
+        self.ok(self.committee(self.session1, self.members(ADVISOR, STAFF), "ติดภารกิจ"))
+        self.assertIsNone(self.overview()["rounds"][0]["percent"])
+        self.assertEqual(self.sheet(ADVISOR2).status_code, 404)
+        self.ok(self.score(STAFF, 7, 8))
+        self.assertEqual(self.overview()["rounds"][0]["percent"], 80)
+
+    def test_a_scored_time_can_no_longer_move(self):  # (Q21)
+        self.ok(self.score(ADVISOR, 8, submit=False))
+        session = self.sessions()[0]
+        self.assertRefused(self.edit(session, start_time="12:00"), "scored")
+        self.assertRefused(self.move_slot(self.slot_id, session), "scored")
+        self.assertRefused(self.cancel_slot(self.slot_id, "เลื่อน"), "scored")
+        self.assertRefused(self.cancel_session(session, "เลื่อน"), "scored")
+        self.new_slot(session, self.internship2, "14:00", "14:30")  # others can still be booked
+
+    def test_scores_lock_their_rounds_rubric_only(self):  # (Q30)
+        round2 = self.new_round(2)
+        self.ok(self.score(ADVISOR, 8, submit=False))
+        self.assertRefused(self.criterion("committee", "อีกหัวข้อ", 5, self.round1), "rubric_locked")
+        self.new_criterion("committee", "อีกหัวข้อ", 5, round2)
+
+    def test_staff_reopen_a_committee_score(self):
+        self.ok(self.score(ADVISOR, 8, 9))
+        member = self.overview()["rounds"][0]["members"][0]
+        self.ok(self.reopen("committee", member["evaluation_id"]))
+        self.assertEqual(self.ok(self.sheet(ADVISOR))["status"], "draft")
+        self.assertEqual(self.ok(self.score(ADVISOR, 10, 10))["percent"], 100)
+
+
+class EvaluationWiringTests(unittest.TestCase):
+    def test_no_older_route_takes_these_paths(self):
+        for route in (*grading_router.router.routes, *evaluation_router.router.routes):
+            path = re.sub(r"\{[^}]+\}", "00000000-0000-0000-0000-000000000000", route.path)
+            if "{kind}" in route.path:
+                path = path.replace("00000000-0000-0000-0000-000000000000", "mentor", 1)
+            for method in route.methods:
+                scope = {"type": "http", "method": method, "path": path, "root_path": "", "headers": []}
+                first = next((found for found in flat(main_app.routes) if found.matches(scope)[0] == Match.FULL),
+                             None)
+                self.assertIs(getattr(first, "endpoint", None), route.endpoint, (method, route.path))
 
 
 if __name__ == "__main__":

@@ -35,6 +35,9 @@ from app.models.weekly_diary import WeeklyDiary
 from app.models.coop_visit import CoopVisit, CoopVisitFile
 from app.models.examination import Examination
 from app.models.exam import ExamCommittee, ExamDocument, ExaminationRound, ExamSession, ExamSlot, Room
+from app.models.final_evaluation import (
+    AdvisorFinalEvaluation, AdvisorScore, CommitteeEvaluation, CommitteeScore, MentorFinalEvaluation, MentorScore,
+)
 from app.models.grading import EvaluationCriterion, GradeThreshold, GradingScheme
 from app.models.announcement import Announcement
 from app.models.system_setting import SystemSetting

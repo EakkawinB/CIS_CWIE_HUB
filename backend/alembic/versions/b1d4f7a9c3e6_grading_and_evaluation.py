@@ -1,4 +1,4 @@
-"""grading scheme, grade thresholds, evaluation rubrics and window
+"""grading scheme, grade thresholds, rubrics, evaluation window and scores
 
 Revision ID: b1d4f7a9c3e6
 Revises: a7c3e9d1f5b2
@@ -29,8 +29,18 @@ WEIGHTS = (70, 30)
 THRESHOLDS = (("A", 80), ("B+", 75), ("B", 70), ("C+", 65), ("C", 60), ("D+", 55), ("D", 50))
 SEED_ROWS = ", ".join(f"('{grade}', {minimum})" for grade, minimum in THRESHOLDS)
 
+# (evaluation table, its key, who it belongs to, that table, that key, score table)
+SCORED = (
+    ("mentor_final_evaluations", "mentor_evaluation_id", "mentor_id", "mentors", "mentor_id",
+     "mentor_evaluation_criterion_scores", "mentor_scores"),
+    ("advisor_final_evaluations", "advisor_evaluation_id", "advisor_id", "advisors", "advisor_id",
+     "advisor_evaluation_criterion_scores", "advisor_scores"),
+    ("examination_committee_evaluations", "committee_evaluation_id", "committee_id", "exam_committees",
+     "committee_id", "examination_committee_criterion_scores", "committee_scores"),
+)
 # In the order they are created.
-TABLES = ("grading_schemes", "grade_thresholds", "evaluation_criteria")
+TABLES = ("grading_schemes", "grade_thresholds", "evaluation_criteria") + tuple(
+    table for row in SCORED for table in (row[0], row[5]))
 
 
 def _refuse(condition: str, why: str) -> None:
@@ -57,6 +67,52 @@ def _table(name: str, *items) -> None:
     op.create_table(name, *items)
     # The API is the only way in; PostgREST gets nothing (no policy).
     op.execute(f"ALTER TABLE {name} ENABLE ROW LEVEL SECURITY")
+
+
+def _evaluation_tables(table, key, owner, owner_table, owner_key, scores, short) -> None:
+    # A mentor or advisor evaluates a placement; a committee member scores one slot.
+    committee = owner == "committee_id"
+    subject, subject_table = ("slot_id", "exam_slots") if committee else ("internship_id", "internships")
+    prefix = "committee_evaluations" if committee else table
+    unique = f"uq_{table}_one" if not committee else "uq_committee_evaluations_one"
+    items = [
+        _id(key),
+        _uuid(subject),
+        _uuid(owner),
+        sa.Column("status", sa.String(10), server_default="draft", nullable=False),
+        sa.Column("submitted_at", sa.DateTime(timezone=True)),
+        sa.Column("reopened_at", sa.DateTime(timezone=True)),
+        _stamp("created_at"),
+        _stamp("updated_at"),
+    ]
+    if not committee:  # (Q40) committee members leave no comment
+        items.append(sa.Column("comment", sa.Text()))
+    _table(
+        table,
+        *items,
+        sa.PrimaryKeyConstraint(key, name=f"{table}_pkey"),
+        sa.ForeignKeyConstraint([subject], [f"{subject_table}.{subject}"], name=f"{prefix}_{subject}_fkey"),
+        sa.ForeignKeyConstraint([owner], [f"{owner_table}.{owner_key}"], name=f"{prefix}_{owner}_fkey"),
+        sa.CheckConstraint("status IN ('draft', 'submitted')", name=f"ck_{table}_status"),
+        sa.CheckConstraint("status <> 'submitted' OR submitted_at IS NOT NULL", name=f"ck_{table}_submitted"),
+        sa.UniqueConstraint(subject, owner, name=unique),
+    )
+    op.create_index(f"ix_{table}_{owner}", table, [owner])
+
+    _table(
+        scores,
+        _id("id"),
+        _uuid(key),
+        _uuid("criterion_id"),
+        sa.Column("score", sa.Numeric(8, 2), nullable=False),
+        sa.PrimaryKeyConstraint("id", name=f"{scores}_pkey"),
+        sa.ForeignKeyConstraint([key], [f"{table}.{key}"], name=f"{short}_evaluation_id_fkey", ondelete="CASCADE"),
+        sa.ForeignKeyConstraint(["criterion_id"], ["evaluation_criteria.criterion_id"],
+                                name=f"{short}_criterion_id_fkey"),
+        sa.CheckConstraint("score >= 0", name=f"ck_{scores}_score"),
+        sa.UniqueConstraint(key, "criterion_id", name=f"uq_{scores}_criterion"),
+    )
+    op.create_index(f"ix_{scores}_criterion_id", scores, ["criterion_id"])
 
 
 def upgrade() -> None:
@@ -125,6 +181,9 @@ def upgrade() -> None:
     op.create_index("ix_evaluation_criteria_academic_year_id", "evaluation_criteria", ["academic_year_id"])
     op.create_index("ix_evaluation_criteria_examination_round_id", "evaluation_criteria", ["examination_round_id"])
 
+    for row in SCORED:
+        _evaluation_tables(*row)
+
     op.add_column("cwie_settings", sa.Column("evaluation_opens_at", sa.DateTime(timezone=True)))
     op.add_column("cwie_settings", sa.Column("evaluation_closes_at", sa.DateTime(timezone=True)))
     op.create_check_constraint("ck_cwie_settings_evaluation_window", "cwie_settings",
@@ -142,6 +201,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    for row in SCORED:
+        _refuse(f"SELECT 1 FROM {row[0]}", f"{row[0]} holds rows")
     _refuse("SELECT 1 FROM evaluation_criteria", "evaluation_criteria holds rows")
     _refuse(
         f"SELECT 1 FROM grading_schemes WHERE mentor_weight <> {WEIGHTS[0]} OR advisor_weight <> {WEIGHTS[1]} "
