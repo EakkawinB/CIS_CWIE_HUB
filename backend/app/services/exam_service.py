@@ -23,6 +23,7 @@ from app.models.advisor import Advisor
 from app.models.advisor_assignment import AdvisorStudentAssignment
 from app.models.cwie_setting import CwieSetting
 from app.models.exam import ExamCommittee, ExamDocument, ExaminationRound, ExamSession, ExamSlot, Room
+from app.models.grading import EvaluationCriterion
 from app.models.internship import Internship
 from app.models.staff import Staff
 from app.models.student import Student
@@ -177,6 +178,9 @@ def delete_round(db: Session, round_id: UUID) -> None:
     row = _round(db, round_id)
     if _round_out(db, row).in_use:
         raise refuse("round_in_use", "รอบนี้มีรอบสอบแล้ว ลบไม่ได้")
+    if db.query(EvaluationCriterion.criterion_id).filter(
+            EvaluationCriterion.examination_round_id == round_id).first():
+        raise refuse("round_in_use", "รอบนี้มีหัวข้อคะแนนแล้ว ลบหัวข้อก่อน")
     db.delete(row)
     _commit(db, "round_in_use", "รอบนี้มีรอบสอบแล้ว ลบไม่ได้")
 

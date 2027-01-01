@@ -66,6 +66,10 @@ class CwieSetting(Base):
             name="ck_cwie_settings_visit_round2",
         ),
         CheckConstraint(
+            "evaluation_closes_at > evaluation_opens_at",
+            name="ck_cwie_settings_evaluation_window",
+        ),
+        CheckConstraint(
             "exam_document_deadline_days >= 0",
             name="ck_cwie_settings_exam_document_deadline_days",
         ),
@@ -108,6 +112,9 @@ class CwieSetting(Base):
     visit_round2_ends_on = Column(Date, nullable=True)
     # Exam files close this many days before the exam; NULL means when the slot starts (R12, Q3).
     exam_document_deadline_days = Column(Integer, nullable=True)
+    # Mentor and advisor evaluate between these; NULL means closed (R12, Q34).
+    evaluation_opens_at = Column(DateTime(timezone=True), nullable=True)
+    evaluation_closes_at = Column(DateTime(timezone=True), nullable=True)
     # NULL means registration is closed (R3).
     registration_opens_at = Column(DateTime(timezone=True), nullable=True)
     registration_closes_at = Column(DateTime(timezone=True), nullable=True)
