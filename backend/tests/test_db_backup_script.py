@@ -84,6 +84,16 @@ class SchemaOrderTests(unittest.TestCase):
             event_triggers=["CREATE EVENT TRIGGER ensure_rls ON ddl_command_end;"],
         )
 
+    def test_a_required_extension_is_created_before_the_tables(self):
+        statement = backup.extension_statements("btree_gist", "extensions")
+        sql = backup.assemble_schema(sequences=[], functions=[], tables=[
+            {"name": "t", "columns": [], "constraints": [], "indexes": [],
+             "row_security": False, "force_row_security": False}],
+            triggers=[], policies=[], event_triggers=[], extensions=[statement])
+        self.assertIn('CREATE SCHEMA IF NOT EXISTS "extensions";', statement)
+        self.assertLess(sql.index('CREATE EXTENSION IF NOT EXISTS "btree_gist" WITH SCHEMA "extensions";'),
+                        sql.index('CREATE TABLE public."t"'))
+
     def test_each_statement_comes_after_what_it_needs(self):
         order = [
             "SET check_function_bodies = false;",

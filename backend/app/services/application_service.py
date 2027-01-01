@@ -22,6 +22,7 @@ from app.models.student import Student
 from app.models.user import User
 from app.models.weekly_period import WeeklyPeriod
 from app.services.coop_visit_service import cancel_open_visits
+from app.services.exam_service import cancel_open_slots
 from app.services.mentor_invitation_service import end_mentoring
 from app.services.position_capacity import not_cancelled, occupies_a_place, placed_count, places_taken
 from app.services.public_service import position_open_to, visible_company
@@ -453,6 +454,7 @@ def cancel_placement(
     internship.closed_by_staff_id = staff.staff_id
     end_mentoring(db, internship.internship_id, staff.staff_id, "ยกเลิกที่ฝึก")
     cancel_open_visits(db, internship.internship_id, "ยกเลิกที่ฝึก")
+    cancel_open_slots(db, internship.internship_id, "ยกเลิกที่ฝึก")
     application.status = "withdrawn"
     _record_staff(application, staff)
     _commit_application(db, application)

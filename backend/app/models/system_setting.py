@@ -34,6 +34,10 @@ class SystemSetting(Base):
             name="ck_system_settings_upload_size",
         ),
         CheckConstraint(
+            "max_exam_upload_size_mb BETWEEN 1 AND 1024",
+            name="ck_system_settings_exam_upload_size",
+        ),
+        CheckConstraint(
             "otp_max_attempts BETWEEN 1 AND 20",
             name="ck_system_settings_otp_max_attempts",
         ),
@@ -65,6 +69,13 @@ class SystemSetting(Base):
         nullable=False,
         default=10,
         server_default="10",
+    )
+    # Exam presentations and reports are larger than other uploads (R12).
+    max_exam_upload_size_mb = Column(
+        Integer,
+        nullable=False,
+        default=25,
+        server_default="25",
     )
     otp_max_attempts = Column(
         Integer,

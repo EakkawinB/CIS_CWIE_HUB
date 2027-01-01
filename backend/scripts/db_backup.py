@@ -27,8 +27,9 @@ Restore into an empty database, schema first, each file once::
 The role that restores must be allowed to set ``session_replication_role``
 (``postgres`` on Supabase is).
 
+Of the extensions only those our migrations install are saved (``btree_gist``).
 Not saved: grants, views, custom types, identity or generated columns,
-extensions, anything outside schema ``public`` (auth, storage) and the files
+other extensions, anything outside schema ``public`` (auth, storage) and the files
 held in Storage buckets.
 
 The output files are git-ignored (``*.sql.gz``).
@@ -51,6 +52,8 @@ sys.path.insert(0, str(BACKEND_DIR))
 from app.core.db_url import get_database_url  # noqa: E402
 
 SCHEMA = "public"
+# The ones our migrations install; the platform's own are the platform's business.
+REQUIRED_EXTENSIONS = ("btree_gist",)
 
 
 def normalize_database_url(url: str) -> str:
@@ -79,6 +82,25 @@ def connect():
     # One snapshot for every table: the restore does not re-check foreign keys.
     conn.set_session(isolation_level="REPEATABLE READ", readonly=True, autocommit=False)
     return conn
+
+
+def extension_statements(name: str, schema: str) -> str:
+    return (f'CREATE SCHEMA IF NOT EXISTS "{schema}";\n'
+            f'CREATE EXTENSION IF NOT EXISTS "{name}" WITH SCHEMA "{schema}";')
+
+
+def fetch_extensions(cur) -> list[str]:
+    cur.execute(
+        """
+        SELECT e.extname, n.nspname
+        FROM pg_extension e
+        JOIN pg_namespace n ON n.oid = e.extnamespace
+        WHERE e.extname = ANY(%s)
+        ORDER BY e.extname
+        """,
+        (list(REQUIRED_EXTENSIONS),),
+    )
+    return [extension_statements(*row) for row in cur.fetchall()]
 
 
 def fetch_tables(cur) -> list[str]:
@@ -303,7 +325,8 @@ def fetch_event_triggers(cur) -> list[str]:
     return [event_trigger_statement(*row) for row in cur.fetchall()]
 
 
-def assemble_schema(*, sequences, functions, tables, triggers, policies, event_triggers) -> str:
+def assemble_schema(*, sequences, functions, tables, triggers, policies, event_triggers,
+                    extensions=()) -> str:
     """Order the statements so the file loads in one pass into an empty database."""
     out: list[str] = []
     out.append("-- Logical schema backup of schema public")
@@ -312,6 +335,9 @@ def assemble_schema(*, sequences, functions, tables, triggers, policies, event_t
     out.append("SET standard_conforming_strings = on;")
     out.append("SET check_function_bodies = false;")
     out.append("")
+
+    # Before the tables: an index may need an operator class from one.
+    out.extend([*extensions, ""])
 
     for seq in sequences:
         cycle = "CYCLE" if seq["cycle"] else "NO CYCLE"
@@ -402,6 +428,7 @@ def render_schema(cur) -> str:
         triggers=fetch_triggers(cur),
         policies=fetch_policies(cur),
         event_triggers=fetch_event_triggers(cur),
+        extensions=fetch_extensions(cur),
     )
 
 

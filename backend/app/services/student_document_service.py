@@ -42,11 +42,12 @@ logger = logging.getLogger(__name__)
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 # The folder inside the zip that tells a Word file from a spreadsheet.
-OFFICE_FOLDER = {DOCX: "word/", XLSX: "xl/"}
+OFFICE_FOLDER = {DOCX: "word/", XLSX: "xl/", PPTX: "ppt/"}
 STUDENT_TYPES = ALLOWED_TRANSCRIPT_TYPES
 TEMPLATE_TYPES = {"application/pdf": (".pdf",), DOCX: (".docx",), XLSX: (".xlsx",)}
-EXTENSION = {**DEFAULT_TRANSCRIPT_EXTENSION, DOCX: ".docx", XLSX: ".xlsx"}
+EXTENSION = {**DEFAULT_TRANSCRIPT_EXTENSION, DOCX: ".docx", XLSX: ".xlsx", PPTX: ".pptx"}
 
 
 def _refuse(code: str, message: str, status_code: int = 409) -> HTTPException:
@@ -67,9 +68,10 @@ def _is_office(content: bytes, folder: str) -> bool:
     return "[Content_Types].xml" in names and any(name.startswith(folder) for name in names)
 
 
-def _read(db: Session, file: UploadFile, allowed: dict, wanted: str) -> tuple[bytes, str]:
+def _read(db: Session, file: UploadFile, allowed: dict, wanted: str,
+          limit_mb: int | None = None) -> tuple[bytes, str]:
     """Name, declared type and content must agree, within the upload limit (R12)."""
-    limit = max_upload_mb(db) * 1024 * 1024
+    limit = (limit_mb or max_upload_mb(db)) * 1024 * 1024
     content = file.file.read(limit + 1)
     kind = (file.content_type or "").split(";")[0].strip().lower()
     if (

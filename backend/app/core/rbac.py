@@ -58,6 +58,10 @@ PERM_STUDENT_TIMESHEETS_SUBMIT = "student.timesheets.submit"
 PERM_STUDENT_TIMESHEETS_READ = "student.timesheets.read"
 PERM_STUDENT_DIARIES_SUBMIT = "student.diaries.submit"
 PERM_STUDENT_DIARIES_READ = "student.diaries.read"
+PERM_STUDENT_EXAMINATIONS_SUBMIT = "student.examinations.submit"
+PERM_ADVISOR_EXAMINATIONS_READ = "advisor.examinations.read"
+# Sitting on a committee; which sessions is decided by membership (R2).
+PERM_EXAM_COMMITTEE = "exam.committee"
 PERM_STUDENT_EXAMINATIONS_READ = "student.examinations.read"
 
 PERM_ADVISOR_DASHBOARD_ACCESS = "advisor.dashboard.access"
@@ -130,6 +134,7 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_STUDENT_DIARIES_SUBMIT,
             PERM_STUDENT_DIARIES_READ,
             PERM_STUDENT_EXAMINATIONS_READ,
+            PERM_STUDENT_EXAMINATIONS_SUBMIT,
         }
     ),
     ROLE_ADVISOR: frozenset(
@@ -145,6 +150,8 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_ADVISOR_DIARIES_REVIEW,
             PERM_ADVISOR_COOP_VISITS_READ,
             PERM_ADVISOR_COOP_VISITS_MANAGE,
+            PERM_ADVISOR_EXAMINATIONS_READ,
+            PERM_EXAM_COMMITTEE,
         }
     ),
     ROLE_MENTOR: frozenset(
@@ -173,6 +180,7 @@ ROLE_PERMISSIONS: Dict[str, FrozenSet[str]] = {
             PERM_STAFF_ANNOUNCEMENTS_MANAGE,
             PERM_STAFF_FEEDBACK_MANAGE,
             PERM_STAFF_COOP_VISITS_MANAGE,
+            PERM_EXAM_COMMITTEE,
             PERM_STAFF_EXAMINATIONS_MANAGE,
             PERM_APPLICATION_DECIDE,
         }

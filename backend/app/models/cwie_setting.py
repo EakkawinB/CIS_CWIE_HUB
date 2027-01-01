@@ -65,6 +65,10 @@ class CwieSetting(Base):
             "AND visit_round2_ends_on >= visit_round2_starts_on)",
             name="ck_cwie_settings_visit_round2",
         ),
+        CheckConstraint(
+            "exam_document_deadline_days >= 0",
+            name="ck_cwie_settings_exam_document_deadline_days",
+        ),
         UniqueConstraint(
             "academic_year_id",
             name="uq_cwie_settings_academic_year_id",
@@ -102,6 +106,8 @@ class CwieSetting(Base):
     visit_round1_ends_on = Column(Date, nullable=True)
     visit_round2_starts_on = Column(Date, nullable=True)
     visit_round2_ends_on = Column(Date, nullable=True)
+    # Exam files close this many days before the exam; NULL means when the slot starts (R12, Q3).
+    exam_document_deadline_days = Column(Integer, nullable=True)
     # NULL means registration is closed (R3).
     registration_opens_at = Column(DateTime(timezone=True), nullable=True)
     registration_closes_at = Column(DateTime(timezone=True), nullable=True)
