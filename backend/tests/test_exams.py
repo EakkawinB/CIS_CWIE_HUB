@@ -5,6 +5,7 @@ Offline: SQLite in memory, sign-in overridden, Storage and e-mail replaced by re
 """
 
 import io
+import re
 import unittest
 import zipfile
 from datetime import time, timedelta
@@ -13,11 +14,14 @@ from uuid import UUID, uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.routing import Match
 
 from tests.test_weeks import ADVISOR, ADVISOR2, ME, MENTOR, OTHER, PDF, STAFF, WeeksTestCase
 
 from app.core.dependencies import get_current_user
 from app.database import get_db
+from app.main import app as main_app
+from app.models.application import StudentApplication
 from app.models.advisor_assignment import AdvisorStudentAssignment
 from app.models.audit_log import AuditLog
 from app.models.cwie_setting import CwieSetting
@@ -25,7 +29,7 @@ from app.models.exam import ExamCommittee, ExamDocument, ExamSession, ExamSlot, 
 from app.models.internship import Internship
 from app.models.staff import Staff
 from app.routers import exam as router
-from app.services import exam_service, student_document_service
+from app.services import application_service, exam_service, student_document_service
 
 exam_app = FastAPI()
 exam_app.include_router(router.router)
@@ -476,6 +480,76 @@ class SlotTests(ExamTestCase):
             exam_service.cancel_open_slots(db, self.internship, "ยกเลิกที่ฝึก")
             db.commit()
         self.assertEqual(self.rows(ExamSlot), [])
+
+
+    def test_a_move_sees_a_cancel_that_landed_first(self):
+        session = self.published()
+        slot_id = self.my_slot()["slot_id"]
+        real = exam_service._session
+
+        def someone_cancels_first(db, session_id):
+            with self.SessionLocal() as other:
+                row = other.query(ExamSlot).one()
+                row.status, row.cancel_reason = "cancelled", "เลื่อน"
+                other.commit()
+            return real(db, session_id)
+
+        self.mail.clear()
+        with patch.object(exam_service, "_session", someone_cancels_first):
+            self.assertRefused(self.move_slot(slot_id, session), "slot_cancelled")
+        self.assertEqual(self.mail, [])
+
+    def test_a_move_is_refused_when_someone_moved_the_slot_first(self):
+        round_, room = self.new_round(), self.new_room()
+        live, other_live = self.new_session(round_, room), self.new_session(round_, room, days=11)
+        self.new_slot(live)
+        self.ok(self.publish(live))
+        self.ok(self.publish(other_live))
+        slot_id = self.my_slot()["slot_id"]
+        real = exam_service._session
+
+        def someone_moves_first(db, session_id):
+            with self.SessionLocal() as other:
+                other.query(ExamSlot).one().exam_session_id = UUID(other_live["session_id"])
+                other.commit()
+            return real(db, session_id)
+
+        with patch.object(exam_service, "_session", someone_moves_first):
+            self.assertRefused(self.move_slot(slot_id, live), "changed")
+
+    def test_cancelling_a_placement_for_real_frees_its_slot(self):
+        session = self.new_session()
+        self.new_slot(session, self.internship2)
+        self.ok(self.publish(session))
+        placement = next(row for row in self.rows(Internship) if row.internship_id == self.internship2)
+        self.add(StudentApplication(application_id=placement.application_id, student_id=2,
+                                    position_id=placement.position_id, status="confirmed"))
+        with self.SessionLocal() as db:
+            application_service.cancel_placement(
+                db, {"sub": str(STAFF), "user_id": str(STAFF), "role": "staff"},
+                placement.application_id, "บริษัทถอนตัว")
+        self.assertEqual([row.status for row in self.rows(ExamSlot)], ["cancelled"])
+
+
+def flat(routes):
+    """The app's routes in the order they are tried (included routers hold their own)."""
+    for route in routes:
+        inner = getattr(route, "original_router", None)
+        if inner is None:
+            yield route
+        else:
+            yield from flat(inner.routes)
+
+
+class WiringTests(unittest.TestCase):
+    def test_no_older_route_takes_an_exam_path(self):
+        for route in router.router.routes:
+            path = re.sub(r"\{[^}]+\}", "00000000-0000-0000-0000-000000000000", route.path)
+            for method in route.methods:
+                scope = {"type": "http", "method": method, "path": path, "root_path": "", "headers": []}
+                first = next((found for found in flat(main_app.routes) if found.matches(scope)[0] == Match.FULL),
+                             None)
+                self.assertIs(getattr(first, "endpoint", None), route.endpoint, (method, route.path))
 
 
 class DocumentTests(ExamTestCase):

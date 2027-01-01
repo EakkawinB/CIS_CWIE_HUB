@@ -1,8 +1,8 @@
 """The exam timetable: rooms, rounds, sessions, committees, slots and files (R2, R11, R12).
 
 Rules tagged (Qn) are provisional until Night answers question n of the module 8
-plan; each one lives in one place here. Locks are taken on the session first,
-then on the committee members' accounts in id order.
+plan; each one lives in one place here. Locks are taken on sessions first (id
+order), then on placements or committee members' accounts (id order).
 """
 
 import logging
@@ -186,7 +186,8 @@ def delete_round(db: Session, round_id: UUID) -> None:
 
 def _session(db: Session, session_id: UUID) -> ExamSession:
     """A session of the current year, locked until the caller commits."""
-    session = db.query(ExamSession).filter(ExamSession.exam_session_id == session_id).with_for_update().first()
+    session = db.query(ExamSession).filter(
+        ExamSession.exam_session_id == session_id).populate_existing().with_for_update().first()
     if session is None or session.round.academic_year_id != _year(db).year_id:
         raise not_found()
     return session
@@ -278,6 +279,12 @@ def _free_people(db: Session, user_ids: list[UUID], day: date, start: time, end:
         raise refuse("committee_busy", " · ".join(sorted(clashes)))
 
 
+def _lock_placements(db: Session, internship_ids: list[UUID]) -> None:
+    """The row a placement cancellation locks, so booking and cancelling take turns."""
+    db.query(Internship.internship_id).filter(Internship.internship_id.in_(internship_ids)).order_by(
+        Internship.internship_id).with_for_update().all()
+
+
 def _check_round_order(db: Session, internship_id: UUID, round_: ExaminationRound, starts: datetime) -> None:
     """(Q19) a later round sits later; booking them in any order is fine."""
     others = db.query(ExamSlot.start_time, ExamSession.exam_date, ExaminationRound.round_order).join(
@@ -313,7 +320,7 @@ def _adopt_files(db: Session, slot: ExamSlot) -> None:
 
 def _bookable(db: Session, internship_id: UUID, round_: ExaminationRound) -> Internship:
     """(Q18) any confirmed placement of the round's year."""
-    internship = db.get(Internship, internship_id)
+    internship = db.get(Internship, internship_id, with_for_update=True, populate_existing=True)
     if (internship is None or internship.status == "cancelled"
             or internship.student.academic_year_id != round_.academic_year_id):
         raise refuse("not_eligible", "ไม่พบที่ฝึกที่จัดสอบได้", 404)
@@ -419,6 +426,7 @@ def update_session(db: Session, session_id: UUID, data: SessionChange) -> tuple[
     _free_room(db, data.room_id, session.room_id, data.exam_date, data.start_time, data.end_time, session_id)
     _free_people(db, [row.user_id for row in _members(session)], data.exam_date, data.start_time,
                  data.end_time, session_id)
+    _lock_placements(db, [slot.internship_id for slot in _booked(session)])
     for slot in _booked(session):
         if slot.start_time < data.start_time or slot.end_time > data.end_time:
             raise refuse("slot_outside_session", "มีนัดของนักศึกษาอยู่นอกเวลาใหม่ ย้ายหรือยกเลิกนัดก่อน")
@@ -537,7 +545,7 @@ def create_slot(db: Session, session_id: UUID, data: SlotCreate) -> tuple[StaffS
 
 
 def _slot(db: Session, slot_id: UUID) -> ExamSlot:
-    slot = db.get(ExamSlot, slot_id)
+    slot = db.get(ExamSlot, slot_id, populate_existing=True)
     if slot is None:
         raise not_found()
     if slot.status != "scheduled":
@@ -551,6 +559,9 @@ def move_slot(db: Session, slot_id: UUID, data: SlotChange) -> tuple[StaffSessio
     sessions = {one: _session(db, one) for one in sorted({source_id, data.session_id}, key=str)}
     source, target = sessions[source_id], sessions[data.session_id]
     slot = _slot(db, slot_id)
+    if slot.exam_session_id != source_id:  # moved by someone else before we got the lock
+        raise refuse("changed", "ข้อมูลถูกแก้พร้อมกัน กรุณาโหลดใหม่")
+    _lock_placements(db, [slot.internship_id])
     _require_open(target)
     if target.examination_round_id != slot.examination_round_id:
         raise refuse("other_round", "ย้ายได้เฉพาะรอบเดียวกัน")
@@ -573,6 +584,8 @@ def cancel_slot(db: Session, slot_id: UUID,
                 reason: str | None) -> tuple[StaffSession, list[Notice], str | None]:
     session = _session(db, _slot(db, slot_id).exam_session_id)
     slot = _slot(db, slot_id)
+    if slot.exam_session_id != session.exam_session_id:
+        raise refuse("changed", "ข้อมูลถูกแก้พร้อมกัน กรุณาโหลดใหม่")
     notices: list[Notice] = []
     if session.published_at is None:
         session.slots.remove(slot)
